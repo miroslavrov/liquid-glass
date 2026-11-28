@@ -11,6 +11,9 @@ const CSS = `
 .lg-knob{position:absolute;top:50%;width:38px;height:24px;margin:-12px 0 0 -19px;isolation:isolate}
 .lg-knob::before{content:"";position:absolute;inset:0;border-radius:12px;background:#fff;box-shadow:0 0.5px 4px rgba(0,0,0,.12),0 6px 13px rgba(0,0,0,.12);transition:opacity .18s,transform .3s cubic-bezier(.3,1.4,.5,1)}
 .lg-knob.lg-on::before{opacity:0;transform:scale(1.55)}
+.lg-lens{position:absolute;inset:1.5px;border-radius:999px;overflow:hidden;opacity:0;pointer-events:none}
+.lg-lens-in{position:absolute;left:0;top:0;width:100%;height:100%}
+.lg-lens-in>div{position:absolute}
 .lg-toggle{position:relative;width:64px;height:28px;border-radius:14px;background:rgba(120,120,128,.16);touch-action:none;user-select:none;cursor:pointer;transition:background .25s}
 .lg-toggle.lg-checked{background:#34c759}
 .lg-toggle .lg-knob{left:21px}
@@ -66,7 +69,25 @@ function knob(parent, opts) {
   const k = el('div', 'lg-knob', parent);
   const g = new Glass(k, { variant: 'knob', radius: 'capsule', opacity: 0, overflow: 30, ...opts.glass });
   const j = new Jelly(g, opts.jelly);
-  return { k, g, j, on(v) { k.classList.toggle('lg-on', v); j.press(v ? 1.55 : 1, v ? 1 : 0); } };
+  // Magnified copy of whatever sits under the knob (track, fill) shown through the lens.
+  const lens = el('div', 'lg-lens', k);
+  const inner = el('div', 'lg-lens-in', lens);
+  const mag = opts.magnify ?? 1.22;
+  j.onFrame = () => {
+    const sx = j.sx.value * j.scale.value, sy = j.sy.value * j.scale.value;
+    lens.style.transform = `translate(${j.x.value}px,${j.y.value}px) scale(${sx},${sy})`;
+    lens.style.opacity = (j.opacity.value * 0.9).toFixed(3);
+    inner.style.transform = `scale(${mag / sx},${mag / sy})`;
+  };
+  return { k, g, j, inner, on(v) { k.classList.toggle('lg-on', v); j.press(v ? 1.55 : 1, v ? 1 : 0); } };
+}
+// Lay out lens content: rects are in parent coords, converted to knob-local ones.
+function lensLayer(kn, rects, kx, ky) {
+  const kids = kn.inner.children;
+  rects.forEach((r, i) => {
+    const d = kids[i] || el('div', '', kn.inner);
+    Object.assign(d.style, { left: `${r.x - kx - 1.5}px`, top: `${r.y - ky - 1.5}px`, width: `${r.w}px`, height: `${r.h}px`, borderRadius: `${r.r}px`, background: r.c });
+  });
 }
 
 export class GlassButton {
@@ -144,6 +165,12 @@ export class GlassSlider {
     const x = 19 + this._ratio() * w;
     this.knob.k.style.left = `${x}px`;
     this.fill.style.width = `${x}px`;
+    const cy = this.el.clientHeight / 2;
+    const ti = this.el.querySelector('.lg-track');
+    lensLayer(this.knob, [
+      { x: 0, y: cy - 3, w: this.el.clientWidth, h: 6, r: 3, c: getComputedStyle(ti).backgroundColor },
+      { x: 0, y: cy - 3, w: x, h: 6, r: 3, c: getComputedStyle(this.fill).backgroundColor },
+    ], x - 19, cy - 12);
     this.knob.g.invalidate();
   }
 }
@@ -181,6 +208,7 @@ export class GlassToggle {
     this.el.dataset.p = p;
     this.knob.k.style.left = `${21 + p * 22}px`;
     this.el.classList.toggle('lg-checked', p > 0.5);
+    lensLayer(this.knob, [{ x: 0, y: 0, w: 64, h: 28, r: 14, c: p > 0.5 ? '#34c759' : 'rgba(120,120,128,.16)' }], 2 + p * 22, 2);
     this.knob.g.invalidate();
   }
   setChecked(v, emit) {
