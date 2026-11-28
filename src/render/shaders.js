@@ -84,6 +84,9 @@ uniform float uRim;
 uniform float uGlare;
 uniform vec4 uShadow;
 uniform float uOpacity;
+uniform vec4 uLens;        // measured lens: A, b (screen px), exponent, enabled
+uniform float uLut[5];     // measured tone curve on luma
+uniform float uLutSat;
 uniform vec4 uTouch;       // interactive glow: local xy, radius, strength
 
 float lenN(vec2 v, float n) {
@@ -174,6 +177,7 @@ void main() {
   vec3 N = normalize(vec3(n * slope, 1.0));
   vec3 R = refract(vec3(0.0, 0.0, -1.0), N, 1.0 / uIor);
   vec2 disp = R.xy / max(-R.z, 0.08) * uThickness * uRefract;
+  if (uLens.w > 0.5) disp = -n * uLens.x * pow(max(1.0 - e / max(uLens.y, 1e-3), 0.0), uLens.z);
 
   vec4 col;
   if (uDispersion > 0.001) {
@@ -187,10 +191,18 @@ void main() {
   }
   vec3 c = col.a > 0.0 ? col.rgb / col.a : vec3(0.0);
 
-  c = mix(vec3(lum(c)), c, uSaturation);
-  c = (c - 0.5) * uContrast + 0.5;
-  c *= uBrightness;
-  c = clamp(c, 0.0, 1.0);
+  if (uLens.w > 0.5) {
+    float Y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float x = clamp(Y, 0.0, 1.0) * 4.0;
+    int i = int(min(floor(x), 3.0));
+    float Yo = mix(uLut[i], uLut[i + 1], x - float(i));
+    c = clamp(Yo + (c - Y) * uLutSat, 0.0, 1.0);
+  } else {
+    c = mix(vec3(lum(c)), c, uSaturation);
+    c = (c - 0.5) * uContrast + 0.5;
+    c *= uBrightness;
+    c = clamp(c, 0.0, 1.0);
+  }
 
   c = layer(c, uF0, uFM.x);
   c = layer(c, uF1, uFM.y);

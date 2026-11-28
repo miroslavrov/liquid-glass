@@ -19,7 +19,7 @@ function program(gl, fs) {
   const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
   for (let i = 0; i < n; i++) {
     const info = gl.getActiveUniform(p, i);
-    uniforms[info.name] = gl.getUniformLocation(p, info.name);
+    uniforms[info.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, info.name);
   }
   return { p, u: uniforms };
 }
@@ -213,6 +213,7 @@ export class GLRenderer {
           if (!loc) continue;
           const v = U[k];
           if (typeof v === 'number') gl.uniform1f(loc, v);
+          else if (v.length === 5) gl.uniform1fv(loc, v);
           else if (v.length === 2) gl.uniform2fv(loc, v);
           else if (v.length === 3) gl.uniform3fv(loc, v);
           else gl.uniform4fv(loc, v);

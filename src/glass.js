@@ -4,6 +4,12 @@ import { schedule } from './core/scheduler.js';
 import { resolveMaterial, BLEND_MODES, ENGINE, toRGBA } from './core/presets.js';
 import { sdfCorner, resolveRadius, squirclePath } from './core/shape.js';
 
+// Backdrop blur sigma (pt) for measured materials: grows with the shape's shorter side.
+function measuredBlur(p, size) {
+  const [lo, start, slope, hi] = p.measured.blurLaw;
+  return Math.min(hi, Math.max(lo, lo + (size - start) * slope));
+}
+
 let renderer = null;
 let rendererFailed = false;
 function getRenderer() {
@@ -247,7 +253,7 @@ export class Glass {
     const depth = p.depth * k;
     const bezel = Math.min(depth, minHalf);
     const refract = (p.refraction / 100) * ENGINE.refractionGain;
-    const blur = p.frost * p.frost * ENGINE.frostToSigma * k;
+    const blur = (p.measured ? p.measured.blur ?? measuredBlur(p, Math.min(lw, lh)) : p.frost * p.frost * ENGINE.frostToSigma) * k;
     const a = ((p.light.angle - 90) * Math.PI) / 180;
 
     const U = {
@@ -279,15 +285,27 @@ export class Glass {
       uOpacity: this.options.opacity ?? 1,
       uTouch: [this.touch.x - origin[0], this.touch.y - origin[1], Math.max(Math.min(sw, shh) * 0.9, 36 * k), this.touch.a * (this.options.glow ?? 1)],
     };
+    const ms = p.measured;
+    if (ms) {
+      const size = Math.min(lw, lh);
+      const L = ms.lens;
+      const t = Math.min(1, Math.max(0, (size - 60) / 90));
+      U.uLens = [Math.min(L.aMax, L.aK * size) * k * ms.gain, Math.min(L.bMax, L.b0 + L.bK * size) * k, 3, 1];
+      U.uLut = ms.tone.small.map((v, i) => (v + (ms.tone.large[i] - v) * t) / 255);
+      U.uLutSat = ms.tone.sat;
+      U.uDispersion = 0;
+    } else {
+      U.uLens = [0, 1, 3, 0];
+    }
     const modes = [-1, -1, -1, -1];
     for (let i = 0; i < 4; i++) {
       const f = p.fills[i];
-      U[`uF${i}`] = f ? [...toRGBA(f[1]).slice(0, 3), f[2] * (p.fillStrength ?? ENGINE.fillStrength)] : [0, 0, 0, 0];
+      U[`uF${i}`] = f && (!ms || p.tint) ? [...toRGBA(f[1]).slice(0, 3), f[2] * (p.fillStrength ?? ENGINE.fillStrength)] : [0, 0, 0, 0];
       if (f) modes[i] = BLEND_MODES.indexOf(f[0]);
     }
     U.uFM = modes;
     for (let i = 0; i < 3; i++) {
-      const s = p.inner[i];
+      const s = ms && !p.tint ? null : p.inner[i];
       U[`uS${i}`] = s ? [s.offset[0], s.offset[1], s.blur, s.spread] : [0, 0, 0, 0];
       U[`uSC${i}`] = s ? [...toRGBA(s.color).slice(0, 3), BLEND_MODES.indexOf(s.mode)] : [0, 0, 0, -1];
     }
