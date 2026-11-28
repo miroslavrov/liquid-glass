@@ -51,7 +51,7 @@ function drag(target, { down, move, up }) {
   target.addEventListener('pointerdown', (e) => {
     if (id != null) return;
     id = e.pointerId;
-    target.setPointerCapture?.(id);
+    try { target.setPointerCapture(id); } catch {}
     down?.(e);
   });
   target.addEventListener('pointermove', (e) => e.pointerId === id && move?.(e));
@@ -97,16 +97,19 @@ export class GlassButton {
     node.classList.add('lg-btn');
     if (o.tint) node.classList.add('lg-prominent');
     this.glass = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 24, ...o });
-    this.jelly = new Jelly(this.glass, { maxLag: 6, ...o.jelly });
+    this.jelly = new Jelly(this.glass, { maxLag: 6, pullMax: 16, ...o.jelly });
     let sx = 0, sy = 0;
     drag(node, {
-      down: (e) => { sx = e.clientX; sy = e.clientY; this.jelly.press(o.pressScale ?? 1.12); this.jelly.track(e.clientX, e.clientY); },
+      down: (e) => {
+        sx = e.clientX; sy = e.clientY;
+        this.jelly.press(o.pressScale ?? 1.12);
+        this.jelly.track(e.clientX, e.clientY);
+        this.jelly.touch(e.clientX, e.clientY);
+      },
       move: (e) => {
         this.jelly.track(e.clientX, e.clientY);
-        // rubber-band toward the finger
-        const dx = e.clientX - sx, dy = e.clientY - sy;
-        this.jelly.x.target = Math.sign(dx) * Math.min(Math.abs(dx) * 0.18, 10);
-        this.jelly.y.target = Math.sign(dy) * Math.min(Math.abs(dy) * 0.18, 10);
+        this.jelly.touch(e.clientX, e.clientY);
+        this.jelly.pull(e.clientX - sx, e.clientY - sy);
       },
       up: () => { this.jelly.release(); this.jelly.press(1); },
     });
@@ -135,7 +138,13 @@ export class GlassSlider {
         this._setRatio(r - grab, true);
         this.knob.j.track(e.clientX, e.clientY);
       },
-      move: (e) => { this.knob.j.track(e.clientX, e.clientY); this._setRatio(this._ratioAt(e.clientX) - grab, true); },
+      move: (e) => {
+        this.knob.j.track(e.clientX, e.clientY);
+        const r = this._ratioAt(e.clientX) - grab;
+        this._setRatio(r, true);
+        const over = (r < 0 ? r : r > 1 ? r - 1 : 0) * (node.clientWidth - 38);
+        this.knob.j.pull(over, 0);
+      },
       up: () => { this.knob.j.release(); this.knob.on(false); },
     });
     node.addEventListener('keydown', (e) => {
@@ -192,7 +201,10 @@ export class GlassToggle {
         this.knob.j.track(e.clientX, e.clientY);
         const dx = e.clientX - x0;
         if (Math.abs(dx) > 4) moved = true;
-        if (moved) this._pos(clamp((start ? 1 : 0) + dx / 26, 0, 1));
+        if (!moved) return;
+        const p = (start ? 1 : 0) + dx / 22;
+        this._pos(clamp(p, 0, 1));
+        this.knob.j.pull((p < 0 ? p : p > 1 ? p - 1 : 0) * 22, 0);
       },
       up: (e) => {
         this.knob.j.release();
@@ -244,11 +256,17 @@ class Selector {
       down: (e) => {
         dragging = this._at(e.clientX) === Math.round(this.pos);
         this._press(true);
+        this._touch?.(e);
         this.jelly.track(e.clientX, e.clientY);
       },
       move: (e) => {
         this.jelly.track(e.clientX, e.clientY);
-        if (dragging) this._place(clamp(this._float(e.clientX), 0, this.buttons.length - 1));
+        this._touch?.(e);
+        if (!dragging) return;
+        const f = this._float(e.clientX), n = this.buttons.length - 1;
+        this._place(clamp(f, 0, n));
+        const w = (this.el.clientWidth - this._pad * 2) / this.buttons.length;
+        this.jelly.pull((f < 0 ? f : f > n ? f - n : 0) * w, 0);
       },
       up: (e) => {
         this.jelly.release();
@@ -304,12 +322,19 @@ export class GlassTabBar extends Selector {
   constructor(node, o = {}) {
     super(node, o, 'lg-tabbar', 'lg-tabpill', { variant: 'knob', opacity: 0, ...o.glass });
     this.bar = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 20, ...o.barGlass });
-    this.barJelly = new Jelly(this.bar, { stretch: 0.0003, maxLag: 4 });
+    this.barJelly = new Jelly(this.bar, { stretch: 0.0003, maxLag: 4, pullMax: 6 });
+  }
+  _touch(e) {
+    this.barJelly.touch(e.clientX, e.clientY);
+    const r = this.el.getBoundingClientRect();
+    const out = (v, a, b) => (v < a ? v - a : v > b ? v - b : 0);
+    this.barJelly.pull(out(e.clientX, r.left, r.right), out(e.clientY, r.top, r.bottom));
   }
   get _pad() { return 4; }
   _press(v) {
     this.pill.classList.toggle('lg-on', v);
     this.jelly.press(v ? 1.15 : 1, v ? 1 : 0);
     this.barJelly?.press(v ? 1.03 : 1);
+    if (!v) this.barJelly?.release();
   }
 }

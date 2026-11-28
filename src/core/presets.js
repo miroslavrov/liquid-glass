@@ -12,10 +12,14 @@ export const MATERIALS = {
   regular: {
     light: { angle: 0, intensity: 25 }, refraction: 70, depth: 30, dispersion: 20, frost: 16, splay: 20,
     light_: {
+      // fitted to the iOS 27 simulator (tools/calibrate.py)
+      params: {frost: 21.0, refraction: 18.0, depth: 38.0, fillStrength: 0.7, saturation: 1.6, brightness: 1.14, glare: 1.6, rimWidth: 1.1, light: {intensity: 1.0}},
       fills: [['lighten', '#ffffff', 0.7], ['darken', '#bfbfbf', 0.1]],
       inner: HI(0.157), rim: RIM(0.859, 0.859), shadow: [0.25, 48, 0, 8],
     },
     dark_: {
+      // fitted to the iOS 27 simulator (tools/calibrate.py)
+      params: {frost: 28.0, refraction: 24.0, depth: 36.0, fillStrength: 0.1, saturation: 1.25, brightness: 1.06, glare: 1.2, rimWidth: 1.4, light: {intensity: 13.0}},
       fills: [['luminosity', '#1a1a1a', 0.7], ['luminosity', '#1a1a1a', 0.9], ['lighten', '#1a1a1a', 1]],
       inner: HI(0.102), rim: RIM(0.651, 0.651), shadow: [0.45, 48, 0, 8],
     },
@@ -35,10 +39,14 @@ export const MATERIALS = {
   clear: {
     light: { angle: 0, intensity: 40 }, refraction: 70, depth: 30, dispersion: 20, frost: 6, splay: 20,
     light_: {
+      // fitted to the iOS 27 simulator (tools/calibrate.py)
+      params: {frost: 7.0, refraction: 100, depth: 26.0, fillStrength: 1.25, saturation: 1.1, brightness: 1, glare: 0, rimWidth: 2.0, light: {intensity: 16.0}},
       fills: [['linear-dodge', '#101010', 1], ['luminosity', '#ffffff', 0.04]],
       inner: HI(0.157), rim: RIM(0.8, 0.816), shadow: [0.02, 15, 0, 8],
     },
     dark_: {
+      // fitted to the iOS 27 simulator (tools/calibrate.py)
+      params: {frost: 7.0, refraction: 100, depth: 26.0, fillStrength: 1.25, saturation: 1.1, brightness: 1, glare: 0, rimWidth: 2.3, light: {intensity: 20.0}},
       fills: [['linear-dodge', '#101010', 1], ['luminosity', '#ffffff', 0.04]],
       inner: HI(0.102), rim: RIM(0.651, 0.651), shadow: [0.04, 15, 0, 8],
     },
@@ -64,17 +72,18 @@ export const ENGINE = { ior: 1.5, refractionGain: 1.4, dispersionGain: 0.75, fro
 export function resolveMaterial(variant = 'regular', scheme = 'light', over = {}) {
   const m = MATERIALS[variant] || MATERIALS.regular;
   const look = { ...(scheme === 'dark' ? m.dark_ : m.light_) };
-  const light = { ...m.light, ...(over.light || {}) };
-  const q = { ...m, ...over, light };
+  const tuned = look.params || {};
+  const light = { ...m.light, ...(tuned.light || {}), ...(over.light || {}) };
+  const q = { ...m, ...tuned, ...over, light };
   if (over.tint) { look.fills = tintedFills(over.tint); look.fillStrength = 1; }
   const fills = over.fills || look.fills;
   return {
     variant, scheme,
     refraction: q.refraction, depth: q.depth, dispersion: q.dispersion, frost: q.frost, splay: q.splay, light,
     fills, inner: over.inner || look.inner, rim: { ...look.rim, ...(over.rim || {}) },
-    shadow: over.shadow || look.shadow, fillStrength: over.fillStrength ?? look.fillStrength, stroke: over.stroke || look.stroke || null,
-    saturation: over.saturation ?? (variant === "clear" ? 1.2 : variant === "knob" ? 1 : 1.5), brightness: over.brightness ?? 1, contrast: over.contrast ?? 1,
-    ior: over.ior ?? ENGINE.ior,
+    shadow: over.shadow || look.shadow, fillStrength: over.fillStrength ?? (over.tint ? 1 : q.fillStrength ?? look.fillStrength), stroke: over.stroke || look.stroke || null,
+    saturation: q.saturation ?? (variant === "clear" ? 1.2 : variant === "knob" ? 1 : 1.5), brightness: q.brightness ?? 1, contrast: q.contrast ?? 1,
+    ior: q.ior ?? ENGINE.ior, glare: q.glare ?? ENGINE.glare, rimWidth: q.rimWidth ?? ENGINE.rim,
   };
 }
 

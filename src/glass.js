@@ -95,6 +95,7 @@ export class Glass {
     this.el = el;
     this.options = { variant: 'regular', radius: 'capsule', smoothing: 0.6, scheme: 'light', ...options };
     this.deform = { sx: 1, sy: 1, x: 0, y: 0, scale: 1 };
+    this.touch = { x: 0, y: 0, a: 0 };
     this._animators = new Set();
     this._dirty = true;
 
@@ -126,6 +127,12 @@ export class Glass {
     Object.assign(this.options, options);
     this.invalidate();
     return this;
+  }
+
+  // Interactive glow at a client-space point; a = 0..1.
+  setTouch(x, y, a) {
+    Object.assign(this.touch, { x, y, a });
+    this.invalidate();
   }
 
   setDeform(d) {
@@ -245,13 +252,14 @@ export class Glass {
       uContrast: p.contrast,
       uLight: [Math.cos(a), Math.sin(a)],
       uLightIntensity: (p.light.intensity / 100) * ENGINE.lightGain,
-      uRim: ENGINE.rim * k,
-      uGlare: ENGINE.glare,
+      uRim: p.rimWidth * k,
+      uGlare: p.glare,
       uShadow: [shadow[0], shadow[1] * k, shadow[2] * k, shadow[3] * k],
       uRimBurn: [p.rim.outline, p.rim.side, p.rim.spread, p.rim.offset],
       uStroke: p.stroke ? toRGBA(p.stroke[0]) : [0, 0, 0, 0],
       uStrokeW: p.stroke ? p.stroke[1] : 0,
       uOpacity: this.options.opacity ?? 1,
+      uTouch: [this.touch.x - origin[0], this.touch.y - origin[1], Math.max(Math.min(sw, shh) * 0.9, 36 * k), this.touch.a * (this.options.glow ?? 1)],
     };
     const modes = [-1, -1, -1, -1];
     for (let i = 0; i < 4; i++) {
