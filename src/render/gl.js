@@ -101,7 +101,7 @@ export class GLRenderer {
     return entry.tex;
   }
 
-  draw(prog, target, w, h, setup) {
+  draw(prog, target, w, h, setup, x = 0, y = 0) {
     const gl = this.gl;
     gl.useProgram(prog.p);
     if (target) {
@@ -109,7 +109,7 @@ export class GLRenderer {
       gl.viewport(0, target.h - h, w, h);
     } else {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, this.ch - h, w, h);
+      gl.viewport(x, this.ch - y - h, w, h);
     }
     setup(prog.u, gl);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -172,40 +172,56 @@ export class GLRenderer {
   }
 
   // job: { backdrop, blur, out:{w,h}, uniforms:{...}, ctx }
+  // Jobs are queued and drawn together into one atlas by flush(): copying each
+  // element out right after drawing it forces a GPU sync per element.
   render(job) {
-    const gl = this.gl;
-    const e = this.layer(job.backdrop, job.blur);
-    const { region, fx, fy } = e;
-    gl.disable(gl.BLEND);
+    (this.queue ||= []).push(job);
+  }
 
-    // Blur samples use uv over the full target; map region into the sub-rect actually used.
-    const { out } = job;
-    if (out.w > this.cw || out.h > this.ch) {
-      this.cw = Math.max(this.cw, out.w);
-      this.ch = Math.max(this.ch, out.h);
+  flush() {
+    const jobs = this.queue;
+    if (!jobs?.length) return;
+    this.queue = [];
+    const gl = this.gl;
+    const MAX = 4096;
+    let x = 0, y = 0, row = 0, W = 0;
+    for (const j of jobs) {
+      if (x + j.out.w > MAX) { x = 0; y += row; row = 0; }
+      j.x = x; j.y = y;
+      x += j.out.w; row = Math.max(row, j.out.h); W = Math.max(W, x);
+    }
+    const H = y + row;
+    if (W > this.cw || H > this.ch) {
+      this.cw = Math.max(this.cw, W);
+      this.ch = Math.max(this.ch, H);
       this.canvas.width = this.cw;
       this.canvas.height = this.ch;
     }
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, e.t.tex);
-    this.draw(this.glass, null, out.w, out.h, (u) => {
-      gl.uniform1i(u.uTex, 0);
-      // uRegion expressed so that region rect maps to [0,fx]x[1-fy,1] of the target.
-      gl.uniform4f(u.uRegion, region.x, region.y, region.w / fx, region.h / fy);
-      const U = job.uniforms;
-      for (const k in U) {
-        const loc = u[k];
-        if (!loc) continue;
-        const v = U[k];
-        if (typeof v === 'number') gl.uniform1f(loc, v);
-        else if (v.length === 2) gl.uniform2fv(loc, v);
-        else if (v.length === 3) gl.uniform3fv(loc, v);
-        else gl.uniform4fv(loc, v);
-      }
-    });
-
-    const ctx = job.ctx;
-    ctx.clearRect(0, 0, out.w, out.h);
-    ctx.drawImage(this.canvas, 0, 0, out.w, out.h, 0, 0, out.w, out.h);
+    for (const j of jobs) {
+      const e = this.layer(j.backdrop, j.blur);
+      const { region, fx, fy } = e;
+      gl.disable(gl.BLEND);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, e.t.tex);
+      this.draw(this.glass, null, j.out.w, j.out.h, (u) => {
+        gl.uniform1i(u.uTex, 0);
+        // region rect maps to [0,fx]x[1-fy,1] of the blur target
+        gl.uniform4f(u.uRegion, region.x, region.y, region.w / fx, region.h / fy);
+        const U = j.uniforms;
+        for (const k in U) {
+          const loc = u[k];
+          if (!loc) continue;
+          const v = U[k];
+          if (typeof v === 'number') gl.uniform1f(loc, v);
+          else if (v.length === 2) gl.uniform2fv(loc, v);
+          else if (v.length === 3) gl.uniform3fv(loc, v);
+          else gl.uniform4fv(loc, v);
+        }
+      }, j.x, j.y);
+    }
+    for (const j of jobs) {
+      j.ctx.clearRect(0, 0, j.out.w, j.out.h);
+      j.ctx.drawImage(this.canvas, j.x, j.y, j.out.w, j.out.h, 0, 0, j.out.w, j.out.h);
+    }
   }
 }

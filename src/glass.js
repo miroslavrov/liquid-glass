@@ -71,6 +71,7 @@ function tick(dt, now) {
     if (dyn) keepAlive = true;
     if (dirty || g._dirty || dyn) g._render();
   }
+  r?.flush();
   if (!keepAlive && !globalDirty) {
     running = false;
     return false;
@@ -110,6 +111,12 @@ export class Glass {
     this.canvas.setAttribute('aria-hidden', 'true');
     el.prepend(this.canvas);
     this.ctx = this.canvas.getContext('2d');
+    // Drop shadow as a compositor-only CSS layer so the WebGL canvas only covers the glass.
+    this.shadow = document.createElement('div');
+    this.shadow.className = 'lg-shadow';
+    Object.assign(this.shadow.style, { position: 'absolute', inset: '0', pointerEvents: 'none', zIndex: '-1' });
+    this.shadow.setAttribute('aria-hidden', 'true');
+    el.prepend(this.shadow);
 
     instances.add(this);
     resizeObserver?.observe(el);
@@ -155,6 +162,7 @@ export class Glass {
     instances.delete(this);
     resizeObserver?.unobserve(this.el);
     this.canvas.remove();
+    this.shadow.remove();
     this.el.classList.remove('lg-glass');
   }
 
@@ -174,6 +182,7 @@ export class Glass {
     el.style.clipPath = '';
     el.style.borderRadius = `${r}px`;
     this.canvas.style.display = 'none';
+    this.shadow.style.display = 'none';
   }
 
   _render() {
@@ -199,8 +208,17 @@ export class Glass {
     const dpr = Math.min(devicePixelRatio || 1, this.options.maxDpr || 3);
     const d = this.deform;
     const shadow = p.shadow || [0, 0, 0, 0];
-    const overflow = this.options.overflow ?? Math.ceil(Math.min(lw, lh) * 0.35 + 6);
-    const pad = Math.ceil(shadow[1] + Math.max(Math.abs(shadow[2]), Math.abs(shadow[3])) + overflow);
+    // Canvas only needs to cover the deformed shape plus the 1-2px outer rim.
+    const needX = Math.max(0, (lw * (d.sx * d.scale - 1)) / 2) + Math.abs(d.x);
+    const needY = Math.max(0, (lh * (d.sy * d.scale - 1)) / 2) + Math.abs(d.y);
+    const pad = Math.ceil((Math.max(needX, needY) + 4) / 8) * 8;
+    const radiusPx = resolveRadius(this.options.radius, lw, lh);
+    const sh = `${shadow[2]}px ${shadow[3]}px ${shadow[1]}px rgba(0,0,0,${shadow[0] * (this.options.opacity ?? 1)})|${radiusPx}px|translate(${d.x}px,${d.y}px) scale(${d.sx * d.scale},${d.sy * d.scale})`;
+    if (this._sh !== sh) {
+      this._sh = sh;
+      const [bs, br, tf] = sh.split('|');
+      Object.assign(this.shadow.style, { display: '', boxShadow: bs, borderRadius: br, transform: tf });
+    }
 
     const cssW = lw + pad * 2;
     const cssH = lh + pad * 2;
@@ -254,7 +272,7 @@ export class Glass {
       uLightIntensity: (p.light.intensity / 100) * ENGINE.lightGain,
       uRim: p.rimWidth * k,
       uGlare: p.glare,
-      uShadow: [shadow[0], shadow[1] * k, shadow[2] * k, shadow[3] * k],
+      uShadow: [0, 0, 0, 0],
       uRimBurn: [p.rim.outline, p.rim.side, p.rim.spread, p.rim.offset],
       uStroke: p.stroke ? toRGBA(p.stroke[0]) : [0, 0, 0, 0],
       uStrokeW: p.stroke ? p.stroke[1] : 0,
