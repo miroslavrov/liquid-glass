@@ -293,7 +293,7 @@ export class Glass {
       U.uLens = [Math.min(L.aMax, L.aK * size) * k * ms.gain, Math.min(L.bMax, L.b0 + L.bK * size) * k, 3, 1];
       U.uLut = ms.tone.small.map((v, i) => (v + (ms.tone.large[i] - v) * t) / 255);
       U.uLutSat = ms.tone.sat;
-      U.uDispersion = 0;
+      U.uDispersion = this.options.lensDispersion ?? 0;
     } else {
       U.uLens = [0, 1, 3, 0];
     }
