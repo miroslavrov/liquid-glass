@@ -14,24 +14,25 @@ const BURN = { mode: 'linear-burn', color: [0.902, 0.902, 0.902], offset: [0, 40
 // size = shorter side. tone: 5-point curve on Rec.709 luma (inputs 0,64,128,192,255)
 // for small (<=60pt) and large (>=150pt) shapes, chroma scaled by sat. No dispersion.
 const LENS_CLEAR = { aK: 0.475, aMax: 42.5, b0: 7, bK: 0.27, bMax: 23.5 };
+const LENS_REGULAR = { aK: 0.1, aMax: 17, b0: 27, bK: 0, bMax: 27 };
 const TONE = {
   regular: {
-    light: { small: [133, 164, 194, 224, 252], large: [136, 170, 202, 231, 254], sat: 0.95 },
-    dark: { small: [32, 89, 134, 165, 184], large: [32, 81, 116, 129, 122], sat: 1.2 },
+    // flat-probe curves refit on real content (tools/calibrate2.py): Regular lifts dark backdrops
+    light: { small: [193, 164, 198, 224, 228], large: [136, 172, 200, 237, 254], sat: 0.875 },
+    dark: { small: [92, 91, 126, 141, 160], large: [32, 81, 116, 133, 122], sat: 1.05 },
   },
   clear: {
     light: { small: [32, 93, 154, 215, 255], large: [32, 93, 154, 215, 255], sat: 1.06 },
     dark: { small: [32, 93, 154, 215, 255], large: [32, 93, 154, 215, 255], sat: 1.06 },
   },
 };
-// Regular's tone adapts to the backdrop, which confounds its ramp decode; its lens
-// visibly matches Clear on real content, so both use LENS_CLEAR.
 // blur: backdrop sigma (pt) = clamp(min + (size - start) * slope, min, max)
-const BLUR_REGULAR = [0.8, 90, 0.125, 12];
+const BLUR_REGULAR = [1, 90, 0.14, 13.5];
+const BLUR_REGULAR_DARK = [1, 90, 0.19, 18];
 const BLUR_CLEAR = [0.6, 0, 0, 0.6];
 export const MEASURED = {
-  regular: { lens: LENS_CLEAR, tone: TONE.regular, blur: BLUR_REGULAR },
-  small: { lens: LENS_CLEAR, tone: TONE.regular, blur: BLUR_REGULAR },
+  regular: { lens: LENS_REGULAR, tone: TONE.regular, blur: BLUR_REGULAR, blurDark: BLUR_REGULAR_DARK },
+  small: { lens: LENS_REGULAR, tone: TONE.regular, blur: BLUR_REGULAR, blurDark: BLUR_REGULAR_DARK },
   clear: { lens: LENS_CLEAR, tone: TONE.clear, blur: BLUR_CLEAR },
 };
 
@@ -111,7 +112,7 @@ export function resolveMaterial(variant = 'regular', scheme = 'light', over = {}
     shadow: over.shadow || look.shadow, fillStrength: over.fillStrength ?? (over.tint ? 1 : q.fillStrength ?? look.fillStrength), stroke: over.stroke || look.stroke || null,
     saturation: q.saturation ?? (variant === "clear" ? 1.2 : variant === "knob" ? 1 : 1.5), brightness: q.brightness ?? 1, contrast: q.contrast ?? 1,
     ior: q.ior ?? ENGINE.ior, glare: q.glare ?? ENGINE.glare, rimWidth: q.rimWidth ?? ENGINE.rim,
-    measured: over.measured === false || over.tint ? null : MEASURED[variant] ? { lens: MEASURED[variant].lens, tone: { ...MEASURED[variant].tone[scheme], ...(over.tone || {}) }, blur: over.blur, blurLaw: over.blurLaw || MEASURED[variant].blur, gain: (over.refraction ?? 70) / 70 } : null,
+    measured: over.measured === false || over.tint ? null : MEASURED[variant] ? { lens: MEASURED[variant].lens, tone: { ...MEASURED[variant].tone[scheme], ...(over.tone || {}) }, blur: over.blur, blurLaw: over.blurLaw || (scheme === 'dark' && MEASURED[variant].blurDark) || MEASURED[variant].blur, gain: (over.refraction ?? 70) / 70 } : null,
   };
 }
 

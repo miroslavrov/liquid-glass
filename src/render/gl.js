@@ -48,6 +48,7 @@ class Target {
 }
 
 export class GLRenderer {
+  static flushes = 0;
   static supported() {
     try {
       return !!document.createElement('canvas').getContext('webgl2');
@@ -181,6 +182,7 @@ export class GLRenderer {
   flush() {
     const jobs = this.queue;
     if (!jobs?.length) return;
+    GLRenderer.flushes++;
     this.queue = [];
     const gl = this.gl;
     const MAX = 4096;
