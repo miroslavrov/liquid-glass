@@ -72,6 +72,8 @@ export class GLRenderer {
     this.a = new Target(gl);
     this.b = new Target(gl);
     this.textures = new Map();
+    this.layers = new Map();
+    this.frame = 0;
     this.cw = this.ch = 0;
   }
 
@@ -113,48 +115,68 @@ export class GLRenderer {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  // job: { backdrop, region:{x,y,w,h}, regionScale, blur, out:{w,h}, uniforms:{...}, ctx }
-  render(job) {
+  // Blurred copy of the backdrop around the viewport, cached per (backdrop, sigma).
+  // Scrolling only re-runs the cheap glass pass; the blur is redone when the image moves.
+  layer(backdrop, blur) {
     const gl = this.gl;
-    const { backdrop, region, regionScale, blur } = job;
-    const rw = Math.max(1, Math.ceil(region.w * regionScale));
-    const rh = Math.max(1, Math.ceil(region.h * regionScale));
-    this.a.ensure(rw, rh);
-    this.b.ensure(rw, rh);
-    gl.disable(gl.BLEND);
-
-    const tex = this.texture(backdrop);
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const scale = dpr * Math.max(0.2, Math.min(1, 2.5 / Math.max(blur, 1e-3)));
+    const m = 160;
+    const region = { x: -m, y: -m, w: innerWidth + m * 2, h: innerHeight + m * 2 };
     const img = backdrop.imageRect();
-    // The targets may be larger than the region; texture coords are rescaled via uRegion.
-    const fx = rw / this.a.w;
-    const fy = rh / this.a.h;
-
+    const dyn = backdrop.dynamic || backdrop.source instanceof HTMLVideoElement;
+    const key = [backdrop.version, blur.toFixed(2), scale.toFixed(3), img.x | 0, img.y | 0, img.w | 0, img.h | 0, region.w | 0, region.h | 0, dyn ? this.frame : 0].join();
+    let byB = this.layers.get(backdrop);
+    if (!byB) this.layers.set(backdrop, (byB = new Map()));
+    const sk = blur.toFixed(2);
+    let e = byB.get(sk);
+    if (!e) byB.set(sk, (e = { key: '', t: new Target(gl), tmp: new Target(gl), region, fx: 1, fy: 1 }));
+    if (e.key === key) return e;
+    e.key = key;
+    e.region = region;
+    const rw = Math.min(4096, Math.max(1, Math.ceil(region.w * scale)));
+    const rh = Math.min(4096, Math.max(1, Math.ceil(region.h * scale)));
+    e.t.ensure(rw, rh);
+    e.tmp.ensure(rw, rh);
+    gl.disable(gl.BLEND);
+    const fx = rw / e.t.w;
+    const fy = rh / e.t.h;
+    e.fx = fx;
+    e.fy = fy;
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    this.draw(this.copy, this.a, rw, rh, (u) => {
+    gl.bindTexture(gl.TEXTURE_2D, this.texture(backdrop));
+    this.draw(this.copy, e.t, rw, rh, (u) => {
       gl.uniform1i(u.uImg, 0);
       gl.uniform4f(u.uRegion, region.x, region.y, region.w, region.h);
       gl.uniform4f(u.uImgRect, img.x, img.y, img.w, img.h);
       gl.uniform4fv(u.uFill, backdrop.fill);
     });
-
-    const sigma = blur * regionScale;
+    const sigma = blur * (rw / region.w);
     if (sigma >= 0.35) {
-      gl.bindTexture(gl.TEXTURE_2D, this.a.tex);
-      this.draw(this.blur, this.b, rw, rh, (u) => {
+      gl.bindTexture(gl.TEXTURE_2D, e.t.tex);
+      this.draw(this.blur, e.tmp, rw, rh, (u) => {
         gl.uniform1i(u.uTex, 0);
-        gl.uniform2f(u.uTexel, 1 / this.a.w, 0);
+        gl.uniform2f(u.uTexel, 1 / e.t.w, 0);
         gl.uniform1f(u.uSigma, sigma);
         gl.uniform2f(u.uScale, fx, fy);
       });
-      gl.bindTexture(gl.TEXTURE_2D, this.b.tex);
-      this.draw(this.blur, this.a, rw, rh, (u) => {
+      gl.bindTexture(gl.TEXTURE_2D, e.tmp.tex);
+      this.draw(this.blur, e.t, rw, rh, (u) => {
         gl.uniform1i(u.uTex, 0);
-        gl.uniform2f(u.uTexel, 0, 1 / this.b.h);
+        gl.uniform2f(u.uTexel, 0, 1 / e.tmp.h);
         gl.uniform1f(u.uSigma, sigma);
         gl.uniform2f(u.uScale, fx, fy);
       });
     }
+    return e;
+  }
+
+  // job: { backdrop, blur, out:{w,h}, uniforms:{...}, ctx }
+  render(job) {
+    const gl = this.gl;
+    const e = this.layer(job.backdrop, job.blur);
+    const { region, fx, fy } = e;
+    gl.disable(gl.BLEND);
 
     // Blur samples use uv over the full target; map region into the sub-rect actually used.
     const { out } = job;
@@ -164,8 +186,8 @@ export class GLRenderer {
       this.canvas.width = this.cw;
       this.canvas.height = this.ch;
     }
-    gl.bindTexture(gl.TEXTURE_2D, this.a.tex);
-    gl.clearColor(0, 0, 0, 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, e.t.tex);
     this.draw(this.glass, null, out.w, out.h, (u) => {
       gl.uniform1i(u.uTex, 0);
       // uRegion expressed so that region rect maps to [0,fx]x[1-fy,1] of the target.

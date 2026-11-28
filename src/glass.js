@@ -57,6 +57,8 @@ function ensureLoop() {
 
 function tick(dt, now) {
   let keepAlive = false;
+  const r = getRenderer();
+  if (r) r.frame++;
   const dirty = globalDirty;
   globalDirty = false;
   for (const g of instances) {
@@ -202,10 +204,11 @@ export class Glass {
       cv.width = pxW;
       cv.height = pxH;
     }
-    cv.style.left = `${-pad - el.clientLeft}px`;
-    cv.style.top = `${-pad - el.clientTop}px`;
-    cv.style.width = `${cssW}px`;
-    cv.style.height = `${cssH}px`;
+    const box = `${-pad - el.clientLeft}|${-pad - el.clientTop}|${cssW}|${cssH}`;
+    if (this._box !== box) {
+      this._box = box;
+      Object.assign(cv.style, { left: `${-pad - el.clientLeft}px`, top: `${-pad - el.clientTop}px`, width: `${cssW}px`, height: `${cssH}px` });
+    }
 
     // Everything below is in screen css px.
     const origin = [rect.left - pad * k, rect.top - pad * k];
@@ -220,14 +223,6 @@ export class Glass {
     const bezel = Math.min(depth, minHalf);
     const refract = (p.refraction / 100) * ENGINE.refractionGain;
     const blur = p.frost * p.frost * ENGINE.frostToSigma * k;
-    const margin = depth * refract * 2 + blur * 3 + 4;
-    const region = {
-      x: origin[0] + center[0] - sw / 2 - margin,
-      y: origin[1] + center[1] - shh / 2 - margin,
-      w: sw + margin * 2,
-      h: shh + margin * 2,
-    };
-    const regionScale = dpr * Math.max(0.25, Math.min(1, 2.5 / Math.max(blur, 0.001)));
     const a = ((p.light.angle - 90) * Math.PI) / 180;
 
     const U = {
@@ -271,7 +266,7 @@ export class Glass {
       U[`uSC${i}`] = s ? [...toRGBA(s.color).slice(0, 3), BLEND_MODES.indexOf(s.mode)] : [0, 0, 0, -1];
     }
 
-    gl.render({ backdrop: bd, region, regionScale, blur, out: { w: pxW, h: pxH }, ctx: this.ctx, uniforms: U });
+    gl.render({ backdrop: bd, blur, out: { w: pxW, h: pxH }, ctx: this.ctx, uniforms: U });
   }
 
   // SVG path for the current shape, handy for clip-path on content layers.

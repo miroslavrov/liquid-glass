@@ -211,6 +211,7 @@ document.getElementById('reset').onclick = () => {
   apply();
 };
 document.getElementById('copy').onclick = () => navigator.clipboard?.writeText(JSON.stringify(overrides(), null, 2));
+if (location.search.includes('bench')) import('./bench.js');
 </script>
 </body>
 </html>
