@@ -1,0 +1,104 @@
+// Materials taken from Apple's iOS 27 Figma UI kit (Materials page): the "Glass" effect
+// parameters plus the layer stack Apple puts around it ("Fill + Shadow" below, inner
+// shadows on top). Lengths are CSS px, Figma 0..100 values are kept as-is.
+const RIM = (outline, side) => ({ outline, side, spread: 0.5, offset: 1.25 });
+const HI = (v) => [
+  { mode: 'linear-dodge', color: [v, v, v], offset: [0, -40], blur: 10, spread: -40 },
+  { mode: 'linear-dodge', color: [v, v, v], offset: [0, 40], blur: 10, spread: -40 },
+];
+const BURN = { mode: 'linear-burn', color: [0.902, 0.902, 0.902], offset: [0, 40], blur: 30, spread: -40 };
+
+export const MATERIALS = {
+  regular: {
+    light: { angle: 0, intensity: 25 }, refraction: 70, depth: 30, dispersion: 20, frost: 16, splay: 20,
+    light_: {
+      fills: [['lighten', '#ffffff', 0.7], ['darken', '#bfbfbf', 0.1]],
+      inner: HI(0.157), rim: RIM(0.859, 0.859), shadow: [0.25, 48, 0, 8],
+    },
+    dark_: {
+      fills: [['luminosity', '#1a1a1a', 0.7], ['luminosity', '#1a1a1a', 0.9], ['lighten', '#1a1a1a', 1]],
+      inner: HI(0.102), rim: RIM(0.651, 0.651), shadow: [0.45, 48, 0, 8],
+    },
+  },
+  // Buttons, tab bars, toolbars ("Liquid Glass - Regular - Small").
+  small: {
+    light: { angle: 0, intensity: 25 }, refraction: 70, depth: 30, dispersion: 20, frost: 6, splay: 20,
+    light_: {
+      fills: [['normal', '#000000', 0.25], ['normal', '#ffffff', 0.25], ['linear-dodge', '#444444', 0.6], ['luminosity', '#f8f8f8', 0.2]],
+      inner: [BURN, ...HI(0.157)], rim: RIM(0.91, 0.816), shadow: [0.02, 15, 0, 8],
+    },
+    dark_: {
+      fills: [['luminosity', '#999999', 0.17]],
+      inner: [BURN, ...HI(0.102)], rim: RIM(0.651, 0.651), shadow: [0.04, 15, 0, 8],
+    },
+  },
+  clear: {
+    light: { angle: 0, intensity: 40 }, refraction: 70, depth: 30, dispersion: 20, frost: 6, splay: 20,
+    light_: {
+      fills: [['linear-dodge', '#101010', 1], ['luminosity', '#ffffff', 0.04]],
+      inner: HI(0.157), rim: RIM(0.8, 0.816), shadow: [0.02, 15, 0, 8],
+    },
+    dark_: {
+      fills: [['linear-dodge', '#101010', 1], ['luminosity', '#ffffff', 0.04]],
+      inner: HI(0.102), rim: RIM(0.651, 0.651), shadow: [0.04, 15, 0, 8],
+    },
+  },
+  // Pressed slider / toggle knob.
+  knob: {
+    light: { angle: 0, intensity: 0 }, refraction: 80, depth: 7, dispersion: 0, frost: 0, splay: 0,
+    light_: { fills: [['normal', '#ffffff', 0.09]], inner: [], rim: RIM(1, 1), shadow: [0.12, 13, 0, 6], stroke: ['#cccccc', 0.5] },
+    dark_: { fills: [['normal', '#ffffff', 0.09]], inner: [], rim: RIM(1, 1), shadow: [0.12, 13, 0, 6], stroke: ['#cccccc', 0.5] },
+  },
+};
+// Prominent / tinted glass: white backing at 94% with the tint linear-burned on top.
+export function tintedFills(tint) {
+  return [['normal', '#ffffff', 0.94], ['linear-burn', tint, 1]];
+}
+
+export const BLEND_MODES = ['normal', 'lighten', 'darken', 'luminosity', 'linear-dodge', 'linear-burn', 'multiply', 'screen'];
+
+// Engine tuning that turns Figma's 0..100 controls into shader quantities.
+export const ENGINE = { ior: 1.5, refractionGain: 1.4, dispersionGain: 0.75, frostToSigma: 1 / 28, rim: 1.1, glare: 1.6, lightGain: 0.8, fillStrength: 0.55 };
+
+// Flatten a material (+ user overrides) into the parameter set the renderer consumes.
+export function resolveMaterial(variant = 'regular', scheme = 'light', over = {}) {
+  const m = MATERIALS[variant] || MATERIALS.regular;
+  const look = { ...(scheme === 'dark' ? m.dark_ : m.light_) };
+  const light = { ...m.light, ...(over.light || {}) };
+  const q = { ...m, ...over, light };
+  if (over.tint) { look.fills = tintedFills(over.tint); look.fillStrength = 1; }
+  const fills = over.fills || look.fills;
+  return {
+    variant, scheme,
+    refraction: q.refraction, depth: q.depth, dispersion: q.dispersion, frost: q.frost, splay: q.splay, light,
+    fills, inner: over.inner || look.inner, rim: { ...look.rim, ...(over.rim || {}) },
+    shadow: over.shadow || look.shadow, fillStrength: over.fillStrength ?? look.fillStrength, stroke: over.stroke || look.stroke || null,
+    saturation: over.saturation ?? (variant === "clear" ? 1.2 : variant === "knob" ? 1 : 1.5), brightness: over.brightness ?? 1, contrast: over.contrast ?? 1,
+    ior: over.ior ?? ENGINE.ior,
+  };
+}
+
+const named = {
+  white: [1, 1, 1], black: [0, 0, 0], blue: [0, 0.533, 1], red: [1, 0.22, 0.235], green: [0.204, 0.78, 0.349],
+  orange: [1, 0.553, 0.157], yellow: [1, 0.8, 0], pink: [1, 0.176, 0.333], purple: [0.796, 0.188, 0.878], teal: [0, 0.765, 0.816],
+};
+
+// Accepts [r,g,b,a] (0..1), '#rrggbb[aa]', 'rgba(...)', or a named iOS colour.
+export function toRGBA(v, alpha = 1) {
+  if (!v) return [0, 0, 0, 0];
+  if (Array.isArray(v)) return v.length === 4 ? v : [...v, alpha];
+  if (named[v]) return [...named[v], alpha];
+  if (v[0] === '#') {
+    let h = v.slice(1);
+    if (h.length <= 4) h = [...h].map((c) => c + c).join('');
+    const n = parseInt(h, 16);
+    if (h.length === 8) return [((n >>> 24) & 255) / 255, ((n >>> 16) & 255) / 255, ((n >>> 8) & 255) / 255, (n & 255) / 255];
+    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, alpha];
+  }
+  const m = /rgba?\(([^)]+)\)/.exec(v);
+  if (m) {
+    const p = m[1].split(/[ ,/]+/).filter(Boolean).map(parseFloat);
+    return [p[0] / 255, p[1] / 255, p[2] / 255, p.length > 3 ? p[3] : alpha];
+  }
+  return [0, 0, 0, 0];
+}

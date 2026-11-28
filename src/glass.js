@@ -1,0 +1,302 @@
+import { GLRenderer } from './render/gl.js';
+import { Backdrop } from './render/backdrop.js';
+import { schedule } from './core/scheduler.js';
+import { resolveMaterial, BLEND_MODES, ENGINE, toRGBA } from './core/presets.js';
+import { sdfCorner, resolveRadius, squirclePath } from './core/shape.js';
+
+let renderer = null;
+let rendererFailed = false;
+function getRenderer() {
+  if (!renderer && !rendererFailed) {
+    try {
+      renderer = new GLRenderer();
+    } catch (e) {
+      rendererFailed = true;
+      console.warn(e);
+    }
+  }
+  return renderer;
+}
+
+const instances = new Set();
+const backdrops = new Map();
+let defaultBackdropTarget = null;
+let globalDirty = true;
+let running = false;
+
+function backdropFor(target) {
+  if (!target) return null;
+  let b = backdrops.get(target);
+  if (!b) {
+    b = new Backdrop(target, invalidateAll);
+    backdrops.set(target, b);
+  }
+  return b;
+}
+
+export function setBackdrop(target) {
+  defaultBackdropTarget = typeof target === 'string' ? document.querySelector(target) : target;
+  invalidateAll();
+}
+
+export function refreshBackdrop(target = defaultBackdropTarget) {
+  backdrops.get(target)?.sync();
+  invalidateAll();
+}
+
+export function invalidateAll() {
+  globalDirty = true;
+  ensureLoop();
+}
+
+function ensureLoop() {
+  if (running) return;
+  running = true;
+  schedule(tick);
+}
+
+function tick(dt, now) {
+  let keepAlive = false;
+  const dirty = globalDirty;
+  globalDirty = false;
+  for (const g of instances) {
+    if (g._animators.size) {
+      for (const fn of [...g._animators]) if (fn(dt, now) === false) g._animators.delete(fn);
+      g._dirty = true;
+      keepAlive = true;
+    }
+    const dyn = g._backdrop()?.dynamic;
+    if (dyn) keepAlive = true;
+    if (dirty || g._dirty || dyn) g._render();
+  }
+  if (!keepAlive && !globalDirty) {
+    running = false;
+    return false;
+  }
+  return true;
+}
+
+let listening = false;
+function listen() {
+  if (listening || typeof window === 'undefined') return;
+  listening = true;
+  addEventListener('scroll', invalidateAll, { passive: true, capture: true });
+  addEventListener('resize', invalidateAll, { passive: true });
+  matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', invalidateAll);
+}
+
+const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => invalidateAll()) : null;
+
+export class Glass {
+  constructor(el, options = {}) {
+    if (typeof el === 'string') el = document.querySelector(el);
+    this.el = el;
+    this.options = { variant: 'regular', radius: 'capsule', smoothing: 0.6, scheme: 'light', ...options };
+    this.deform = { sx: 1, sy: 1, x: 0, y: 0, scale: 1 };
+    this._animators = new Set();
+    this._dirty = true;
+
+    const cs = getComputedStyle(el);
+    if (cs.position === 'static') el.style.position = 'relative';
+    el.style.isolation = 'isolate';
+    el.classList.add('lg-glass');
+
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'lg-canvas';
+    Object.assign(this.canvas.style, { position: 'absolute', pointerEvents: 'none', zIndex: '-1', left: '0', top: '0' });
+    this.canvas.setAttribute('aria-hidden', 'true');
+    el.prepend(this.canvas);
+    this.ctx = this.canvas.getContext('2d');
+
+    instances.add(this);
+    resizeObserver?.observe(el);
+    listen();
+    invalidateAll();
+  }
+
+  get params() {
+    const o = this.options;
+    const dark = o.scheme === 'dark' || (o.scheme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    return resolveMaterial(o.variant, dark ? 'dark' : 'light', o);
+  }
+
+  set(options) {
+    Object.assign(this.options, options);
+    this.invalidate();
+    return this;
+  }
+
+  setDeform(d) {
+    Object.assign(this.deform, d);
+    this.invalidate();
+  }
+
+  animate(fn) {
+    this._animators.add(fn);
+    ensureLoop();
+    return () => this._animators.delete(fn);
+  }
+
+  invalidate() {
+    this._dirty = true;
+    ensureLoop();
+  }
+
+  destroy() {
+    instances.delete(this);
+    resizeObserver?.unobserve(this.el);
+    this.canvas.remove();
+    this.el.classList.remove('lg-glass');
+  }
+
+  _backdrop() {
+    const t = this.options.backdrop || defaultBackdropTarget;
+    return backdropFor(typeof t === 'string' ? document.querySelector(t) : t);
+  }
+
+  // CSS-only path when there is no WebGL2 or no known backdrop.
+  _fallback(p, lw, lh) {
+    const el = this.el;
+    const r = resolveRadius(this.options.radius, lw, lh);
+    const dark = p.scheme === 'dark';
+    el.style.backdropFilter = el.style.webkitBackdropFilter = `blur(${Math.max(p.frost * ENGINE.frostToSigma, 2)}px) saturate(${Math.max(p.saturation, 1.4)})`;
+    el.style.background = dark ? 'rgba(26,26,26,0.55)' : 'rgba(255,255,255,0.45)';
+    el.style.boxShadow = `inset 0 1px 0.5px rgba(255,255,255,${0.2 + p.light.intensity / 150}), inset 0 -1px 0.5px rgba(255,255,255,${0.1 + p.light.intensity / 300}), 0 0 0 0.5px rgba(0,0,0,0.1), 0 ${p.shadow[3]}px ${p.shadow[1] / 2}px rgba(0,0,0,${p.shadow[0]})`;
+    el.style.clipPath = '';
+    el.style.borderRadius = `${r}px`;
+    this.canvas.style.display = 'none';
+  }
+
+  _render() {
+    this._dirty = false;
+    const el = this.el;
+    if (!el.isConnected) return;
+    const p = this.params;
+    const lw = el.offsetWidth;
+    const lh = el.offsetHeight;
+    if (!lw || !lh) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.bottom < -200 || rect.top > innerHeight + 200 || rect.right < -200 || rect.left > innerWidth + 200) return;
+
+    const bd = this._backdrop();
+    const gl = getRenderer();
+    if (!gl || !bd || !bd.ready) {
+      if (!gl || !bd) this._fallback(p, lw, lh);
+      return;
+    }
+    this.canvas.style.display = '';
+
+    const k = rect.width / lw;
+    const dpr = Math.min(devicePixelRatio || 1, this.options.maxDpr || 3);
+    const d = this.deform;
+    const shadow = p.shadow || [0, 0, 0, 0];
+    const overflow = this.options.overflow ?? Math.ceil(Math.min(lw, lh) * 0.35 + 6);
+    const pad = Math.ceil(shadow[1] + Math.max(Math.abs(shadow[2]), Math.abs(shadow[3])) + overflow);
+
+    const cssW = lw + pad * 2;
+    const cssH = lh + pad * 2;
+    const pxW = Math.ceil(cssW * k * dpr);
+    const pxH = Math.ceil(cssH * k * dpr);
+    const cv = this.canvas;
+    if (cv.width !== pxW || cv.height !== pxH) {
+      cv.width = pxW;
+      cv.height = pxH;
+    }
+    cv.style.left = `${-pad - el.clientLeft}px`;
+    cv.style.top = `${-pad - el.clientTop}px`;
+    cv.style.width = `${cssW}px`;
+    cv.style.height = `${cssH}px`;
+
+    // Everything below is in screen css px.
+    const origin = [rect.left - pad * k, rect.top - pad * k];
+    const csize = [cssW * k, cssH * k];
+    const sw = lw * k * d.sx * d.scale;
+    const shh = lh * k * d.sy * d.scale;
+    const center = [rect.left + rect.width / 2 + d.x * k - origin[0], rect.top + rect.height / 2 + d.y * k - origin[1]];
+    const radius = resolveRadius(this.options.radius, lw, lh) * k * Math.min(d.sx, d.sy) * d.scale;
+    const corner = sdfCorner(radius, this.options.smoothing, sw, shh);
+    const minHalf = Math.min(sw, shh) / 2;
+    const depth = p.depth * k;
+    const bezel = Math.min(depth, minHalf);
+    const refract = (p.refraction / 100) * ENGINE.refractionGain;
+    const blur = p.frost * p.frost * ENGINE.frostToSigma * k;
+    const margin = depth * refract * 2 + blur * 3 + 4;
+    const region = {
+      x: origin[0] + center[0] - sw / 2 - margin,
+      y: origin[1] + center[1] - shh / 2 - margin,
+      w: sw + margin * 2,
+      h: shh + margin * 2,
+    };
+    const regionScale = dpr * Math.max(0.25, Math.min(1, 2.5 / Math.max(blur, 0.001)));
+    const a = ((p.light.angle - 90) * Math.PI) / 180;
+
+    const U = {
+      uCanvasOrigin: origin,
+      uCanvasSize: csize,
+      uCenter: center,
+      uHalf: [sw / 2, shh / 2],
+      uExtent: corner.extent,
+      uN: corner.n,
+      uDpr: dpr,
+      uScale: k,
+      uBezel: bezel,
+      uThickness: depth,
+      uProfile: 2.5 - p.splay / 100,
+      uIor: p.ior,
+      uRefract: refract,
+      uDispersion: (p.dispersion / 100) * ENGINE.dispersionGain,
+      uSaturation: p.saturation,
+      uBrightness: p.brightness,
+      uContrast: p.contrast,
+      uLight: [Math.cos(a), Math.sin(a)],
+      uLightIntensity: (p.light.intensity / 100) * ENGINE.lightGain,
+      uRim: ENGINE.rim * k,
+      uGlare: ENGINE.glare,
+      uShadow: [shadow[0], shadow[1] * k, shadow[2] * k, shadow[3] * k],
+      uRimBurn: [p.rim.outline, p.rim.side, p.rim.spread, p.rim.offset],
+      uStroke: p.stroke ? toRGBA(p.stroke[0]) : [0, 0, 0, 0],
+      uStrokeW: p.stroke ? p.stroke[1] : 0,
+      uOpacity: this.options.opacity ?? 1,
+    };
+    const modes = [-1, -1, -1, -1];
+    for (let i = 0; i < 4; i++) {
+      const f = p.fills[i];
+      U[`uF${i}`] = f ? [...toRGBA(f[1]).slice(0, 3), f[2] * (p.fillStrength ?? ENGINE.fillStrength)] : [0, 0, 0, 0];
+      if (f) modes[i] = BLEND_MODES.indexOf(f[0]);
+    }
+    U.uFM = modes;
+    for (let i = 0; i < 3; i++) {
+      const s = p.inner[i];
+      U[`uS${i}`] = s ? [s.offset[0], s.offset[1], s.blur, s.spread] : [0, 0, 0, 0];
+      U[`uSC${i}`] = s ? [...toRGBA(s.color).slice(0, 3), BLEND_MODES.indexOf(s.mode)] : [0, 0, 0, -1];
+    }
+
+    gl.render({ backdrop: bd, region, regionScale, blur, out: { w: pxW, h: pxH }, ctx: this.ctx, uniforms: U });
+  }
+
+  // SVG path for the current shape, handy for clip-path on content layers.
+  path() {
+    const lw = this.el.offsetWidth;
+    const lh = this.el.offsetHeight;
+    return squirclePath(lw, lh, resolveRadius(this.options.radius, lw, lh), this.options.smoothing);
+  }
+}
+
+export function glass(el, options) {
+  return new Glass(el, options);
+}
+
+export function autoInit(root = document) {
+  const out = [];
+  root.querySelectorAll('[data-glass]').forEach((el) => {
+    if (el._glass) return;
+    const ds = el.dataset;
+    const opts = { variant: ds.glass || 'regular' };
+    if (ds.glassRadius) opts.radius = isNaN(+ds.glassRadius) ? ds.glassRadius : +ds.glassRadius;
+    if (ds.glassTint) opts.tint = ds.glassTint;
+    if (ds.glassScheme) opts.scheme = ds.glassScheme;
+    el._glass = new Glass(el, opts);
+    out.push(el._glass);
+  });
+  return out;
+}
