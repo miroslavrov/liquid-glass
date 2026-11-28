@@ -55,7 +55,7 @@ Open `demo/index.html` (any static server, e.g. `python3 -m http.server`) for th
 | `fills`, `inner`, `shadow`, `rim`, `stroke` | preset | Figma layer stack overrides |
 | `opacity`, `backdrop`, `overflow`, `maxDpr` | – | rendering |
 
-Methods: `set(options)`, `setDeform({ sx, sy, x, y, scale })`, `invalidate()`, `destroy()`, `path()`.
+Methods: `set(options)`, `setDeform({ sx, sy, x, y, scale })`, `setTouch(x, y, amount)`, `invalidate()`, `destroy()`, `path()`.
 Globals: `setBackdrop(target)`, `refreshBackdrop()`, `invalidateAll()`, `resolveMaterial()`, `ENGINE`.
 
 ## Components
@@ -65,7 +65,17 @@ helper. `Jelly` tracks pointer velocity: slow drags barely deform the shape, fas
 along the motion and the under-damped springs wobble back on release (`response`, `damping`,
 `stretch`, `maxStretch`, `lag`).
 
+Press-and-drag gestures follow iOS: a held button grows, lights up under the finger and leans
+toward it with rubber-band resistance (`jelly.pull(dx, dy)`, `pullMax`, `pullStretch`); slider
+and toggle knobs turn into a lens and stretch when dragged past the ends; segmented controls and
+tab bars let you slide the selection and the bar itself follows a finger that leaves it.
+
 ## Tools
 
 - `reference/ios-app/build.sh` — builds the SwiftUI reference app (Xcode 27).
 - `tools/shot.sh <path> <out.png>` — headless Chrome screenshot of a demo page.
+- `tools/diff.sh <ios.png> <web.png>` — per-element RMSE between a simulator shot and `demo/compare.html`.
+- `tools/calibrate.py <dark 0|1>` — fits material parameters to the simulator shots by coordinate descent.
+- `demo/index.html?bench` — scrolls the playground and reports the render cost per frame.
+
+Live demo: https://miroslavrov.github.io/liquid-glass/

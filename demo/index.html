@@ -122,8 +122,8 @@ document.querySelectorAll('.g').forEach((n) => {
     const j = new Jelly(g, { stretch: 0.0006, maxLag: 14 });
     jellies.push(j);
     let ox = 0, oy = 0, sx = 0, sy = 0;
-    n.addEventListener('pointerdown', (e) => { n.setPointerCapture(e.pointerId); sx = e.clientX - ox; sy = e.clientY - oy; j.press(1.04); j.track(e.clientX, e.clientY); n.style.zIndex = 3; });
-    n.addEventListener('pointermove', (e) => { if (!n.hasPointerCapture(e.pointerId)) return; ox = e.clientX - sx; oy = e.clientY - sy; n.style.translate = `${ox}px ${oy}px`; j.track(e.clientX, e.clientY); g.invalidate(); });
+    n.addEventListener('pointerdown', (e) => { n.setPointerCapture(e.pointerId); sx = e.clientX - ox; sy = e.clientY - oy; j.press(1.04); j.track(e.clientX, e.clientY); j.touch(e.clientX, e.clientY); n.style.zIndex = 3; });
+    n.addEventListener('pointermove', (e) => { if (!n.hasPointerCapture(e.pointerId)) return; ox = e.clientX - sx; oy = e.clientY - sy; n.style.translate = `${ox}px ${oy}px`; j.track(e.clientX, e.clientY); j.touch(e.clientX, e.clientY); g.invalidate(); });
     n.addEventListener('pointerup', () => { j.release(); j.press(1); });
   }
 });
@@ -211,6 +211,7 @@ document.getElementById('reset').onclick = () => {
   apply();
 };
 document.getElementById('copy').onclick = () => navigator.clipboard?.writeText(JSON.stringify(overrides(), null, 2));
+if (location.search.includes('bench')) import('./bench.js');
 </script>
 </body>
 </html>

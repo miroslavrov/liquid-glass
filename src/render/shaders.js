@@ -84,6 +84,7 @@ uniform float uRim;
 uniform float uGlare;
 uniform vec4 uShadow;
 uniform float uOpacity;
+uniform vec4 uTouch;       // interactive glow: local xy, radius, strength
 
 float lenN(vec2 v, float n) {
   v = max(v, 0.0);
@@ -209,6 +210,13 @@ void main() {
   float spec = pow(max(dot(refl, L3), 0.0), 18.0) + 0.6 * pow(max(dot(refl, vec3(-L3.xy, L3.z)), 0.0), 18.0);
   float glare = spec * smoothstep(1.0, 0.0, t) * uGlare;
   c += vec3(1.0) * (rim + glare) * uLightIntensity;
+  // Touch glow: soft light under the finger that also brightens the nearby rim.
+  if (uTouch.w > 0.001) {
+    float r = max(uTouch.z, 1.0);
+    float q = length(local - uTouch.xy) / r;
+    float glow = exp(-q * q * 2.0);
+    c = mix(c, vec3(1.0), uTouch.w * (0.16 * glow + 0.5 * rimMask * exp(-q * q)));
+  }
 
   c = clamp(c, 0.0, 1.0);
   o = vec4(c * a, a) + outside * (1.0 - a);
