@@ -157,6 +157,7 @@ void main() {
     float ka = clamp(k / bl, 0.0, 1.0);
     outside.a = 1.0 - (1.0 - outside.a) * (1.0 - ka);
   }
+  outside.a *= uOpacity;
   if (a <= 0.0) { o = vec4(0.0, 0.0, 0.0, outside.a); return; }
 
   float eps = 0.5;
