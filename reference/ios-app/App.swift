@@ -14,7 +14,7 @@ struct BG: View {
   var body: some View {
     GeometryReader { _ in
       Image(uiImage: UIImage(contentsOfFile: Bundle.main.path(forResource: bgName, ofType: "png")!)!)
-        .resizable().frame(width: 402, height: 874)
+        .resizable().interpolation(.none).frame(width: 402, height: 874)
     }.ignoresSafeArea()
   }
 }
@@ -34,6 +34,7 @@ struct Root: View {
       case "controls": controls
       case "tabbar": tabbar
       case "buttons": buttons
+      case "probe": probe
       default: glass
       }
     }
@@ -85,5 +86,38 @@ struct Root: View {
       Tab("Radio", systemImage: "dot.radiowaves.left.and.right", value: 2) { BG() }
       Tab("Search", systemImage: "magnifyingglass", value: 3, role: .search) { BG() }
     }
+  }
+}
+
+// Probe layout from layout.json: one glass shape per cell, absolute screen points.
+struct Cell { let x, y, w, h, gw, gh, r: Double; let shape: String }
+let probeCells: [Cell] = {
+  guard let p = Bundle.main.path(forResource: "layout", ofType: "json"),
+        let d = try? Data(contentsOf: URL(fileURLWithPath: p)),
+        let j = try? JSONSerialization.jsonObject(with: d) as? [String: [[String: Any]]],
+        let cells = j[env["LAYOUT"] ?? "A"] else { return [] }
+  return cells.map { c in
+    let n = { (k: String) in (c[k] as? NSNumber)?.doubleValue ?? 0 }
+    return Cell(x: n("x"), y: n("y"), w: n("w"), h: n("h"), gw: n("gw"), gh: n("gh"), r: n("r"), shape: c["shape"] as? String ?? "rect")
+  }
+}()
+let probeGlass: Glass = env["VAR"] == "clear" ? .clear : .regular
+
+extension Root {
+  var probe: some View {
+    ZStack(alignment: .topLeading) {
+      ForEach(Array(probeCells.enumerated()), id: \.offset) { _, c in
+        Group {
+          switch c.shape {
+          case "circle": Color.clear.frame(width: c.gw, height: c.gh).glassEffect(probeGlass, in: Circle())
+          case "capsule": Color.clear.frame(width: c.gw, height: c.gh).glassEffect(probeGlass, in: Capsule())
+          default: Color.clear.frame(width: c.gw, height: c.gh).glassEffect(probeGlass, in: RoundedRectangle(cornerRadius: c.r))
+          }
+        }
+        .offset(x: c.x + (c.w - c.gw) / 2, y: c.y + (c.h - c.gh) / 2)
+      }
+    }
+    .frame(width: 402, height: 874, alignment: .topLeading)
+    .ignoresSafeArea()
   }
 }

@@ -8,6 +8,33 @@ const HI = (v) => [
 ];
 const BURN = { mode: 'linear-burn', color: [0.902, 0.902, 0.902], offset: [0, 40], blur: 30, spread: -40 };
 
+// Measured on the iOS 27 simulator with tools/probe (ramp/flat backdrops):
+// lens: the glass samples the backdrop r(e) = A * (1 - e/b)^3 pt further inward at
+// distance e from the edge, A = min(aMax, aK * size), b = min(bMax, b0 + bK * size),
+// size = shorter side. tone: 5-point curve on Rec.709 luma (inputs 0,64,128,192,255)
+// for small (<=60pt) and large (>=150pt) shapes, chroma scaled by sat. No dispersion.
+const LENS_CLEAR = { aK: 0.475, aMax: 42.5, b0: 7, bK: 0.27, bMax: 23.5 };
+const TONE = {
+  regular: {
+    light: { small: [133, 164, 194, 224, 252], large: [136, 170, 202, 231, 254], sat: 0.95 },
+    dark: { small: [32, 89, 134, 165, 184], large: [32, 81, 116, 129, 122], sat: 1.2 },
+  },
+  clear: {
+    light: { small: [32, 93, 154, 215, 255], large: [32, 93, 154, 215, 255], sat: 1.06 },
+    dark: { small: [32, 93, 154, 215, 255], large: [32, 93, 154, 215, 255], sat: 1.06 },
+  },
+};
+// Regular's tone adapts to the backdrop, which confounds its ramp decode; its lens
+// visibly matches Clear on real content, so both use LENS_CLEAR.
+// blur: backdrop sigma (pt) = clamp(min + (size - start) * slope, min, max)
+const BLUR_REGULAR = [0.8, 90, 0.125, 12];
+const BLUR_CLEAR = [0.6, 0, 0, 0.6];
+export const MEASURED = {
+  regular: { lens: LENS_CLEAR, tone: TONE.regular, blur: BLUR_REGULAR },
+  small: { lens: LENS_CLEAR, tone: TONE.regular, blur: BLUR_REGULAR },
+  clear: { lens: LENS_CLEAR, tone: TONE.clear, blur: BLUR_CLEAR },
+};
+
 export const MATERIALS = {
   regular: {
     light: { angle: 0, intensity: 25 }, refraction: 70, depth: 30, dispersion: 20, frost: 16, splay: 20,
@@ -84,6 +111,7 @@ export function resolveMaterial(variant = 'regular', scheme = 'light', over = {}
     shadow: over.shadow || look.shadow, fillStrength: over.fillStrength ?? (over.tint ? 1 : q.fillStrength ?? look.fillStrength), stroke: over.stroke || look.stroke || null,
     saturation: q.saturation ?? (variant === "clear" ? 1.2 : variant === "knob" ? 1 : 1.5), brightness: q.brightness ?? 1, contrast: q.contrast ?? 1,
     ior: q.ior ?? ENGINE.ior, glare: q.glare ?? ENGINE.glare, rimWidth: q.rimWidth ?? ENGINE.rim,
+    measured: over.measured === false || over.tint ? null : MEASURED[variant] ? { lens: MEASURED[variant].lens, tone: { ...MEASURED[variant].tone[scheme], ...(over.tone || {}) }, blur: over.blur, blurLaw: over.blurLaw || MEASURED[variant].blur, gain: (over.refraction ?? 70) / 70 } : null,
   };
 }
 
