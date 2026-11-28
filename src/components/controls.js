@@ -14,6 +14,8 @@ const CSS = `
 .lg-lens{position:absolute;inset:1.5px;border-radius:999px;overflow:hidden;opacity:0;pointer-events:none}
 .lg-lens-in{position:absolute;left:0;top:0;width:100%;height:100%}
 .lg-lens-in>div{position:absolute}
+.lg-ghost{position:absolute;display:flex;pointer-events:none}
+.lg-ghost>button{flex:1}
 .lg-toggle{position:relative;width:64px;height:28px;border-radius:14px;background:rgba(120,120,128,.16);touch-action:none;user-select:none;cursor:pointer;transition:background .25s}
 .lg-toggle.lg-checked{background:#34c759}
 .lg-toggle .lg-knob{left:21px}
@@ -249,6 +251,19 @@ class Selector {
     this.pill.style.zIndex = '0';
     this.pg = new Glass(this.pill, { radius: 'capsule', overflow: 24, ...glassOpts });
     this.jelly = new Jelly(this.pg, { stretch: 0.0009, ...o.jelly });
+    // iOS 27 press lens: a Clear glass bubble over the items; whatever it covers is shown in
+    // the selected style (a clipped copy of the row kept aligned under the moving lens).
+    this.lens = el('div', 'lg-lens', this.pill);
+    this.ghost = el('div', 'lg-ghost', this.lens);
+    this.buttons.forEach((b) => { const c = b.cloneNode(true); c.classList.add('lg-sel'); c.tabIndex = -1; this.ghost.append(c); });
+    this.ghost.setAttribute('aria-hidden', 'true');
+    const mag = o.magnify ?? 1.04;
+    this.jelly.onFrame = (j) => {
+      const sx = j.sx.value * j.scale.value, sy = j.sy.value * j.scale.value;
+      this.lens.style.transform = `translate(${j.x.value}px,${j.y.value}px) scale(${sx},${sy})`;
+      this.lens.style.opacity = Math.max(0, Math.min(1, j.opacity.value)).toFixed(3);
+      this.ghost.style.transform = `translate(${-j.x.value / sx}px,${-j.y.value / sy}px) scale(${mag / sx},${mag / sy})`;
+    };
     this.index = o.index ?? 0;
     this.pos = this.index;
     let dragging = false;
@@ -278,6 +293,7 @@ class Selector {
     this._place(this.pos);
   }
   _press() {}
+  _lift(v) { this.pill.style.zIndex = v ? '2' : '0'; }
   _float(x) {
     const r = this.el.getBoundingClientRect();
     const w = (r.width - this._pad * 2) / this.buttons.length;
@@ -289,6 +305,8 @@ class Selector {
     const w = (this.el.clientWidth - this._pad * 2) / this.buttons.length;
     this.pill.style.width = `${w}px`;
     this.pill.style.transform = `translateX(${p * w}px)`;
+    const h = this.pill.offsetHeight;
+    Object.assign(this.ghost.style, { left: `${-p * w - 1.5}px`, top: '-1.5px', width: `${w * this.buttons.length}px`, height: `${h}px`, transformOrigin: `${p * w + w / 2}px ${h / 2}px` });
     this.buttons.forEach((b, i) => b.classList.toggle('lg-sel', i === Math.round(p)));
     this.pg.invalidate();
   }
@@ -312,15 +330,15 @@ class Selector {
 
 export class GlassSegmented extends Selector {
   constructor(node, o = {}) {
-    super(node, o, 'lg-seg', 'lg-pill', { variant: 'knob', opacity: 0, ...o.glass });
+    super(node, o, 'lg-seg', 'lg-pill', { variant: 'clear', opacity: 0, lensDispersion: 0.3, refraction: 40, ...o.glass });
   }
   get _pad() { return 2; }
-  _press(v) { this.pill.classList.toggle('lg-on', v); this.jelly.press(v ? 1.12 : 1, v ? 1 : 0); }
+  _press(v) { this._lift(v); this.pill.classList.toggle('lg-on', v); this.jelly.press(v ? 1.18 : 1, v ? 1 : 0); }
 }
 
 export class GlassTabBar extends Selector {
   constructor(node, o = {}) {
-    super(node, o, 'lg-tabbar', 'lg-tabpill', { variant: 'knob', opacity: 0, ...o.glass });
+    super(node, o, 'lg-tabbar', 'lg-tabpill', { variant: 'clear', opacity: 0, lensDispersion: 0.3, refraction: 40, ...o.glass });
     this.bar = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 20, ...o.barGlass });
     this.barJelly = new Jelly(this.bar, { stretch: 0.0003, maxLag: 4, pullMax: 6 });
   }
@@ -332,9 +350,10 @@ export class GlassTabBar extends Selector {
   }
   get _pad() { return 4; }
   _press(v) {
+    this._lift(v);
     this.pill.classList.toggle('lg-on', v);
-    this.jelly.press(v ? 1.15 : 1, v ? 1 : 0);
-    this.barJelly?.press(v ? 1.03 : 1);
+    this.jelly.press(v ? 1.22 : 1, v ? 1 : 0);
+    this.barJelly?.press(v ? 1.02 : 1);
     if (!v) this.barJelly?.release();
   }
 }

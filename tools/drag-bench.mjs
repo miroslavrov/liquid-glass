@@ -14,9 +14,9 @@ await send('Page.bringToFront');
 await send('Network.enable'); await send('Network.setCacheDisabled', { cacheDisabled: true });
 await send('Page.navigate', { url });
 await new Promise((r) => setTimeout(r, 2500));
-const box = await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.scrollIntoView({block:'center'}); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+const box = await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.scrollIntoView({block:'center'}); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, scrollX, scrollY]; })()`);
 await ev(`window.__ft = []; (() => { let l = performance.now(); const f = (t) => { __ft.push(t - l); l = t; if (!window.__stop) requestAnimationFrame(f); }; requestAnimationFrame(f); })(); 1`);
-const [x0, y0] = box;
+const [x0, y0] = box; console.error('box', box);
 if (process.env.PROFILE) { await send('Profiler.enable'); await send('Profiler.setSamplingInterval', { interval: 500 }); await send('Profiler.start'); }
 fire('Input.dispatchMouseEvent', { type: 'mousePressed', x: x0, y: y0, button: 'left', clickCount: 1 });
 const t0 = Date.now();
@@ -24,6 +24,7 @@ for (let i = 0; i < 120; i++) {
   const k = Math.sin((i / 120) * Math.PI * 4);
   fire('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0 + k * +DX, y: y0 + k * +DY, button: 'left', buttons: 1 });
   await new Promise((r) => setTimeout(r, 16));
+  if (process.env.SHOT && i === +(process.env.SHOT_AT || 20)) { const s = await send('Page.captureScreenshot', { format: 'png' }); (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(s.result.data, 'base64')); }
 }
 fire('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x0, y: y0, button: 'left', clickCount: 1 });
 await new Promise((r) => setTimeout(r, 2500));
