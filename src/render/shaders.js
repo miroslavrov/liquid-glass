@@ -87,6 +87,7 @@ uniform float uOpacity;
 uniform vec4 uLens;        // measured lens: A, b (screen px), exponent, enabled
 uniform float uLut[5];     // measured tone curve on luma
 uniform float uLutSat;
+uniform vec3 uLensZ;       // measured lens interior: zoom - 1, shift x, shift y (screen px)
 uniform vec4 uTouch;       // interactive glow: local xy, radius, strength
 uniform vec4 uNb[3];       // grouped neighbours: offset from uCenter xy, half size
 uniform vec4 uNbC[3];      // neighbour corner extent, n, active, smooth-union radius
@@ -204,6 +205,7 @@ void main() {
   vec3 R = refract(vec3(0.0, 0.0, -1.0), N, 1.0 / uIor);
   vec2 disp = R.xy / max(-R.z, 0.08) * uThickness * uRefract;
   if (uLens.w > 0.5) disp = -n * uLens.x * pow(max(1.0 - e / max(uLens.y, 1e-3), 0.0), uLens.z);
+  if (uLens.w > 0.5) disp += p * uLensZ.x + uLensZ.yz;
 
   vec4 col;
   if (uDispersion > 0.001) {

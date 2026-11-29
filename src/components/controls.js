@@ -336,9 +336,9 @@ export class GlassSegmented extends Selector {
     // iOS 27 (toggle-seg.mp4): the held segment is the same clear, untinted lens as a held knob,
     // x1.23 wide and x1.56 tall, with the labels under it at their normal size.
     // Its rim samples outward (a ~12 pt band that folds in what lies just beyond the edge) and the
-    // label rides ~2 pt up while held.
+    // label rides ~2 pt up while held; the background inside shows ~3% wider and ~2 pt lower.
     super(node, { magnify: 1, lift: 2, ...o }, 'lg-seg', 'lg-pill', {
-      variant: 'knob', opacity: 0, refraction: -70, lens: { aMax: 6, aK: 1, b0: 12, bK: 0 }, ...o.glass
+      variant: 'knob', opacity: 0, refraction: -70, lens: { aMax: 5, aK: 1, b0: 12, bK: 0, zoom: 0.03, dy: -2 }, ...o.glass
     });
   }
   get _pad() { return 2; }
