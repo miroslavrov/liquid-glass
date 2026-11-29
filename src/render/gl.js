@@ -280,10 +280,10 @@ export class GLRenderer {
       });
       ov.layer.used = true;
     };
-    if (ov?.layer.ready && !ov.afterBlur) drawOverlay();
+    if (ov?.layer.ready && !ov.afterBlur && !ov.post) drawOverlay();
     gl.disable(gl.BLEND);
     this._blur(e, rw, rh, blur * (rw / region.w));
-    if (ov?.layer.ready && ov.afterBlur) { gl.enable(gl.BLEND); drawOverlay(); gl.disable(gl.BLEND); }
+    if (ov?.layer.ready && ov.afterBlur && !ov.post) { gl.enable(gl.BLEND); drawOverlay(); gl.disable(gl.BLEND); }
     return e;
   }
 
@@ -325,7 +325,7 @@ export class GLRenderer {
     const done = [];
     for (const j of jobs) {
       const below = j.isolate ? [] : done.filter((i) => i.backdrop === j.backdrop && !(j.group && i.group === j.group) && over(i, j));
-      const e = below.length || j.overlay?.layer.ready ? this.compose(j, below) : this.layer(j.backdrop, j.blur);
+      const e = below.length || (j.overlay?.layer.ready && !j.overlay.post) ? this.compose(j, below) : this.layer(j.backdrop, j.blur);
       const ct = !below.length && j.backdrop.content?.ready ? j.backdrop.content : null;
       const ce = ct && this.contentLayer(ct, j.blur);
       const cr = ct && ct.rect();
@@ -346,10 +346,21 @@ export class GLRenderer {
           gl.bindTexture(gl.TEXTURE_2D, ces.t.tex);
         }
       }
+      // post: content bent by the lens but drawn over the glass tone (the menu rows inside its droplet)
+      const po = j.overlay?.post && j.overlay.layer.ready ? j.overlay : null;
+      const pr = po && po.rect();
+      if (po) {
+        gl.activeTexture(gl.TEXTURE4);
+        gl.bindTexture(gl.TEXTURE_2D, this.texture(po.layer));
+        po.layer.used = true;
+      }
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, e.t.tex);
       this.draw(this.glass, this.atlas, j.out.w, j.out.h, (u) => {
         gl.uniform1i(u.uTex, 0);
+        gl.uniform1i(u.uPost, 4);
+        gl.uniform4f(u.uPostRect, pr ? pr.x : 0, pr ? pr.y : 0, pr ? pr.w : 1, pr ? pr.h : 1);
+        gl.uniform1f(u.uPostOn, po ? 1 : 0);
         gl.uniform1i(u.uCont, 1);
         if (ce) gl.uniform4f(u.uContRect, cr.x + ce.region.x, cr.y + ce.region.y, ce.region.w, ce.region.h);
         gl.uniform3f(u.uContF, ce ? ce.fx : 0, ce ? ce.fy : 0, ce ? 1 : 0);

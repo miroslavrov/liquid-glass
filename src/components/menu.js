@@ -97,7 +97,7 @@ export class GlassMenu {
     this.panel = p; this.inner = inner; this.clip = clip;
     this.glass = new Glass(p, { variant: 'regular', radius: RADIUS, scheme: this.o.scheme, ...this.o.glass });
     this.layer = new DomLayer(inner, () => this.glass?.invalidate(), 1);
-    this._overlay = { layer: this.layer, rect: () => { const r = this.inner.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }, afterBlur: true };
+    this._overlay = { layer: this.layer, rect: () => { const r = this.inner.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }, post: true };
   }
 
   _rects() {
@@ -193,13 +193,13 @@ export class GlassMenu {
     const dark = this.glass.params.scheme === 'dark';
     const law = (dark ? MEASURED.regular.blurDark : MEASURED.regular.blur);
     const full = Math.min(law[3], Math.max(law[0], law[0] + (Math.min(w, h) - law[1]) * law[2]));
-    const under = this.isOpen && tt > 0.03 && tt < 0.1;
+    const under = this.isOpen && tt > 0.03 && tt < 0.11;
     this.glass.options.overlay = under ? this._overlay : null;
     this.glass.set({ blur: f >= 1 ? undefined : lerp(this.o.dropBlur ?? DROP_BLUR, full, f), lens: f >= 1 ? undefined : lensAt(f) });
-    const op = this.isOpen ? Math.min(1, Math.max(0, (tt - 0.095) / 0.04)) : Math.max(0, 1 - this._t / 0.05);
+    const op = this.isOpen ? Math.min(1, Math.max(0, (tt - 0.1) / 0.03)) : Math.max(0, 1 - this._t / 0.05);
     this.inner.style.opacity = op;
     // under the droplet the rows fade in blurred (open.mp4 0.25-0.33 s); only the refracted copy sees this filter
-    const ink = Math.min(1, Math.max(0, (tt - 0.04) / 0.07)), soft = 3 * (1 - Math.min(1, Math.max(0, (tt - 0.05) / 0.07)));
+    const ink = Math.min(1, Math.max(0, (tt - 0.04) / 0.07)), soft = 3 - 1.5 * Math.min(1, Math.max(0, (tt - 0.04) / 0.06));
     this.inner.style.filter = under ? `blur(${soft.toFixed(2)}px) opacity(${ink.toFixed(3)})` : '';
     if (!this.isOpen && w < 12) { this.s.left.set(this.s.left.target); this.s.right.set(this.s.right.target); this.s.top.set(this.s.top.target); this.s.bottom.set(this.s.bottom.target); }
     const settled = Object.values(s).every((x) => x.settled);
