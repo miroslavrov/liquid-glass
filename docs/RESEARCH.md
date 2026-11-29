@@ -253,3 +253,23 @@ Video frames carry an encoding floor: the settled native video frame differs fro
 Not matched yet: the icons are drawn approximations, not SF Symbols; the droplet is a stadium/squircle, iOS is closer to an ellipse; the droplet rim error is still about twice the interior error (ring 17–24 vs core 8–12): iOS keeps a thin dark outline and its rim smears the Delete row more, the browser rim is lighter; inside the droplet iOS shows the backdrop text faintly, the browser hides it; the timing of the row highlight is not recorded yet.
 
 ![Row held: top iOS, bottom browser](img/research/menu-row-held.jpg)
+
+### Glass pipeline of the open menu (iOS 27 render inputs)
+
+The numbers above were fitted to captures. This section replaces fitting with the inputs iOS 27 itself hands to the GPU: the simulator render server was instrumented at the Metal layer, so every frame's glass draw call could be logged with its uniform block (368 bytes + a 28-byte extension), its source texture and its shape field. Each input was then checked by re-rendering the captured frame from those inputs (free-zone MAE 1.53 light / 1.36 dark against the native screenshot), and only then ported to `src/render/shaders.js` / `src/render/gl.js`.
+
+| Stage | iOS 27 behaviour | Provenance |
+|---|---|---|
+| Shape | a signed-distance field, not a clip path. Continuous corner spans 1.528665 × radius with a fixed quintic profile; per-axis flags switch a corner to circular; field reproduced to 0.017 pt rms (max 0.08 pt) | captured field texture |
+| Source | the backdrop under the glass is reduced to 8/3 pt texels (a 4×4 device-pixel box), then a 13-tap kernel (taps at 1.96 and 3.92 texels) builds level 0 and every one of 6 mip levels. Blur is a mip-level choice, `lod = log2(r)` | captured 256×256, 6-level source texture; decoded passes |
+| Inner refraction | displacement −60 · (1 − √((2−s)s)), s = depth/20 pt, along the field normal mixed 50/50 with an ellipse normal | captured uniforms |
+| Edge bleed | a second sample displaced by 0.35 × short side, blurred 0.3 × that, colour-matrixed, weighted by (luma term)² ramp, opacity 0.5 light / 0.8 dark | captured uniforms |
+| Face tone | a 3×4 colour matrix with a luma limit (light offset 0.52, dark offset 0.125 with saturation boost) | captured uniforms |
+| Shadow | black, 0.3 × 0.4 (light) / 0.3 × 0.6 (dark), field offset 8 pt down, erfc-shaped over ±2 × 24 pt | captured uniforms; decoded falloff polynomial |
+| Key-fill rim | a 0.53 pt band just outside the outline, 30 % contrast change, light from +x | captured uniforms |
+
+![Open menu with the iOS 27 pipeline: iOS | browser | difference ×4, light above, dark below](img/research/menu-settled-pipeline.jpg)
+
+Panel-region MAE, open menu: light 8.43 → 5.37, dark 10.90 → 4.22 (re-rendering the iOS inputs without the menu rows gives 5.72 / 4.23). The label column was 1 pt right and 0.3–1 pt low (per-row cross-correlation against iOS); the panel is now 250 × 209 pt like the iOS field. The dark reference screenshot has the menu 2.6 / 1.3 pt right/down of the light one (the anchor depends on how long the button was held), so dark is scored with the panel moved there.
+
+Not matched yet: the opening and closing frames still use the fitted droplet; the per-frame shape and optics captured during the morph are the next step.
