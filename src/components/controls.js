@@ -81,7 +81,7 @@ function knob(parent, opts) {
     lens.style.opacity = j.opacity.value.toFixed(3);
     inner.style.transform = `scale(${mag / sx},${mag / sy})`;
   };
-  return { k, g, j, inner, on(v) { k.classList.toggle('lg-on', v); j.press(v ? 1.55 : 1, v ? 1 : 0); } };
+  return { k, g, j, inner, on(v) { k.classList.toggle('lg-on', v); j.press(v ? opts.knobScale ?? 1.55 : 1, v ? 1 : 0, opts.knobAspect ?? 1); } };
 }
 // Lay out lens content: rects are in parent coords, converted to knob-local ones.
 function lensLayer(kn, rects, kx, ky) {
@@ -194,7 +194,11 @@ export class GlassToggle {
     node.classList.add('lg-toggle');
     node.setAttribute('role', 'switch');
     node.tabIndex = 0;
-    this.knob = knob(node, o);
+    this.knob = knob(node, {
+      // iOS 27 (toggle-seg.mp4): held knob x1.55 wide, x1.78 tall; a thin rim band, background ~2 pt up
+      knobAspect: 1.15, ...o,
+      glass: { lens: { aMax: 4, aK: 1, b0: 10, bK: 0, dy: 2 }, ...o.glass }
+    });;
     this.checked = !!o.checked;
     let x0 = 0, moved = false, start = false;
     drag(node, {
