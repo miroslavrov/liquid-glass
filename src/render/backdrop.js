@@ -50,6 +50,8 @@ function parsePos(v) {
   return 0.5;
 }
 
+let blank = null;
+
 export class Backdrop {
   constructor(target, onReady) {
     this.target = target;
@@ -90,7 +92,9 @@ export class Backdrop {
         if (!entry.ready) entry.listeners.add(() => this._changed());
         this.cssBg = cs;
       } else {
-        this.source = null;
+        // plain colour: a transparent 1x1 image over `fill`
+        this.source = blank ||= Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
+        this.cssBg = cs;
       }
     }
     this.version++;

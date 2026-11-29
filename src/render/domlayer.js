@@ -18,7 +18,6 @@ flex-direction flex-wrap flex-grow flex-shrink flex-basis align-items align-self
 row-gap column-gap grid-template-columns grid-template-rows grid-column-start grid-column-end grid-row-start grid-row-end
 list-style-type object-fit object-position mix-blend-mode fill stroke stroke-width stroke-linecap stroke-linejoin
 -webkit-text-fill-color -webkit-text-stroke-width -webkit-text-stroke-color -webkit-line-clamp`.split(/\s+/);
-const SKIPV = new Set(['none', 'normal', 'auto', '0px', 'static', 'visible', 'rgba(0, 0, 0, 0)', 'start', 'baseline', 'nowrap', 'stretch', '0']);
 
 function dataUrl(img) {
   if (urls.has(img) && urls.get(img)[0] === img.currentSrc) return urls.get(img)[1];
@@ -52,7 +51,8 @@ function copy(src) {
   let s = '';
   for (const p of PROPS) {
     const v = cs.getPropertyValue(p);
-    if (v && !(SKIPV.has(v) && p !== 'display' && p !== 'flex-wrap' && p !== 'white-space')) s += `${p}:${v};`;
+    // UA defaults (e.g. <p> margins) differ from computed zeros, so only 'none' is safe to drop
+    if (v && !(v === 'none' && p !== 'display')) s += `${p}:${v};`;
   }
   out.setAttribute('style', s);
   if (src.classList.contains('lg-glass')) out.style.opacity = '0';
