@@ -1,0 +1,23 @@
+{
+  "name": "@miroslavrov/liquid-glass",
+  "version": "0.1.0",
+  "description": "Apple Liquid Glass (iOS 27 / macOS 27) for the web, measured against the iOS Simulator frame by frame. Zero dependencies, WebGL2 with CSS fallback, React and Next.js bindings.",
+  "type": "module",
+  "main": "./src/index.js",
+  "module": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": { "types": "./src/index.d.ts", "default": "./src/index.js" },
+    "./react": { "types": "./src/react/index.d.ts", "default": "./src/react/index.js" },
+    "./package.json": "./package.json"
+  },
+  "files": ["src", "README.md"],
+  "sideEffects": false,
+  "keywords": ["liquid glass", "glassmorphism", "ios", "apple", "webgl", "react", "nextjs", "refraction"],
+  "repository": { "type": "git", "url": "git+https://github.com/miroslavrov/liquid-glass.git" },
+  "homepage": "https://miroslavrov.github.io/liquid-glass/",
+  "peerDependencies": { "react": ">=18" },
+  "peerDependenciesMeta": { "react": { "optional": true } },
+  "devDependencies": { "react": "^18.3.1", "react-dom": "^18.3.1" },
+  "scripts": { "test": "node --test test/*.test.js" }
+}

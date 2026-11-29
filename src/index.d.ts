@@ -1,0 +1,106 @@
+export type Variant = 'regular' | 'small' | 'clear' | 'knob';
+export type Scheme = 'light' | 'dark' | 'auto';
+export type Color = string | [number, number, number];
+
+export interface GlassOptions {
+  variant?: Variant;
+  scheme?: Scheme;
+  /** px or 'capsule' */
+  radius?: number | 'capsule';
+  /** Figma corner smoothing, 0 = circular .. 1 = full squircle */
+  smoothing?: number;
+  refraction?: number;
+  depth?: number;
+  dispersion?: number;
+  frost?: number;
+  splay?: number;
+  light?: { angle?: number; intensity?: number };
+  /** colour for prominent glass */
+  tint?: Color;
+  saturation?: number;
+  brightness?: number;
+  contrast?: number;
+  opacity?: number;
+  /** element (or selector) this glass refracts instead of the default backdrop */
+  backdrop?: Element | string;
+  overflow?: number;
+  maxDpr?: number;
+  [key: string]: unknown;
+}
+
+export interface Deform { sx?: number; sy?: number; x?: number; y?: number; scale?: number }
+
+export class Glass {
+  constructor(el: Element | string, options?: GlassOptions);
+  readonly el: HTMLElement;
+  options: GlassOptions;
+  group: GlassGroup | null;
+  set(options: GlassOptions): this;
+  setDeform(d: Deform): void;
+  setTouch(x: number, y: number, amount: number): void;
+  animate(fn: (dt: number, now: number) => boolean | void): () => void;
+  invalidate(): void;
+  destroy(): void;
+  static all: Set<Glass>;
+}
+
+export class GlassGroup {
+  constructor(options?: { spacing?: number });
+  spacing: number;
+  add(...glasses: Glass[]): this;
+  remove(glass: Glass): void;
+  invalidate(): void;
+}
+
+export function glass(el: Element | string, options?: GlassOptions): Glass;
+export function autoInit(root?: ParentNode): Glass[];
+export function setBackdrop(target: Element | string | null, options?: { content?: Element | string | null }): void;
+export function refreshBackdrop(target?: Element): void;
+export function invalidateAll(): void;
+
+interface ControlBase { scheme?: Scheme; glass?: GlassOptions; jelly?: Record<string, unknown> }
+
+export class GlassButton {
+  constructor(node: HTMLElement, options?: GlassOptions & { tint?: Color; pressScale?: number; jelly?: Record<string, unknown> });
+  readonly el: HTMLElement;
+  glass: Glass;
+  destroy(): void;
+}
+export class GlassSlider {
+  constructor(node: HTMLElement, options?: ControlBase & { min?: number; max?: number; value?: number; step?: number; onInput?: (value: number) => void });
+  readonly el: HTMLElement;
+  value: number;
+  set(value: number): void;
+  destroy(): void;
+}
+export class GlassToggle {
+  constructor(node: HTMLElement, options?: ControlBase & { checked?: boolean; onChange?: (checked: boolean) => void });
+  readonly el: HTMLElement;
+  checked: boolean;
+  setChecked(value: boolean, emit?: boolean): void;
+  destroy(): void;
+}
+export type SelectorItem = string | { html: string };
+interface SelectorOptions extends ControlBase { items: SelectorItem[]; index?: number; onChange?: (index: number) => void }
+export class GlassSegmented {
+  constructor(node: HTMLElement, options: SelectorOptions);
+  readonly el: HTMLElement;
+  index: number;
+  select(index: number, emit?: boolean): void;
+  destroy(): void;
+}
+export class GlassTabBar {
+  constructor(node: HTMLElement, options: SelectorOptions & { barGlass?: GlassOptions });
+  readonly el: HTMLElement;
+  index: number;
+  select(index: number, emit?: boolean): void;
+  destroy(): void;
+}
+
+export class Spring { constructor(value: number, params?: object); value: number; target: number }
+export function springFromResponse(response: number, damping: number): { stiffness: number; damping: number };
+export function squirclePath(w: number, h: number, r: number, smoothing?: number): string;
+export const MATERIALS: Record<string, unknown>;
+export const ENGINE: Record<string, number>;
+export function resolveMaterial(variant: Variant, scheme: 'light' | 'dark', overrides?: GlassOptions): unknown;
+export class Jelly { constructor(glass: Glass, options?: Record<string, unknown>); destroy(): void }

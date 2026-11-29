@@ -13,13 +13,60 @@ Calibrated against two sources:
 - **Figma**: the numbers of the iOS 27 UI kit's Glass effect and the layers around it
   (`reference/figma-recipe.txt`, numeric values only — no Apple assets are included).
 
+## Install
+
+```sh
+npm i @miroslavrov/liquid-glass
+```
+
+Zero runtime dependencies. `@miroslavrov/liquid-glass` is the framework-free core (ES modules),
+`@miroslavrov/liquid-glass/react` the React bindings (React 18+, peer dependency).
+
+### React / Next.js
+
+The React entry is marked `'use client'`, so it can be used straight from Next.js App Router pages:
+components render as plain elements on the server and the glass attaches on hydration.
+
+```tsx
+import { GlassBackdrop, Glass, GlassGroup, GlassButton, GlassSlider, GlassToggle,
+  GlassSegmented, GlassTabBar } from '@miroslavrov/liquid-glass/react';
+
+export default function Page() {
+  return (
+    <GlassBackdrop style={{ position: 'fixed', inset: 0, background: 'url(/photo.jpg) center/cover' }}>
+      <GlassGroup spacing={40}>{/* like SwiftUI GlassEffectContainer(spacing: 40) */}
+        <Glass variant="regular" radius={34} style={{ width: 200, height: 140 }} />
+        <Glass radius="capsule" style={{ width: 80, height: 80 }} />
+      </GlassGroup>
+      <GlassButton>Glass</GlassButton>
+      <GlassButton tint="#0088ff">Prominent</GlassButton>
+    </GlassBackdrop>
+  );
+}
+```
+
+Controlled or uncontrolled (pass the callbacks from a client component):
+
+| component | props |
+|---|---|
+| `GlassBackdrop` | `as`, `content` (ref/element/selector rasterised over the backdrop so glass refracts it) |
+| `Glass` | `as`, `variant`, `radius`, `scheme`, `tint`, `smoothing`, `options` (any `Glass` option) |
+| `GlassGroup` | `spacing` |
+| `GlassButton` | `tint`, `scheme`, `glass`, all `<button>` props |
+| `GlassSlider` | `value` / `defaultValue`, `min`, `max`, `step`, `onChange(value)` |
+| `GlassToggle` | `checked` / `defaultChecked`, `onChange(checked)` |
+| `GlassSegmented`, `GlassTabBar` | `items`, `index` / `defaultIndex`, `onChange(index)` |
+
+Hooks: `useGlass(ref, options)` returns the `Glass` instance, `useGlassBackdrop(ref, { content })`.
+A complete Next.js app is in `examples/next`. Every control also has `destroy()` in the core API.
+
 ## Quick start
 
 ```html
 <div id="bg" style="position:fixed;inset:0;background:url(photo.jpg) center/cover"></div>
 <div id="card" style="width:260px;height:160px"></div>
 <script type="module">
-  import { Glass, setBackdrop, GlassSlider } from './src/index.js';
+  import { Glass, setBackdrop, GlassSlider } from '@miroslavrov/liquid-glass';
   setBackdrop('#bg', { content: '#page' }); // what the glass refracts: img/video/canvas/CSS background + page content (text, icons, boxes)
   new Glass('#card', { variant: 'regular', radius: 34 });
   new GlassSlider(document.querySelector('#slider'), { value: 0.4, onInput: console.log });
