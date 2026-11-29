@@ -82,11 +82,11 @@ export const MATERIALS = {
       inner: HI(0.102), rim: RIM(0.651, 0.651), shadow: [0.04, 15, 0, 8],
     },
   },
-  // Pressed slider / toggle knob.
+  // Pressed slider / toggle knob. iOS 27 draws no outline stroke on it (slider/toggle videos, both schemes).
   knob: {
     light: { angle: 0, intensity: 0 }, refraction: 80, depth: 7, dispersion: 0, frost: 0, splay: 0,
-    light_: { fills: [], inner: [], rim: RIM(1, 1), shadow: [0.12, 13, 0, 6], stroke: ['#cccccc', 0.5] },
-    dark_: { fills: [], inner: [], rim: RIM(1, 1), shadow: [0.12, 13, 0, 6], stroke: ['#cccccc', 0.5] },
+    light_: { fills: [], inner: [], rim: RIM(1, 1), shadow: [0.12, 13, 0, 6] },
+    dark_: { fills: [], inner: [], rim: RIM(1, 1), shadow: [0.12, 13, 0, 6] },
   },
 };
 // Prominent / tinted glass: white backing at 94% with the tint linear-burned on top.
