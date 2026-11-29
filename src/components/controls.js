@@ -57,22 +57,34 @@ const el = (tag, cls, parent) => {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // Shared press/drag plumbing: pointer capture + jelly feed.
-function drag(target, { down, move, up }) {
+function drag(target, { down, move, up }, signal) {
   let id = null;
+  const opt = { signal };
   target.addEventListener('pointerdown', (e) => {
     if (id != null) return;
     id = e.pointerId;
     try { target.setPointerCapture(id); } catch {}
     down?.(e);
-  });
-  target.addEventListener('pointermove', (e) => e.pointerId === id && move?.(e));
+  }, opt);
+  target.addEventListener('pointermove', (e) => e.pointerId === id && move?.(e), opt);
   const end = (e) => {
     if (e.pointerId !== id) return;
     id = null;
     up?.(e);
   };
-  target.addEventListener('pointerup', end);
-  target.addEventListener('pointercancel', end);
+  target.addEventListener('pointerup', end, opt);
+  target.addEventListener('pointercancel', end, opt);
+}
+
+// Undo what a control added to its host node (listeners, observers, glass, created children).
+function teardown(c, { glasses = [], jellies = [], nodes = [], classes = [] }) {
+  c._dead = true;
+  c._ac.abort();
+  c._ro?.disconnect();
+  for (const j of jellies) j?.destroy();
+  for (const g of glasses) g?.destroy();
+  for (const n of nodes) n?.remove();
+  c.el.classList.remove(...classes);
 }
 
 // Held knob lens measured on iOS 27: narrow strong rim, darkened edge; in dark mode the upper interior is dimmer too.
@@ -142,6 +154,7 @@ export class GlassButton {
   constructor(node, o = {}) {
     style();
     this.el = node;
+    this._ac = new AbortController();
     node.classList.add('lg-btn');
     if (o.tint) node.classList.add('lg-prominent');
     this.glass = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 24, lift: o.tint ? 0 : 17, wash: o.tint ? 0.15 : 0, ...o });
@@ -169,8 +182,9 @@ export class GlassButton {
         this.jelly.pull(e.clientX - sx, e.clientY - sy);
       },
       up: () => { node.classList.remove('lg-held'); this.jelly.release(); this.jelly.press(1); },
-    });
+    }, this._ac.signal);
   }
+  destroy() { teardown(this, { glasses: [this.glass], jellies: [this.jelly], classes: ['lg-btn', 'lg-prominent', 'lg-held'] }); }
 }
 
 export class GlassSlider {
@@ -178,10 +192,11 @@ export class GlassSlider {
     style();
     this.o = { min: 0, max: 1, value: 0.5, step: 0, ...o };
     this.el = node;
+    this._ac = new AbortController();
     node.classList.add('lg-slider');
     node.setAttribute('role', 'slider');
     node.tabIndex = 0;
-    const track = el('div', 'lg-track', node);
+    const track = this.track = el('div', 'lg-track', node);
     this.fill = el('div', 'lg-fill', track);
     // iOS 27 (slider.mp4, slider-dark.mp4): same narrow strong rim and darkened edge as the held toggle knob
     // iOS 27 (out/stop/slider.mp4): no rubber-band lean past the ends; the lens squashes against the
@@ -211,12 +226,13 @@ export class GlassSlider {
         this._setRatio(r, true);
       },
       up: () => { this._lean = 0; this._layout(); this.knob.j.release(); this.knob.on(false); },
-    });
+    }, this._ac.signal);
     node.addEventListener('keydown', (e) => {
       const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
       if (d) { e.preventDefault(); this._setRatio(this._ratio() + d * 0.05, true); }
-    });
-    new ResizeObserver(() => this._layout()).observe(node);
+    }, { signal: this._ac.signal });
+    this._ro = new ResizeObserver(() => this._dead || this._layout());
+    this._ro.observe(node);
     this._layout();
   }
   _ratioAt(x) {
@@ -234,6 +250,7 @@ export class GlassSlider {
     if (emit) this.o.onInput?.(v);
   }
   set(v) { this.value = v; this._layout(); }
+  destroy() { teardown(this, { glasses: [this.knob.g], jellies: [this.knob.j], nodes: [this.track, this.knob.k], classes: ['lg-slider'] }); }
   _layout() {
     const w = this.el.clientWidth - 38;
     const x = 19 + this._ratio() * w;
@@ -257,6 +274,7 @@ export class GlassToggle {
     style();
     this.o = o;
     this.el = node;
+    this._ac = new AbortController();
     node.classList.add('lg-toggle');
     node.setAttribute('role', 'switch');
     node.tabIndex = 0;
@@ -290,10 +308,10 @@ export class GlassToggle {
         this._lean = 0;
         const p = moved ? parseFloat(node.dataset.p) > 0.5 : !this.checked;
         this.setChecked(p, true);
-        setTimeout(() => this.knob.on(false), 140);
+        setTimeout(() => this._dead || this.knob.on(false), 140);
       },
-    });
-    node.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); this.setChecked(!this.checked, true); } });
+    }, this._ac.signal);
+    node.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); this.setChecked(!this.checked, true); } }, { signal: this._ac.signal });
     this.setChecked(this.checked);
   }
   _pos(p) {
@@ -312,6 +330,7 @@ export class GlassToggle {
     this._pos(v ? 1 : 0);
     if (emit && was !== v) { this.knob.j.impulse(v ? 900 : -900); this.o.onChange?.(v); }
   }
+  destroy() { teardown(this, { glasses: [this.knob.g], jellies: [this.knob.j], nodes: [this.knob.k], classes: ['lg-toggle', 'lg-checked'] }); }
 }
 
 // Shared sliding-selection logic for segmented controls and tab bars.
@@ -320,6 +339,8 @@ class Selector {
     style();
     this.o = o;
     this.el = node;
+    this._cls = cls;
+    this._ac = new AbortController();
     node.classList.add(cls);
     this.buttons = (o.items || []).map((label, i) => {
       const b = el('button', '', node);
@@ -394,11 +415,16 @@ class Selector {
         this.select(moved ? Math.round(this.pos) : hit, true);
         this._press(false);
       },
-    });
-    new ResizeObserver(() => this._place(this.pos)).observe(node);
+    }, this._ac.signal);
+    this._ro = new ResizeObserver(() => this._dead || this._place(this.pos));
+    this._ro.observe(node);
     this._place(this.pos);
   }
   _press() {}
+  destroy() {
+    this.pg.options.overlay?.layer.destroy?.();
+    teardown(this, { glasses: [this.pg, this.bar], jellies: [this.jelly, this.barJelly], nodes: [...this.buttons, this.pill, this.row], classes: [this._cls] });
+  }
   get _pillOut() { return 0; }
   _lift(v) { this.pill.style.zIndex = v ? '2' : '0'; }
   _float(x) {
@@ -438,7 +464,7 @@ class Selector {
     const step = (t) => {
       const k = Math.min((t - start) / dur, 1);
       const e = dur < 100 ? k * k * (3 - 2 * k) : 1 - Math.pow(1 - k, 3) * (1 - 1.6 * k * (1 - k));
-      if (tok !== this._tok) return;
+      if (tok !== this._tok || this._dead) return;
       this._place(from + (i - from) * e);
       if (k < 1) requestAnimationFrame(step);
     };

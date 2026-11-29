@@ -1,0 +1,51 @@
+import type { ComponentPropsWithoutRef, ElementType, ForwardRefExoticComponent, ReactNode, RefAttributes, RefObject } from 'react';
+import type { Color, Glass as GlassInstance, GlassOptions, Scheme, SelectorItem, Variant } from '../index.js';
+
+export type { GlassOptions, Scheme, Variant, Color, SelectorItem } from '../index.js';
+export { setBackdrop, refreshBackdrop, invalidateAll, MATERIALS } from '../index.js';
+
+type Div = Omit<ComponentPropsWithoutRef<'div'>, 'onChange' | 'defaultValue' | 'defaultChecked'>;
+type ContentTarget = RefObject<HTMLElement | null> | HTMLElement | string | null;
+
+export function useGlass(ref: RefObject<HTMLElement | null>, options?: GlassOptions): GlassInstance | null;
+export function useGlassBackdrop(ref: RefObject<HTMLElement | null>, options?: { content?: ContentTarget }): void;
+
+export interface GlassBackdropProps extends ComponentPropsWithoutRef<'div'> {
+  as?: ElementType;
+  /** element rasterised over the backdrop (text, icons, boxes) so glass refracts it too */
+  content?: ContentTarget;
+}
+export const GlassBackdrop: ForwardRefExoticComponent<GlassBackdropProps & RefAttributes<HTMLElement>>;
+
+export interface GlassProps extends ComponentPropsWithoutRef<'div'> {
+  as?: ElementType;
+  variant?: Variant;
+  radius?: number | 'capsule';
+  scheme?: Scheme;
+  tint?: Color;
+  smoothing?: number;
+  options?: GlassOptions;
+}
+export const Glass: ForwardRefExoticComponent<GlassProps & RefAttributes<HTMLElement>>;
+
+export function GlassGroup(props: { spacing?: number; children?: ReactNode }): JSX.Element;
+
+export interface GlassButtonProps extends ComponentPropsWithoutRef<'button'> { tint?: Color; scheme?: Scheme; glass?: GlassOptions }
+export const GlassButton: ForwardRefExoticComponent<GlassButtonProps & RefAttributes<HTMLButtonElement>>;
+
+export interface GlassSliderProps extends Div {
+  value?: number; defaultValue?: number; min?: number; max?: number; step?: number;
+  onChange?: (value: number) => void; scheme?: Scheme; glass?: GlassOptions;
+}
+export const GlassSlider: ForwardRefExoticComponent<GlassSliderProps & RefAttributes<HTMLDivElement>>;
+
+export interface GlassToggleProps extends Div {
+  checked?: boolean; defaultChecked?: boolean; onChange?: (checked: boolean) => void; scheme?: Scheme; glass?: GlassOptions;
+}
+export const GlassToggle: ForwardRefExoticComponent<GlassToggleProps & RefAttributes<HTMLDivElement>>;
+
+export interface GlassSelectorProps extends Div {
+  items: SelectorItem[]; index?: number; defaultIndex?: number; onChange?: (index: number) => void; scheme?: Scheme; glass?: GlassOptions;
+}
+export const GlassSegmented: ForwardRefExoticComponent<GlassSelectorProps & RefAttributes<HTMLDivElement>>;
+export const GlassTabBar: ForwardRefExoticComponent<GlassSelectorProps & RefAttributes<HTMLDivElement>>;

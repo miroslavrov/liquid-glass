@@ -36,6 +36,13 @@ export class Jelly {
     this._stop = null;
   }
 
+  destroy() {
+    this._dead = true;
+    this._stop?.();
+    this._stop = null;
+    this.onFrame = null;
+  }
+
   configure(o) {
     Object.assign(this.o, o);
     const w = springFromResponse(this.o.response, this.o.damping);
@@ -125,7 +132,7 @@ export class Jelly {
   }
 
   kick() {
-    if (this._stop) return;
+    if (this._stop || this._dead) return;
     this._stop = schedule((dt) => this._step(dt));
   }
 

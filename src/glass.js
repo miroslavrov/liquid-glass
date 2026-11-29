@@ -209,6 +209,7 @@ export class Glass {
   }
 
   destroy() {
+    this.group?.remove(this);
     instances.delete(this);
     resizeObserver?.unobserve(this.el);
     this.canvas.remove();
