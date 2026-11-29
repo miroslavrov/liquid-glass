@@ -115,7 +115,7 @@ export function resolveMaterial(variant = 'regular', scheme = 'light', over = {}
     shadow: over.shadow || look.shadow, fillStrength: over.fillStrength ?? (over.tint ? 1 : q.fillStrength ?? look.fillStrength), stroke: over.stroke || look.stroke || null,
     saturation: q.saturation ?? (variant === "clear" ? 1.2 : variant === "knob" ? 1 : 1.5), brightness: q.brightness ?? 1, contrast: q.contrast ?? 1,
     ior: q.ior ?? ENGINE.ior, glare: q.glare ?? ENGINE.glare, rimWidth: q.rimWidth ?? ENGINE.rim,
-    measured: over.measured === false || over.tint ? null : MEASURED[variant] ? { lens: MEASURED[variant].lens, tone: { ...MEASURED[variant].tone[scheme], ...(over.tone || {}) }, blur: over.blur, blurLaw: over.blurLaw || (scheme === 'dark' && MEASURED[variant].blurDark) || MEASURED[variant].blur, gain: (over.refraction ?? 70) / 70 } : null,
+    measured: over.measured === false || over.tint ? null : MEASURED[variant] ? { lens: { ...MEASURED[variant].lens, ...(over.lens || {}) }, tone: { ...MEASURED[variant].tone[scheme], ...(over.tone || {}) }, blur: over.blur, blurLaw: over.blurLaw || (scheme === 'dark' && MEASURED[variant].blurDark) || MEASURED[variant].blur, gain: (over.refraction ?? 70) / 70 } : null,
   };
 }
 

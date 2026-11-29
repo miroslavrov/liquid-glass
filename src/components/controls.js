@@ -20,7 +20,7 @@ const CSS = `
 .lg-toggle.lg-checked{background:#34c759}
 .lg-toggle .lg-knob{left:21px}
 .lg-seg{position:relative;box-sizing:border-box;display:flex;height:32px;padding:2px;border-radius:16px;background:rgba(120,120,128,.12);touch-action:none;user-select:none;font:500 14px/1 -apple-system,system-ui,sans-serif}
-.lg-seg button{flex:1;position:relative;z-index:1;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
+.lg-seg button{flex:1;position:relative;z-index:1;border:0;padding:0 0 2px;background:none;font:inherit;color:inherit;cursor:pointer}
 .lg-seg .lg-pill{position:absolute;top:2px;bottom:2px;left:2px;isolation:isolate}
 .lg-seg .lg-pill::before{content:"";position:absolute;inset:0;border-radius:14px;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.12);transition:opacity .18s}
 .lg-seg .lg-pill.lg-on::before{opacity:0}
@@ -262,7 +262,8 @@ class Selector {
       const sx = j.sx.value * j.scale.value, sy = j.sy.value * j.scale.value;
       this.lens.style.transform = `translate(${j.x.value}px,${j.y.value}px) scale(${sx},${sy})`;
       this.lens.style.opacity = Math.max(0, Math.min(1, j.opacity.value)).toFixed(3);
-      this.ghost.style.transform = `translate(${-j.x.value / sx}px,${-j.y.value / sy}px) scale(${mag / sx},${mag / sy})`;
+      const lift = (o.lift ?? 0) * Math.max(0, Math.min(1, j.opacity.value));
+      this.ghost.style.transform = `translate(${-j.x.value / sx}px,${(-j.y.value - lift) / sy}px) scale(${mag / sx},${mag / sy})`;
     };
     this.index = o.index ?? 0;
     this.pos = this.index;
@@ -334,9 +335,15 @@ export class GlassSegmented extends Selector {
   constructor(node, o = {}) {
     // iOS 27 (toggle-seg.mp4): the held segment is the same clear, untinted lens as a held knob,
     // x1.23 wide and x1.56 tall, with the labels under it at their normal size.
-    super(node, { magnify: 1, ...o }, 'lg-seg', 'lg-pill', { variant: 'knob', opacity: 0, ...o.glass });
+    // Its rim samples outward (a ~12 pt band that folds in what lies just beyond the edge) and the
+    // label rides ~2 pt up while held.
+    super(node, { magnify: 1, lift: 2, ...o }, 'lg-seg', 'lg-pill', {
+      variant: 'knob', opacity: 0, refraction: -70, lens: { aMax: 6, aK: 1, b0: 12, bK: 0 }, ...o.glass
+    });
   }
   get _pad() { return 2; }
+  // iOS 27: segments are W/n wide, the selection capsule is inset 2 pt inside its segment.
+  get _pillOut() { const W = this.el.offsetWidth, n = this.buttons.length; return (W / n - 4 - (W - 4) / n) / 2; }
   _press(v) { this._lift(v); this.pill.classList.toggle('lg-on', v); this.jelly.press(v ? 1.23 : 1, v ? 1 : 0, 1.27); }
 }
 

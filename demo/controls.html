@@ -24,6 +24,6 @@ setTimeout(() => refreshBackdrop(bg), 200);
 if (q.get('dark')) document.body.classList.add('lg-dark');
 new GlassToggle(document.getElementById('t1'), { checked: true });
 new GlassToggle(document.getElementById('t2'));
-new GlassSegmented(document.getElementById('seg'), { items: ['One', 'Two', 'Three'], index: 1 });
+new GlassSegmented(document.getElementById('seg'), { items: ['One', 'Two', 'Three'], index: 1, glass: q.has('sg') ? JSON.parse(q.get('sg')) : {} });
 window.slider = new GlassSlider(document.getElementById('s'), { value: +(q.get('v') ?? 0.4), glass: q.has('kg') ? JSON.parse(q.get('kg')) : {} });
 </script>
