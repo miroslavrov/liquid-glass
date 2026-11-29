@@ -322,7 +322,7 @@ export class GLRenderer {
     const done = [];
     for (const j of jobs) {
       const below = j.isolate ? [] : done.filter((i) => i.backdrop === j.backdrop && over(i, j));
-      const e = below.length ? this.compose(j, below) : this.layer(j.backdrop, j.blur);
+      const e = below.length || j.overlay?.layer.ready ? this.compose(j, below) : this.layer(j.backdrop, j.blur);
       const ct = !below.length && j.backdrop.content?.ready ? j.backdrop.content : null;
       const ce = ct && this.contentLayer(ct, j.blur);
       const cr = ct && ct.rect();
