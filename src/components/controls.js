@@ -1,4 +1,5 @@
 import { Glass } from '../glass.js';
+import { DomLayer } from '../render/domlayer.js';
 import { Jelly } from './jelly.js';
 
 const CSS = `
@@ -290,6 +291,15 @@ class Selector {
     this.ghost = el('div', 'lg-ghost', this.lens);
     this.buttons.forEach((b) => { const c = b.cloneNode(true); c.classList.add('lg-sel'); c.tabIndex = -1; this.ghost.append(c); });
     this.ghost.setAttribute('aria-hidden', 'true');
+    // iOS refracts the selected-style row through the lens rim; the DOM ghost is only the CSS fallback
+    if (o.refractRow) {
+      this.row = el('div', 'lg-ghost', node);
+      this.buttons.forEach((b) => { const c = b.cloneNode(true); c.classList.add('lg-sel'); c.tabIndex = -1; this.row.append(c); });
+      this.row.setAttribute('aria-hidden', 'true');
+      Object.assign(this.row.style, { opacity: '0', left: '0', top: '0' });
+      const layer = new DomLayer(this.row, () => this.pg.invalidate());
+      this.pg.options.overlay = { layer, rect: () => { const r = this.ghost.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; } };
+    }
     const mag = o.magnify ?? 1.04;
     this.jelly.onFrame = (j) => {
       const sx = j.sx.value * j.scale.value * (1 + j.ss), sy = j.sy.value * j.scale.value * j.popY * (1 - j.ss);
@@ -297,6 +307,7 @@ class Selector {
       this.lens.style.opacity = Math.max(0, Math.min(1, j.opacity.value)).toFixed(3);
       const lift = (o.lift ?? 0) * Math.max(0, Math.min(1, j.opacity.value));
       this.ghost.style.transform = `translate(${-(j.x.value + j.sdx) / sx}px,${(-j.y.value - lift) / sy}px) scale(${mag / sx},${mag / sy})`;
+      if (this.pg.options.overlay?.layer.used) this.ghost.style.visibility = 'hidden';
     };
     this.index = o.index ?? 0;
     this.pos = this.index;
@@ -351,6 +362,7 @@ class Selector {
     this.jelly.follow(p * w);
     const h = this.pill.offsetHeight;
     Object.assign(this.ghost.style, { left: `${-p * w + out - 1.5}px`, top: '-2.25px', width: `${w * this.buttons.length}px`, height: `${h}px`, transformOrigin: `${p * w + w / 2}px ${h / 2}px` });
+    if (this.row) Object.assign(this.row.style, { width: `${w * this.buttons.length}px`, height: `${h}px` });
     this.buttons.forEach((b, i) => b.classList.toggle('lg-sel', i === Math.round(p)));
     this.pg.invalidate();
   }
@@ -406,7 +418,7 @@ export class GlassTabBar extends Selector {
     // overhangs the bar and shows the tab ~1.25x magnified; the bar itself grows ~3% with its content.
     // The lens shows the rendered bar under it unblurred and untoned (the bar's reflected rim text stays
     // sharp inside it, out/stop/tab2.mp4 held frame), with a narrow refracting rim.
-    super(node, { magnify: 1.161, ...o }, 'lg-tabbar', 'lg-tabpill', {
+    super(node, { magnify: 1.161, refractRow: true, ...o }, 'lg-tabbar', 'lg-tabpill', {
       variant: 'small', opacity: 0, scheme: o.scheme ?? 'light', blur: 0, tone: { small: IDENTITY9, large: IDENTITY9, sat: 1 }, lensDispersion: 0.6,
       lens: { aMax: 10, aK: 1, b0: 8, bK: 0, zoom: 0.03, dy: -2 }, ...o.glass,
     });
