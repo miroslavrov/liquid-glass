@@ -407,8 +407,8 @@ export class GlassSegmented extends Selector {
     // x1.23 wide and x1.56 tall, with the labels under it at their normal size.
     // Its rim samples outward (a narrow ~8 pt band folding in what lies up to ~10 pt beyond the edge, darkened) and the
     // label rides ~2 pt up while held; the background inside shows ~3% wider and ~2 pt lower.
-    super(node, { magnify: 1, lift: 2, ...o }, 'lg-seg', 'lg-pill', {
-      variant: 'knob', opacity: 0, refraction: -70, lens: { aMax: 10, aK: 1, b0: 8, bK: 0, zoom: 0.03, dy: -2 },
+    super(node, { magnify: 1, lift: 0, refractRow: true, ...o }, 'lg-seg', 'lg-pill', {
+      variant: 'knob', opacity: 0, refraction: -70, lens: { aMax: -3, aK: 1, b0: 6, bK: 0, zoom: 0.03, dy: -2 },
       inner: [{ mode: 'multiply', color: [0.7, 0.7, 0.7], offset: [0, 0], blur: 10, spread: 0 }], lensDispersion: 0.6, ...o.glass
     });
     // out/stop/seg.mp4: held 139x45 pt; ~+4% wide while moving, squashes -5.5% w / +6% h ~0.38 s after it
