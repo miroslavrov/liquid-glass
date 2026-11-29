@@ -161,6 +161,9 @@ uniform sampler2D uContS;
 uniform vec4 uRegionS;
 uniform vec4 uContRectS;
 uniform vec3 uContFS;
+uniform sampler2D uPost;   // content drawn over the glass tone, still bent by the lens
+uniform vec4 uPostRect;
+uniform float uPostOn;
 uniform vec4 uSharp;       // rim band px, exponent, sharp weight inside, at the rim
 float gSharp = 0.0;
 vec4 sampleAt(vec2 s);
@@ -307,6 +310,16 @@ void main() {
   c = innerShadow(c, p, uS0, uSC0);
   c = innerShadow(c, p, uS1, uSC1);
   c = innerShadow(c, p, uS2, uSC2);
+  if (uPostOn > 0.5) {
+    // averaged along the normal like the backdrop, so it smears where the rim compresses it
+    vec4 k = vec4(0.0);
+    for (int i = -2; i <= 2; i++) {
+      vec2 cu = (screen + disp + n * rw * 0.5 * float(i) - uPostRect.xy) / uPostRect.zw;
+      if (all(greaterThanEqual(cu, vec2(0.0))) && all(lessThanEqual(cu, vec2(1.0)))) k += texture(uPost, cu);
+    }
+    k *= 0.2;
+    c = k.rgb + c * (1.0 - k.a);
+  }
   if (uStrokeW > 0.0) c = mix(c, uStroke.rgb, uStroke.a * (1.0 - cover(d + uStrokeW * uScale)));
 
   // Figma "Light": angle + intensity drive the specular rim and glare
