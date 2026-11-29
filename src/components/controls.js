@@ -408,7 +408,8 @@ export class GlassTabBar extends Selector {
       variant: 'small', opacity: 0, scheme: o.scheme ?? 'light', isolate: true, blur: 1.5, lensDispersion: 0.6,
       lens: { aMax: 10, aK: 1, b0: 8, bK: 0, zoom: 0.03, dy: -2 }, ...o.glass,
     });
-    this.bar = new Glass(node, { scheme: o.scheme ?? 'light', variant: 'small', radius: 'capsule', overflow: 20, ...o.barGlass });
+    // probe-lv: thin lines show through the iOS bar as a sharp dip (~0.5 pt wide, 13% of a 0.5 pt blur) over the wide blur
+    this.bar = new Glass(node, { scheme: o.scheme ?? 'light', variant: 'small', radius: 'capsule', overflow: 20, sharp: [20, 2, 0.5, 0.13, 0.13], ...o.barGlass });
     // iOS 27 (out/stop/tab2.mp4): held lens 73.7 pt tall; ~0.28 s after the press it pops to 83 pt
     // (peak at 0.48 s, back by 0.85 s, no undershoot); a quick tap ends before the pop. After a drag
     // stops it pops again (~+7%, peak ~0.45 s after the stop).

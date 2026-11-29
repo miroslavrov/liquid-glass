@@ -311,12 +311,22 @@ export class GLRenderer {
       const ct = !below.length && j.backdrop.content?.ready ? j.backdrop.content : null;
       const ce = ct && this.contentLayer(ct, j.blur);
       const cr = ct && ct.rect();
+      const es = j.sharp > 0 && !below.length ? this.layer(j.backdrop, j.sharp) : null;
+      const ces = es && ct && this.contentLayer(ct, j.sharp);
       done.push(j);
       const { region, fx, fy } = e;
       gl.disable(gl.BLEND);
       if (ce) {
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, ce.t.tex);
+      }
+      if (es) {
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, es.t.tex);
+        if (ces) {
+          gl.activeTexture(gl.TEXTURE3);
+          gl.bindTexture(gl.TEXTURE_2D, ces.t.tex);
+        }
       }
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, e.t.tex);
@@ -327,6 +337,11 @@ export class GLRenderer {
         gl.uniform3f(u.uContF, ce ? ce.fx : 0, ce ? ce.fy : 0, ce ? 1 : 0);
         // region rect maps to [0,fx]x[1-fy,1] of the blur target
         gl.uniform4f(u.uRegion, region.x, region.y, region.w / fx, region.h / fy);
+        gl.uniform1i(u.uTexS, es ? 2 : 0);
+        gl.uniform1i(u.uContS, ces ? 3 : 1);
+        if (es) gl.uniform4f(u.uRegionS, es.region.x, es.region.y, es.region.w / es.fx, es.region.h / es.fy);
+        if (ces) gl.uniform4f(u.uContRectS, cr.x + ces.region.x, cr.y + ces.region.y, ces.region.w, ces.region.h);
+        gl.uniform3f(u.uContFS, ces ? ces.fx : 0, ces ? ces.fy : 0, ces ? 1 : 0);
         const U = j.uniforms;
         for (const k in U) {
           const loc = u[k];
@@ -338,6 +353,7 @@ export class GLRenderer {
           else if (v.length === 3) gl.uniform3fv(loc, v);
           else gl.uniform4fv(loc, v);
         }
+        if (!es && u.uSharp) gl.uniform4f(u.uSharp, 0, 0, 0, 0);
       }, j.x, j.y);
     }
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.atlas.fbo);

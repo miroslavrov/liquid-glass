@@ -358,6 +358,8 @@ export class Glass {
       U.uLensZ = [0, 0, 0];
       U.uRimBlur = [0, 2];
     }
+    const shp = this.options.sharp;
+    U.uSharp = shp ? [shp[0] * k, shp[1], shp[3] ?? 0, shp[4] ?? 1] : [0, 0, 0, 0];
     const modes = [-1, -1, -1, -1];
     for (let i = 0; i < 4; i++) {
       const f = p.fills[i];
@@ -372,7 +374,7 @@ export class Glass {
     }
 
     this._scr = [origin[0], origin[1], csize[0], csize[1]];
-    gl.render({ backdrop: bd, blur, isolate: !!this.options.isolate, out: { w: pxW, h: pxH }, ctx: this.ctx, uniforms: U, el: this.el });
+    gl.render({ backdrop: bd, blur, sharp: this.options.sharp ? this.options.sharp[2] * k : 0, isolate: !!this.options.isolate, out: { w: pxW, h: pxH }, ctx: this.ctx, uniforms: U, el: this.el });
   }
 
   // SVG path for the current shape, handy for clip-path on content layers.
