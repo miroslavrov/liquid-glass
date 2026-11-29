@@ -75,6 +75,9 @@ const KNOB_GLASS = { lens: { aMax: 18, aK: 1, b0: 6, bK: 0, dy: 2 }, inner: [KNO
 const KNOB_INNER_DARK = [KNOB_EDGE, { mode: 'multiply', color: [0.88, 0.88, 0.88], offset: [0, 18], blur: 10, spread: 0 }];
 const knobLook = (o) => (o.glass?.inner ? {} : { innerBy: (dark) => (dark ? KNOB_INNER_DARK : KNOB_GLASS.inner) });
 
+// Measured on slider.mp4: 200 pt/s stop -> -5.2% width at ~0.2 s, +0.7% rebound (zeta 0.6, period ~1.08 s).
+const SLIDER_INERTIA = { k: 0.003, period: 1.08, zeta: 0.6, max: 0.08 };
+
 // Glass knob used by sliders and toggles: white pill at rest, lens while held.
 function knob(parent, opts) {
   const k = el('div', 'lg-knob', parent);
@@ -142,7 +145,9 @@ export class GlassSlider {
     const track = el('div', 'lg-track', node);
     this.fill = el('div', 'lg-fill', track);
     // iOS 27 (slider.mp4, slider-dark.mp4): same narrow strong rim and darkened edge as the held toggle knob
-    this.knob = knob(node, { ...knobLook(o), ...o, glass: { ...KNOB_GLASS, ...o.glass } });
+    // iOS 27 (out/stop/slider.mp4): no rubber-band lean past the ends; the lens squashes against the
+    // end (or when the finger stops) and stretches when it starts moving, see Jelly inertia.
+    this.knob = knob(node, { ...knobLook(o), ...o, glass: { ...KNOB_GLASS, ...o.glass }, jelly: { stretch: 0, pullMax: 0, inertia: SLIDER_INERTIA, ...o.jelly } });
     this.value = this.o.value;
     let grab = 0;
     drag(node, {
@@ -158,8 +163,6 @@ export class GlassSlider {
         this.knob.j.track(e.clientX, e.clientY);
         const r = this._ratioAt(e.clientX) - grab;
         this._setRatio(r, true);
-        const over = (r < 0 ? r : r > 1 ? r - 1 : 0) * (node.clientWidth - 38);
-        this.knob.j.pull(over, 0);
       },
       up: () => { this.knob.j.release(); this.knob.on(false); },
     });
@@ -190,6 +193,7 @@ export class GlassSlider {
     const x = 19 + this._ratio() * w;
     this.knob.k.style.left = `${x}px`;
     this.fill.style.width = `${x}px`;
+    this.knob.j.follow(x);
     const cy = this.el.clientHeight / 2;
     const ti = this.el.querySelector('.lg-track');
     lensLayer(this.knob, [
@@ -277,7 +281,7 @@ class Selector {
     this.ghost.setAttribute('aria-hidden', 'true');
     const mag = o.magnify ?? 1.04;
     this.jelly.onFrame = (j) => {
-      const sx = j.sx.value * j.scale.value, sy = j.sy.value * j.scale.value;
+      const sx = j.sx.value * j.scale.value, sy = j.sy.value * j.scale.value * j.popY;
       this.lens.style.transform = `translate(${j.x.value}px,${j.y.value}px) scale(${sx},${sy})`;
       this.lens.style.opacity = Math.max(0, Math.min(1, j.opacity.value)).toFixed(3);
       const lift = (o.lift ?? 0) * Math.max(0, Math.min(1, j.opacity.value));
@@ -373,6 +377,10 @@ export class GlassTabBar extends Selector {
     super(node, { magnify: 1.25, ...o }, 'lg-tabbar', 'lg-tabpill', { variant: 'small', opacity: 0, ...o.glass });
     this.bar = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 20, ...o.barGlass });
     this.barJelly = new Jelly(this.bar, { content: true, pullMax: 6 });
+    // iOS 27 (out/stop/tab2.mp4): held lens 73.7 pt tall; ~0.28 s after the press it pops to 83 pt
+    // (peak at 0.48 s, back by 0.85 s, no undershoot); a quick tap ends before the pop. After a drag
+    // stops it pops again (~+7%, peak ~0.45 s after the stop).
+    this.jelly.configure({ pop: { delay: 0.28, rise: 0.2, fall: 0.37, amp: 0.126, stopDelay: 0.25, stopAmp: 0.067 } });
   }
   _touch(e) {
     this.barJelly.touch(e.clientX, e.clientY);

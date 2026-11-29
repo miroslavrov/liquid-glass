@@ -454,3 +454,4 @@ export function autoInit(root = document) {
   });
   return out;
 }
+Glass.all = instances;
