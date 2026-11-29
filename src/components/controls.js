@@ -19,10 +19,10 @@ const CSS = `
 .lg-toggle{position:relative;width:64px;height:28px;border-radius:14px;background:rgba(120,120,128,.16);touch-action:none;user-select:none;cursor:pointer;transition:background .25s}
 .lg-toggle.lg-checked{background:#34c759}
 .lg-toggle .lg-knob{left:21px}
-.lg-seg{position:relative;display:flex;height:36px;padding:2px;border-radius:18px;background:rgba(120,120,128,.12);touch-action:none;user-select:none;font:500 14px/1 -apple-system,system-ui,sans-serif}
+.lg-seg{position:relative;box-sizing:border-box;display:flex;height:32px;padding:2px;border-radius:16px;background:rgba(120,120,128,.12);touch-action:none;user-select:none;font:500 14px/1 -apple-system,system-ui,sans-serif}
 .lg-seg button{flex:1;position:relative;z-index:1;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
 .lg-seg .lg-pill{position:absolute;top:2px;bottom:2px;left:2px;isolation:isolate}
-.lg-seg .lg-pill::before{content:"";position:absolute;inset:0;border-radius:16px;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.12);transition:opacity .18s}
+.lg-seg .lg-pill::before{content:"";position:absolute;inset:0;border-radius:14px;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.12);transition:opacity .18s}
 .lg-seg .lg-pill.lg-on::before{opacity:0}
 .lg-dark .lg-seg .lg-pill::before{background:#636366}
 .lg-tabbar{position:relative;isolation:isolate;box-sizing:border-box;display:flex;height:62px;padding:4px 10px;touch-action:none;user-select:none;font:500 10px/1 -apple-system,system-ui,sans-serif}
@@ -332,10 +332,12 @@ class Selector {
 
 export class GlassSegmented extends Selector {
   constructor(node, o = {}) {
-    super(node, o, 'lg-seg', 'lg-pill', { variant: 'clear', opacity: 0, lensDispersion: 0.3, refraction: 40, ...o.glass });
+    // iOS 27 (toggle-seg.mp4): the held segment is the same clear, untinted lens as a held knob,
+    // x1.23 wide and x1.56 tall, with the labels under it at their normal size.
+    super(node, { magnify: 1, ...o }, 'lg-seg', 'lg-pill', { variant: 'knob', opacity: 0, ...o.glass });
   }
   get _pad() { return 2; }
-  _press(v) { this._lift(v); this.pill.classList.toggle('lg-on', v); this.jelly.press(v ? 1.18 : 1, v ? 1 : 0); }
+  _press(v) { this._lift(v); this.pill.classList.toggle('lg-on', v); this.jelly.press(v ? 1.23 : 1, v ? 1 : 0, 1.27); }
 }
 
 export class GlassTabBar extends Selector {

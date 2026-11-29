@@ -145,3 +145,8 @@ ffmpeg -v error -y -i reference/shots/glass-pattern-d0.png -i out/web.png -lavfi
 - Не удалять эталоны; новые класть рядом с понятными именами.
 - Не коммитить `out/`.
 - Не останавливаться до 12:00 МСК.
+
+### Toggle / segmented press (reference/shots/toggle-seg.mp4, demo/controls.html)
+- Native geometry (pt): toggle 64×28 at x=24/128, y=221.3; segmented 354×32 at y=278, pill inset 2 pt, 28 pt tall.
+- Held segment: same clear, untinted, unblurred lens as a held knob (variant `knob`), ×1.23 wide, ×1.56 tall; labels underneath keep their size (magnify 1).
+- Remaining: browser lens shows brighter vertical rims at the capsule ends than iOS; iOS rim is fainter with a slight colour fringe on the top edge.
