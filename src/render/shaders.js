@@ -230,7 +230,8 @@ void main() {
     vec2 so = vec2(uRimBurn.w * uScale, 0.0);
     float sp = 0.75 * uScale;
     k += (1.0 - uRimBurn.y) * (cover(sdf(p - so) + sp) + cover(sdf(p + so) + sp));
-    float bl = max(lum(sampleAt(screen).rgb), 0.05);
+    vec3 bc = sampleAt(screen).rgb;
+    float bl = max(max(bc.r, max(bc.g, bc.b)), 0.05);
     float ka = clamp(k / bl, 0.0, 1.0);
     outside.a = 1.0 - (1.0 - outside.a) * (1.0 - ka);
   }
