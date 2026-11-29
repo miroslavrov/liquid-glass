@@ -275,7 +275,7 @@ void main() {
   vec4 col;
   if (uDispersion > 0.001) {
     // measured lens: fringes only from the rim term, and only on top/bottom rims
-    vec2 dk = uDispersion * (uLens.w > 0.5 ? rimD * n.y * n.y : disp);
+    vec2 dk = uDispersion * (uLens.w > 0.5 ? rimD * n.y * abs(n.y) : disp);
     vec4 cr = sampleRim(screen + disp - dk, n, rw);
     vec4 cg = sampleRim(screen + disp, n, rw);
     vec4 cb = sampleRim(screen + disp + dk, n, rw);
