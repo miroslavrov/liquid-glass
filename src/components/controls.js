@@ -7,6 +7,9 @@ const CSS = `
 .lg-btn{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:48px;padding:0 20px;border:0;background:none;font:600 17px/1 -apple-system,system-ui,sans-serif;color:#1c1c1e;cursor:pointer;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .lg-btn.lg-prominent{color:#fff}
 .lg-dark .lg-btn{color:#fff}
+/* btn.mp4: a held .glass button's label turns grey (~rgb 92 at .82 over the glass) within ~0.1 s */
+.lg-btn.lg-held{color:rgba(92,92,92,.82)}
+.lg-dark .lg-btn.lg-held{color:#fff}
 .lg-slider{position:relative;height:40px;touch-action:none;user-select:none;cursor:pointer}
 .lg-slider .lg-track{position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:rgba(0,0,0,.1);overflow:hidden}
 .lg-dark .lg-slider .lg-track{background:rgba(255,255,255,.086)}
@@ -153,6 +156,7 @@ export class GlassButton {
     drag(node, {
       down: (e) => {
         sx = e.clientX; sy = e.clientY;
+        if (!o.tint) node.classList.add('lg-held');
         // .glassProminent grows less in height (btn2.mp4: 114x50.3 -> 135x58)
         if (o.tint && o.pressScale == null) this.jelly.press(1.184, 1, 0.974);
         else this.jelly.press(o.pressScale ?? 1 + 16.5 / bw);
@@ -164,7 +168,7 @@ export class GlassButton {
         this.jelly.touch(e.clientX, e.clientY);
         this.jelly.pull(e.clientX - sx, e.clientY - sy);
       },
-      up: () => { this.jelly.release(); this.jelly.press(1); },
+      up: () => { node.classList.remove('lg-held'); this.jelly.release(); this.jelly.press(1); },
     });
   }
 }
