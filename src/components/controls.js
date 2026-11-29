@@ -357,9 +357,12 @@ class Selector {
   get _pillOut() { return 0; }
   _lift(v) { this.pill.style.zIndex = v ? '2' : '0'; }
   _float(x) {
-    const r = this.el.getBoundingClientRect();
-    const w = (r.width - this._pad * 2) / this.buttons.length;
-    return (x - r.left - this._pad) / w - 0.5;
+    // iOS: the finger is tracked in the bar's unscaled layout, so while the held bar is grown ~4% the lens
+    // runs ahead of the finger away from the bar centre (out/fx/n-press.mp4, 42 pt drag: +4.5 pt)
+    const r = this.el.getBoundingClientRect(), ow = this.el.offsetWidth || r.width;
+    const left = r.left + (r.width - ow) / 2;
+    const w = (ow - this._pad * 2) / this.buttons.length;
+    return (x - left - this._pad) / w - 0.5;
   }
   _at(x) { return clamp(Math.round(this._float(x)), 0, this.buttons.length - 1); }
   _place(p) {
