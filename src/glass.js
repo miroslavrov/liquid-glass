@@ -5,6 +5,12 @@ import { schedule } from './core/scheduler.js';
 import { resolveMaterial, BLEND_MODES, ENGINE, toRGBA } from './core/presets.js';
 import { sdfCorner, resolveRadius, squirclePath } from './core/shape.js';
 
+// tone curves are given at evenly spaced inputs (5 or 9 points); the shader takes 9
+const lut9 = (a) => Array.from({ length: 9 }, (_, i) => {
+  const x = (i / 8) * (a.length - 1), j = Math.min(Math.floor(x), a.length - 2);
+  return a[j] + (a[j + 1] - a[j]) * (x - j);
+});
+
 // Backdrop blur sigma (pt) for measured materials: grows with the shape's shorter side.
 function measuredBlur(p, size) {
   const [lo, start, slope, hi] = p.measured.blurLaw;
@@ -342,7 +348,8 @@ export class Glass {
       U.uLens = [Math.min(L.aMax, L.aK * size) * k * ms.gain, Math.min(L.bMax, L.b0 + L.bK * size) * k, L.pow ?? 3, 1];
       U.uLensZ = [L.zoom ?? 0, (L.dx ?? 0) * k, (L.dy ?? 0) * k];
       U.uRimBlur = [(L.edgeBlur?.[0] ?? 0) * k, L.edgeBlur?.[1] ?? 2];
-      U.uLut = ms.tone.small.map((v, i) => (v + (ms.tone.large[i] - v) * t) / 255);
+      const sm = lut9(ms.tone.small), lg = lut9(ms.tone.large);
+      U.uLut = sm.map((v, i) => (v + (lg[i] - v) * t) / 255);
       U.uLutSat = ms.tone.sat;
       U.uDispersion = this.options.lensDispersion ?? 0;
     } else {

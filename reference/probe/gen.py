@@ -4,7 +4,7 @@ Glass over a ramp reveals where each pixel samples from; flat levels give the to
 import json, os, struct, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H, S = 1206, 2622, 3
-FLAT = {'k0': (0, 0, 0), 'k64': (64, 64, 64), 'k128': (128, 128, 128), 'k192': (192, 192, 192), 'k255': (255, 255, 255),
+FLAT = {'k0': (0, 0, 0), 'k64': (64, 64, 64), 'k128': (128, 128, 128), 'k192': (192, 192, 192), 'k255': (255, 255, 255), 'k32': (32, 32, 32), 'k96': (96, 96, 96), 'k160': (160, 160, 160), 'k224': (224, 224, 224), 'k240': (240, 240, 240), 'k248': (248, 248, 248),
         'cr': (200, 0, 0), 'cg': (0, 200, 0), 'cb': (0, 0, 200)}
 
 def png(path, rows):
@@ -25,10 +25,22 @@ def ramp(cells, axis):
                 row[x * 3:x * 3 + 3] = bytes((v, v, v))
     return [bytes(r) for r in img]
 
+def lines(axis, step=24, k=1):
+    # black 1px (1/3 pt) lines every `step` px on white: line-spread of the glass vs distance from the edge
+    if axis == 'v':
+        row = bytearray(b'\xff' * (W * 3))
+        for x in range(0, W, step): row[x * 3:x * 3 + 3 * k] = b'\0' * (3 * k)
+        return [bytes(row)] * H
+    w, b = b'\xff' * (W * 3), b'\0' * (W * 3)
+    return [b if (y % step) < k else w for y in range(H)]
+
 out = os.path.join(HERE, 'bg'); os.makedirs(out, exist_ok=True)
 for k, c in FLAT.items():
     png(f'{out}/probe-{k}.png', [bytes(c) * W] * H)
 for name, cells in json.load(open(f'{HERE}/layout.json')).items():
     for axis in 'xy':
         png(f'{out}/probe-{name}-{axis}.png', ramp(cells, axis))
+for axis in 'vh':
+    png(f'{out}/probe-l{axis}.png', lines(axis))
+png(f'{out}/probe-lp.png', lines('v', 25))  # step 25: line phase cycles through the 3 sub-pixels of a point
 print('ok')

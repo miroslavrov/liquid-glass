@@ -11,7 +11,7 @@ const BURN = { mode: 'linear-burn', color: [0.902, 0.902, 0.902], offset: [0, 40
 // Measured on the iOS 27 simulator with tools/probe (ramp/flat backdrops):
 // lens: the glass samples the backdrop r(e) = A * (1 - e/b)^3 pt further inward at
 // distance e from the edge, A = min(aMax, aK * size), b = min(bMax, b0 + bK * size),
-// size = shorter side. tone: 5-point curve on Rec.709 luma (inputs 0,64,128,192,255)
+// size = shorter side. tone: 5- or 9-point curve on Rec.709 luma (evenly spaced inputs 0..255)
 // for small (<=60pt) and large (>=150pt) shapes, chroma scaled by sat. No dispersion.
 const LENS_CLEAR = { aK: 0.475, aMax: 42.5, b0: 7, bK: 0.27, bMax: 23.5 };
 const LENS_REGULAR = { aK: 0.1, aMax: 17, b0: 27, bK: 0, bMax: 27 };
@@ -21,9 +21,10 @@ const TONE = {
     light: { small: [193, 164, 198, 224, 240], large: [136, 172, 200, 237, 254], sat: 0.875 },
     dark: { small: [50, 91, 126, 130, 110], large: [32, 81, 116, 133, 122], sat: 1.05 },
   },
+  // 9-point flats (reference/probe k0..k255): out = 32 + 0.88 * in, clipped at 255 from ~232 in
   clear: {
-    light: { small: [32, 93, 154, 215, 255], large: [32, 93, 154, 215, 255], sat: 1.06 },
-    dark: { small: [32, 93, 154, 215, 255], large: [32, 93, 154, 215, 255], sat: 1.06 },
+    light: { small: [32, 62, 93, 124, 154, 185, 215, 246, 255], large: [32, 62, 93, 124, 154, 185, 215, 246, 255], sat: 1.06 },
+    dark: { small: [32, 62, 93, 124, 154, 185, 215, 246, 255], large: [32, 62, 93, 124, 154, 185, 215, 246, 255], sat: 1.06 },
   },
 };
 // blur: backdrop sigma (pt) = clamp(min + (size - start) * slope, min, max)
