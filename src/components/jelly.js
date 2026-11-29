@@ -138,8 +138,9 @@ export class Jelly {
     const el = this.glass.el;
     const pw = Math.abs(this._pull.x) / Math.max(el.offsetWidth, 1) * o.pullStretch;
     const ph = Math.abs(this._pull.y) / Math.max(el.offsetHeight, 1) * o.pullStretch;
-    this.sx.target = 1 + s * ax - s * 0.5 * ay + pw - ph * 0.5;
-    this.sy.target = (1 + s * ay - s * 0.5 * ax + ph - pw * 0.5) * (this._aspect || 1);
+    const pc = o.pullCross ?? 0.5;
+    this.sx.target = 1 + s * ax - s * 0.5 * ay + pw - ph * pc;
+    this.sy.target = (1 + s * ay - s * 0.5 * ax + ph - pw * pc) * (this._aspect || 1);
     const clampLag = (v) => Math.max(-o.maxLag, Math.min(o.maxLag, -v * o.lag));
     this.x.target = clampLag(this.vx) + this._pull.x * o.pullShift;
     this.y.target = clampLag(this.vy) + this._pull.y * o.pullShift;
