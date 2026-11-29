@@ -6,16 +6,24 @@
   html, body { margin: 0; width: 402px; height: 874px; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
   #bg { position: fixed; inset: 0; width: 402px; height: 874px; background-size: 402px 874px; image-rendering: pixelated; }
   #s { position: absolute; left: 24px; width: 354px; top: 157.4px; }
+  #t1, #t2 { position: absolute; top: 221.3px; left: 24px; }
+  #t2 { left: 128px; }
+  #seg { position: absolute; left: 24px; width: 354px; top: 278px; font-size: 13px; }
 </style>
 <div id="bg"></div>
 <div id="s"></div>
+<div id="t1"></div><div id="t2"></div>
+<div id="seg"></div>
 <script type="module">
-import { GlassSlider, setBackdrop, refreshBackdrop } from '../src/index.js';
+import { GlassSlider, GlassToggle, GlassSegmented, setBackdrop, refreshBackdrop } from '../src/index.js';
 const q = new URLSearchParams(location.search);
 const bg = document.getElementById('bg');
 bg.style.backgroundImage = `url("../reference/${q.get('bg')?.startsWith('probe') ? 'probe/bg' : 'backgrounds'}/${q.get('bg') || 'pattern'}.png")`;
 setBackdrop(bg);
 setTimeout(() => refreshBackdrop(bg), 200);
 if (q.get('dark')) document.body.classList.add('lg-dark');
+new GlassToggle(document.getElementById('t1'), { checked: true });
+new GlassToggle(document.getElementById('t2'));
+new GlassSegmented(document.getElementById('seg'), { items: ['One', 'Two', 'Three'], index: 1 });
 window.slider = new GlassSlider(document.getElementById('s'), { value: +(q.get('v') ?? 0.4), glass: q.has('kg') ? JSON.parse(q.get('kg')) : {} });
 </script>
