@@ -26,9 +26,9 @@ const CSS = `
 .lg-dark .lg-toggle{background:rgba(240,240,245,.27)}
 .lg-toggle.lg-checked{background:#34c759}
 .lg-toggle .lg-knob{left:20.5px}
-.lg-seg{position:relative;box-sizing:border-box;display:flex;height:32px;padding:2px;border-radius:16px;background:rgba(120,120,128,.12);touch-action:none;user-select:none;font:500 14px/1 -apple-system,system-ui,sans-serif}
+.lg-seg{position:relative;box-sizing:border-box;display:flex;height:32px;padding:2px 0;border-radius:16px;background:rgba(120,120,128,.12);touch-action:none;user-select:none;font:500 14px/1 -apple-system,system-ui,sans-serif}
 .lg-seg button{flex:1;position:relative;z-index:1;border:0;padding:0 0 2px;background:none;font:inherit;color:inherit;cursor:pointer}
-.lg-seg .lg-pill{position:absolute;top:2px;bottom:2px;left:2px;isolation:isolate}
+.lg-seg .lg-pill{position:absolute;top:2px;bottom:2px;left:0;isolation:isolate}
 .lg-seg .lg-pill::before{content:"";position:absolute;inset:0;border-radius:14px;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.12);transition:opacity .18s}
 .lg-seg .lg-pill.lg-on::before{opacity:0}
 .lg-dark .lg-seg{background:rgba(120,120,128,.22)}
@@ -105,6 +105,8 @@ const SLIDER_INERTIA = { k: 0.00412, period: 0.5949, zeta: 0.4672, delay: 0.0899
 // segmented pill 114x28 -> 138x44 (resp .288, z .944, v0 9.1, ~16 ms delay, no overshoot). Fit max err < 0.01.
 const TOGGLE_PRESS = { response: 0.2703, damping: 0.6284, v0: 17.39, snap: true };
 const SEG_PRESS = { response: 0.2877, damping: 0.9437, v0: 9.1 };
+// Release (t-sg-*, size as sqrt(w h)): resp .277, z .941, v0 -5.3, ~20 ms late; rms .005 over 4 runs.
+const SEG_RELEASE = { response: 0.2768, damping: 0.9411, v0: -5.3 };
 const SLIDER_PRESS = { response: 0.264, damping: 0.6463, v0: 17.7, snap: true, land: true };
 // Release (60 ms tap): shrink starts no earlier than 0.219 s after touch-down, then spring 0.488 s / 0.70, 4.8% undershoot.
 const SLIDER_RELEASE = { response: 0.488, damping: 0.701, v0: 3.1, minHold: 0.219 };
@@ -504,11 +506,11 @@ export class GlassSegmented extends Selector {
     });
     // out/stop/seg.mp4: held 139x45 pt; ~+4% wide while moving, squashes -5.5% w / +6% h ~0.38 s after it
     // stops (leading edge in place); dragged ~42 pt past the end it follows the finger ~5 pt, no stretch.
-    this.jelly.configure({ press: SEG_PRESS, stretch: 0, inertia: { k: 0.0038, period: 1.08, zeta: 0.6, max: 0.08 }, pullMax: 13, pullShift: 1, pullStretch: 0, ...o.jelly });
+    this.jelly.configure({ press: SEG_PRESS, release: SEG_RELEASE, stretch: 0, inertia: { k: 0.0038, period: 1.08, zeta: 0.6, max: 0.08 }, pullMax: 13, pullShift: 1, pullStretch: 0, ...o.jelly });
   }
-  get _pad() { return 2; }
-  // iOS 27: segments are W/n wide, the selection capsule is inset 2 pt inside its segment.
-  get _pillOut() { const W = this.el.offsetWidth, n = this.buttons.length; return (W / n - 4 - (W - 4) / n) / 2; }
+  // iOS 27 (t-sg-*): segments are W/n wide (pill centres 83/201/319 on a 354 pt control), the capsule is inset 2 pt inside its segment.
+  get _pad() { return 0; }
+  get _pillOut() { return -2; }
   _press(v) { this._lift(v); this.pill.classList.toggle('lg-on', v); this.jelly.press(v ? 138 / 114 : 1, v ? 1 : 0, (44 / 28) / (138 / 114)); }
 }
 
