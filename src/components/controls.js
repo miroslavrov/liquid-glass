@@ -32,7 +32,7 @@ const CSS = `
 .lg-tabbar button{flex:1;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;font:inherit;color:#1c1c1e;cursor:pointer}
 .lg-dark .lg-tabbar button{color:#fff}
 .lg-tabbar button.lg-sel{color:#0088ff}
-.lg-tabbar .lg-tabpill{position:absolute;top:4px;bottom:4px;left:10px;border-radius:27px;-webkit-backdrop-filter:brightness(.798) contrast(1.423);backdrop-filter:brightness(.798) contrast(1.423);isolation:isolate}\n.lg-dark .lg-tabbar .lg-tabpill{background:rgba(120,120,128,.16);-webkit-backdrop-filter:none;backdrop-filter:none}
+.lg-tabbar .lg-tabpill{position:absolute;top:4px;bottom:4px;left:10px;border-radius:27px;-webkit-backdrop-filter:brightness(.798) contrast(1.423);backdrop-filter:brightness(.798) contrast(1.423);isolation:isolate}\n.lg-dark .lg-tabbar .lg-tabpill{-webkit-backdrop-filter:brightness(.764) contrast(1.167);backdrop-filter:brightness(.764) contrast(1.167)}
 `;
 let styled = false;
 function style() {
@@ -405,10 +405,10 @@ export class GlassTabBar extends Selector {
     // The lens samples the page itself, not the bar under it (isolate): iOS shows the backdrop lines
     // through it nearly sharp, with the bar's tint and a narrow refracting rim (out/stop/tab3.mp4).
     super(node, { magnify: 1.21, ...o }, 'lg-tabbar', 'lg-tabpill', {
-      variant: 'small', opacity: 0, isolate: true, blur: 1.5, lensDispersion: 0.6,
+      variant: 'small', opacity: 0, scheme: o.scheme ?? 'light', isolate: true, blur: 1.5, lensDispersion: 0.6,
       lens: { aMax: 10, aK: 1, b0: 8, bK: 0, zoom: 0.03, dy: -2 }, ...o.glass,
     });
-    this.bar = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 20, ...o.barGlass });
+    this.bar = new Glass(node, { scheme: o.scheme ?? 'light', variant: 'small', radius: 'capsule', overflow: 20, ...o.barGlass });
     // iOS 27 (out/stop/tab2.mp4): held lens 73.7 pt tall; ~0.28 s after the press it pops to 83 pt
     // (peak at 0.48 s, back by 0.85 s, no undershoot); a quick tap ends before the pop. After a drag
     // stops it pops again (~+7%, peak ~0.45 s after the stop).
