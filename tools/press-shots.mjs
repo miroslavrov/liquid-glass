@@ -29,6 +29,7 @@ const steps = 10;
 for (let i = 1; i <= steps; i++) { await m('mouseMoved', x0 + (+moveX * i) / steps); await until(600 + i * 50); }
 await until(1500);
 { const s = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(`${out}hold.png`, Buffer.from(s.result.data, 'base64')); }
+if (process.env.EVAL) console.log(await ev(process.env.EVAL));
 await m('mouseReleased', x0 + +moveX); await until(2300);
 console.log('frames', n);
 await fetch(`http://localhost:${P}/json/close/${t.id}`);
