@@ -119,6 +119,7 @@ uniform float uLift;       // uniform brightening while touched (iOS tab bar: +1
 uniform float uLensB;      // measured lens strength on the bottom rim (tab bar: ~0)
 uniform vec3 uLensZ;       // measured lens interior: zoom - 1, shift x, shift y (screen px)
 uniform vec2 uRimBlur;     // measured lens: footprint along the normal at the edge (px), falloff exponent
+uniform vec3 uFade;        // opaque fade-in from a brightness (x) / contrast (y) tone of the backdrop; z=1 on
 uniform vec4 uTouch;       // interactive glow: local xy, radius, strength
 uniform vec4 uNb[3];       // grouped neighbours: offset from uCenter xy, half size
 uniform vec4 uNbC[3];      // neighbour corner extent, n, active, smooth-union radius
@@ -230,7 +231,7 @@ void main() {
   }
   float d = sdf(p);
   float px = 1.0 / uDpr;
-  float a = cover(d) * uOpacity;
+  float a = cover(d) * (uFade.z > 0.5 ? step(0.004, uOpacity) : uOpacity);
 
   // outside: drop shadow + linear-burn rim, both only where the glass is not
   vec4 outside = vec4(0.0);
@@ -324,5 +325,6 @@ void main() {
   }
 
   c = clamp(c, 0.0, 1.0);
+  if (uFade.z > 0.5) c = mix(clamp((sampleAt(screen).rgb * uFade.x - 0.5) * uFade.y + 0.5, 0.0, 1.0), c, uOpacity);
   o = vec4(c * a, a) + outside * (1.0 - a);
 }`;
