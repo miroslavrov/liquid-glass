@@ -5,7 +5,7 @@ import { Spring, springFromResponse } from '../core/spring.js';
 // iOS 27 bottom .searchable field (reference/ios-app SCREEN=search, t-se-tap): a 346 x 48 continuous capsule
 // 28 pt from the sides, top 798 on an 874 pt screen. A press grows it slowly to ~352.1 x 48.85 (x1.0176, sparse
 // dump: 347.6 at 51 ms, 349.8 at 371 ms, 352.1 at 583 ms). On focus the press is dropped at once and the field
-// narrows 346 -> 286 while a 48 pt round close button appears at its right (8 pt gap), shrinking from 57.6
+// narrows 346 -> 286 while a 48 pt round close button appears at x 326 (12 pt gap), shrinking from 57.6
 // (x1.2) to 48 about its centre. Both follow one spring: response 0.248 s, damping 0.92, delay 13 ms
 // (rms 0.27 pt). Blur reverses it.
 const CSS = `
@@ -20,7 +20,7 @@ const CSS = `
 .lg-dark .lg-search svg{color:rgba(255,255,255,.85)}
 `;
 const MAG = '<svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7" cy="7" r="5.5"/><path d="M11.2 11.2 15.5 15.5"/></svg>';
-const X = '<svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 2 12 12M12 2 2 12"/></svg>';
+const X = '<svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 3 17 17M17 3 3 17"/></svg>';
 let styled = false;
 function style() {
   if (styled || typeof document === 'undefined') return;
@@ -34,7 +34,7 @@ const FOCUS = { response: 0.248, damping: 0.92, delay: 0.013 };
 export class GlassSearch {
   constructor(node, o = {}) {
     style();
-    this.o = { width: 346, focusWidth: 286, gap: 8, placeholder: 'Search', ...o };
+    this.o = { width: 346, focusWidth: 286, gap: 12, placeholder: 'Search', ...o };
     this.el = node;
     this._ac = new AbortController();
     node.classList.add('lg-search');
