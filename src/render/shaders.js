@@ -205,14 +205,16 @@ void main() {
   vec3 R = refract(vec3(0.0, 0.0, -1.0), N, 1.0 / uIor);
   vec2 disp = R.xy / max(-R.z, 0.08) * uThickness * uRefract;
   if (uLens.w > 0.5) disp = -n * uLens.x * pow(max(1.0 - e / max(uLens.y, 1e-3), 0.0), uLens.z);
+  vec2 rimD = disp;
   if (uLens.w > 0.5) disp += p * uLensZ.x + uLensZ.yz;
 
   vec4 col;
   if (uDispersion > 0.001) {
-    float k = uDispersion;
-    vec4 cr = sampleAt(screen + disp * (1.0 - k));
+    // measured lens: fringes only from the rim term, and only on top/bottom rims
+    vec2 dk = uDispersion * (uLens.w > 0.5 ? rimD * n.y * n.y : disp);
+    vec4 cr = sampleAt(screen + disp - dk);
     vec4 cg = sampleAt(screen + disp);
-    vec4 cb = sampleAt(screen + disp * (1.0 + k));
+    vec4 cb = sampleAt(screen + disp + dk);
     col = vec4(cr.r, cg.g, cb.b, (cr.a + cg.a + cb.a) / 3.0);
   } else {
     col = sampleAt(screen + disp);

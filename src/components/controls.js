@@ -347,7 +347,7 @@ export class GlassSegmented extends Selector {
     // label rides ~2 pt up while held; the background inside shows ~3% wider and ~2 pt lower.
     super(node, { magnify: 1, lift: 2, ...o }, 'lg-seg', 'lg-pill', {
       variant: 'knob', opacity: 0, refraction: -70, lens: { aMax: 10, aK: 1, b0: 8, bK: 0, zoom: 0.03, dy: -2 },
-      inner: [{ mode: 'multiply', color: [0.7, 0.7, 0.7], offset: [0, 0], blur: 10, spread: 0 }], ...o.glass
+      inner: [{ mode: 'multiply', color: [0.7, 0.7, 0.7], offset: [0, 0], blur: 10, spread: 0 }], lensDispersion: 0.6, ...o.glass
     });
   }
   get _pad() { return 2; }
