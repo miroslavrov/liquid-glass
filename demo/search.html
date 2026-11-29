@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=402">
+<title>Liquid Glass — bottom search field (matches reference/ios-app SCREEN=search)</title>
+<style>
+  html, body { margin: 0; width: 402px; height: 874px; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
+  #bg { position: fixed; inset: 0; width: 402px; height: 874px; background-size: 402px 874px; image-rendering: pixelated; }
+  #search { left: 28px; top: 798px; }
+</style>
+<div id="bg"></div>
+<div id="search"><input type="search" placeholder="Search"></div>
+<script type="module">
+import { GlassSearch, setBackdrop, refreshBackdrop } from '../src/index.js';
+const q = new URLSearchParams(location.search);
+const bg = document.getElementById('bg');
+bg.style.backgroundImage = `url("../reference/backgrounds/${q.get('bg') || 'pattern'}.png")`;
+setBackdrop(bg);
+setTimeout(() => refreshBackdrop(bg), 200);
+if (q.get('dark')) document.body.classList.add('lg-dark');
+window.search = new GlassSearch(document.getElementById('search'));
+if (q.get('focus')) search.input.focus();
+</script>
