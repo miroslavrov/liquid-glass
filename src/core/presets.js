@@ -21,7 +21,7 @@ const TONE = {
     // only because the blur was far too small: ambient probes (gen_ambient.py) show the centre mixes
     // with the surroundings like a ~12 pt Gaussian at every size.
     light: { small: [132, 148, 164, 179, 195, 210, 224, 239, 253], large: [136, 153, 171, 187, 203, 218, 232, 244, 254], sat: 0.875 },
-    dark: { small: [32, 62, 89, 113, 134, 151, 166, 177, 184], large: [32, 57, 81, 101, 116, 125, 129, 127, 122], sat: 1.05 },
+    dark: { small: [32, 62, 89, 113, 134, 151, 166, 177, 184], large: [32, 57, 81, 101, 116, 125, 129, 127, 122], sat: 1.05, satLarge: 0.9 },
   },
   // 9-point flats (reference/probe k0..k255): out = 32 + 0.88 * in, clipped at 255 from ~232 in
   clear: {
