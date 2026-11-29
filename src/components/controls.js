@@ -25,11 +25,11 @@ const CSS = `
 .lg-seg .lg-pill::before{content:"";position:absolute;inset:0;border-radius:16px;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.12);transition:opacity .18s}
 .lg-seg .lg-pill.lg-on::before{opacity:0}
 .lg-dark .lg-seg .lg-pill::before{background:#636366}
-.lg-tabbar{position:relative;isolation:isolate;display:flex;height:62px;padding:4px;touch-action:none;user-select:none;font:500 10px/1 -apple-system,system-ui,sans-serif}
+.lg-tabbar{position:relative;isolation:isolate;box-sizing:border-box;display:flex;height:62px;padding:4px 10px;touch-action:none;user-select:none;font:500 10px/1 -apple-system,system-ui,sans-serif}
 .lg-tabbar button{flex:1;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;font:inherit;color:#1c1c1e;cursor:pointer}
 .lg-dark .lg-tabbar button{color:#fff}
 .lg-tabbar button.lg-sel{color:#0088ff}
-.lg-tabbar .lg-tabpill{position:absolute;top:4px;bottom:4px;left:4px;border-radius:27px;background:rgba(120,120,128,.16);isolation:isolate}
+.lg-tabbar .lg-tabpill{position:absolute;top:4px;bottom:4px;left:10px;border-radius:27px;background:rgba(120,120,128,.16);isolation:isolate}
 `;
 let styled = false;
 function style() {
@@ -293,6 +293,7 @@ class Selector {
     this._place(this.pos);
   }
   _press() {}
+  get _pillOut() { return 0; }
   _lift(v) { this.pill.style.zIndex = v ? '2' : '0'; }
   _float(x) {
     const r = this.el.getBoundingClientRect();
@@ -303,10 +304,11 @@ class Selector {
   _place(p) {
     this.pos = p;
     const w = (this.el.clientWidth - this._pad * 2) / this.buttons.length;
-    this.pill.style.width = `${w}px`;
-    this.pill.style.transform = `translateX(${p * w}px)`;
+    const out = this._pillOut;
+    this.pill.style.width = `${w + out * 2}px`;
+    this.pill.style.transform = `translateX(${p * w - out}px)`;
     const h = this.pill.offsetHeight;
-    Object.assign(this.ghost.style, { left: `${-p * w - 1.5}px`, top: '-1.5px', width: `${w * this.buttons.length}px`, height: `${h}px`, transformOrigin: `${p * w + w / 2}px ${h / 2}px` });
+    Object.assign(this.ghost.style, { left: `${-p * w + out - 1.5}px`, top: '-1.5px', width: `${w * this.buttons.length}px`, height: `${h}px`, transformOrigin: `${p * w + w / 2}px ${h / 2}px` });
     this.buttons.forEach((b, i) => b.classList.toggle('lg-sel', i === Math.round(p)));
     this.pg.invalidate();
   }
@@ -350,11 +352,13 @@ export class GlassTabBar extends Selector {
     const out = (v, a, b) => (v < a ? v - a : v > b ? v - b : 0);
     this.barJelly.pull(out(e.clientX, r.left, r.right), out(e.clientY, r.top, r.bottom));
   }
-  get _pad() { return 4; }
+  // iOS 27 bar: items inset 10 pt from the ends, the selection capsule overhangs its item by 6 pt.
+  get _pad() { return 10; }
+  get _pillOut() { return 6; }
   _press(v) {
     this._lift(v);
     this.pill.classList.toggle('lg-on', v);
-    this.jelly.press(v ? 1.22 : 1, v ? 1 : 0);
+    this.jelly.press(v ? 1.22 : 1, v ? 1 : 0, 1.09);
     this.barJelly?.press(v ? 1.03 : 1);
     if (!v) this.barJelly?.release();
   }
