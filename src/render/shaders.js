@@ -152,22 +152,34 @@ float sdf(vec2 p) {
 uniform sampler2D uCont;   // blurred page content (DomLayer), scrolls with the page
 uniform vec4 uContRect;    // its region, screen css px
 uniform vec3 uContF;       // used fraction of its target, enabled
+uniform sampler2D uTexS;   // lightly blurred backdrop + content for the sharp rim band
+uniform sampler2D uContS;
+uniform vec4 uRegionS;
+uniform vec4 uContRectS;
+uniform vec3 uContFS;
+uniform vec4 uSharp;       // rim band px, exponent, sharp weight inside, at the rim
+float gSharp = 0.0;
 vec4 sampleAt(vec2 s);
 // the lens compresses the backdrop at the rim: average its footprint along the normal
 vec4 sampleRim(vec2 s, vec2 dir, float w) {
   if (w < 0.25) return sampleAt(s);
   return (sampleAt(s - dir * w) + sampleAt(s - dir * w * 0.5) + sampleAt(s) + sampleAt(s + dir * w * 0.5) + sampleAt(s + dir * w)) * 0.2;
 }
-vec4 sampleAt(vec2 s) {
-  vec2 uv = (s - uRegion.xy) / uRegion.zw;
-  vec4 c = texture(uTex, vec2(uv.x, 1.0 - uv.y));
-  if (uContF.z > 0.5) {
-    vec2 cu = (s - uContRect.xy) / uContRect.zw;
+vec4 sampleL(sampler2D T, vec4 R, sampler2D C, vec4 CR, vec3 CF, vec2 s) {
+  vec2 uv = (s - R.xy) / R.zw;
+  vec4 c = texture(T, vec2(uv.x, 1.0 - uv.y));
+  if (CF.z > 0.5) {
+    vec2 cu = (s - CR.xy) / CR.zw;
     if (all(greaterThanEqual(cu, vec2(0.0))) && all(lessThanEqual(cu, vec2(1.0)))) {
-      vec4 k = texture(uCont, vec2(cu.x * uContF.x, 1.0 - cu.y * uContF.y));
+      vec4 k = texture(C, vec2(cu.x * CF.x, 1.0 - cu.y * CF.y));
       c = k + c * (1.0 - k.a);
     }
   }
+  return c;
+}
+vec4 sampleAt(vec2 s) {
+  vec4 c = sampleL(uTex, uRegion, uCont, uContRect, uContF, s);
+  if (gSharp > 0.002) c = mix(c, sampleL(uTexS, uRegionS, uContS, uContRectS, uContFS, s), gSharp);
   return c;
 }
 float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
@@ -243,6 +255,7 @@ void main() {
   vec2 n = length(g) > 1e-5 ? normalize(g) : vec2(0.0);
 
   float e = max(-d, 0.0);
+  if (uSharp.z + uSharp.w > 0.0) gSharp = mix(uSharp.z, uSharp.w, pow(max(1.0 - e / max(uSharp.x, 1e-3), 0.0), uSharp.y));
   float bez = max(uBezel, 0.001);
   float t = clamp(e / bez, 0.0, 1.0);
   float u = 1.0 - t;
