@@ -284,6 +284,7 @@ void main() {
     col = sampleRim(screen + disp, n, rw);
   }
   vec3 c = col.a > 0.0 ? col.rgb / col.a : vec3(0.0);
+  vec3 raw = c;
 
   if (uLens.w > 0.5) {
     float Y = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -325,6 +326,6 @@ void main() {
   }
 
   c = clamp(c, 0.0, 1.0);
-  if (uFade.z > 0.5) c = mix(clamp((sampleAt(screen).rgb * uFade.x - 0.5) * uFade.y + 0.5, 0.0, 1.0), c, uOpacity);
+  if (uFade.z > 0.5) c = mix(clamp((raw * uFade.x - 0.5) * uFade.y + 0.5, 0.0, 1.0), c, uOpacity);
   o = vec4(c * a, a) + outside * (1.0 - a);
 }`;

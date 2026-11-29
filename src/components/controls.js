@@ -306,10 +306,14 @@ class Selector {
       this.lens.style.transform = `translate(${j.x.value + j.sdx}px,${j.y.value}px) scale(${sx},${sy})`;
       this.lens.style.opacity = Math.max(0, Math.min(1, j.opacity.value)).toFixed(3);
       const lift = (o.lift ?? 0) * Math.max(0, Math.min(1, j.opacity.value));
-      this.ghost.style.transform = `translate(${-(j.x.value + j.sdx) / sx}px,${(-j.y.value - lift) / sy}px) scale(${mag / sx},${mag / sy})`;
+      // magnification grows with the lens, so the row meets the real items when the lens fades out
+      const m = 1 + (mag - 1) * Math.max(0, Math.min(1, j.opacity.value));
+      this.ghost.style.transform = `translate(${-(j.x.value + j.sdx) / sx}px,${(-j.y.value - lift) / sy}px) scale(${m / sx},${m / sy})`;
       if (this.pg.options.overlay?.layer.used) this.ghost.style.visibility = 'hidden';
       // the refracted row replaces the items under the lens, so a half-transparent lens would show both
       // fades from the selected capsule tone (same as its CSS backdrop-filter) without going see-through
+      // keep the lens above the items until it has faded, or the items show on top of their refracted copy
+      if (this.row) this.pill.style.zIndex = this.pill.classList.contains('lg-on') || j.opacity.value > 0.004 ? '2' : '0';
       if (this.row) this.pg.options.fade = this.pg.el.closest('.lg-dark') ? [0.764, 1.167] : [0.798, 1.423];
     };
     this.index = o.index ?? 0;
@@ -321,7 +325,8 @@ class Selector {
         // iOS 27 (out/stop/tab3.mp4): pressing any item glides the lens to it, and it can be dragged from there
         const i = this._at(e.clientX);
         dragging = true; moved = false; x0 = e.clientX; hit = i;
-        if (i !== Math.round(this.pos)) this._go(i);
+        // iOS: the lens reaches a pressed item ~70 ms after touch-down (out/fx/n-press.mp4)
+        if (i !== Math.round(this.pos)) this._go(i, 75);
         this._press(true);
         this._touch?.(e);
         this.jelly.track(e.clientX, e.clientY);
@@ -374,17 +379,16 @@ class Selector {
     this._go(i);
     if (emit) this.o.onChange?.(i);
   }
-  _go(i) {
+  _go(i, dur = 320) {
     const from = this.pos;
     if (from === i) return;
     const start = performance.now();
-    const dur = 320;
     const tok = ++this._tok;
     const w = (this.el.clientWidth - this._pad * 2) / this.buttons.length;
     this.jelly.impulse((i - from) * w * 6);
     const step = (t) => {
       const k = Math.min((t - start) / dur, 1);
-      const e = 1 - Math.pow(1 - k, 3) * (1 - 1.6 * k * (1 - k));
+      const e = dur < 100 ? k * k * (3 - 2 * k) : 1 - Math.pow(1 - k, 3) * (1 - 1.6 * k * (1 - k));
       if (tok !== this._tok) return;
       this._place(from + (i - from) * e);
       if (k < 1) requestAnimationFrame(step);
