@@ -308,6 +308,8 @@ class Selector {
       const lift = (o.lift ?? 0) * Math.max(0, Math.min(1, j.opacity.value));
       this.ghost.style.transform = `translate(${-(j.x.value + j.sdx) / sx}px,${(-j.y.value - lift) / sy}px) scale(${mag / sx},${mag / sy})`;
       if (this.pg.options.overlay?.layer.used) this.ghost.style.visibility = 'hidden';
+      // the refracted row replaces the items under the lens, so a half-transparent lens would show both
+      if (this.row) this.pg.options.opacity = j.opacity.value > 0.02 ? 1 : 0;
     };
     this.index = o.index ?? 0;
     this.pos = this.index;
@@ -423,7 +425,7 @@ export class GlassTabBar extends Selector {
       lens: { aMax: 10, aK: 1, b0: 8, bK: 0, zoom: 0.03, dy: -2 }, ...o.glass,
     });
     // probe-lv: thin lines show through the iOS bar as a sharp dip (~0.5 pt wide, 13% of a 0.5 pt blur) over the wide blur
-    this.bar = new Glass(node, { scheme: o.scheme ?? 'light', variant: 'small', radius: 'capsule', overflow: 20, lens: { aMax: 23, aK: 1, b0: 18.5, bK: 0, bMax: 18.5, bottom: 0 }, sharp: [20, 2, 0.5, 0.13, 0.13], ...o.barGlass });
+    this.bar = new Glass(node, { scheme: o.scheme ?? 'light', variant: 'small', radius: 'capsule', overflow: 20, lens: { aMax: 23, aK: 1, b0: 18.5, bK: 0, bMax: 18.5, bottom: 0 }, sharp: [20, 2, 0.5, 0.13, 0.13], glow: 0, lift: 11, ...o.barGlass });
     // out/stop/tab2+tab3.mp4: while the lens is held the bar grows x1.042 about its centre with its items
     // (Browse-Search 506.6 -> 527.6 px), follows a finger outside it by ~3 pt and springs back on release.
     this.barJelly = new Jelly(this.bar, { content: true, pullMax: 6, pullShift: 1, pullStretch: 0.5 });
