@@ -8,7 +8,8 @@ const CSS = `
 .lg-btn.lg-prominent{color:#fff}
 .lg-dark .lg-btn{color:#fff}
 .lg-slider{position:relative;height:40px;touch-action:none;user-select:none;cursor:pointer}
-.lg-slider .lg-track{position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:rgba(120,120,128,.2);overflow:hidden}
+.lg-slider .lg-track{position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:rgba(0,0,0,.1);overflow:hidden}
+.lg-dark .lg-slider .lg-track{background:rgba(255,255,255,.086)}
 .lg-slider .lg-fill{position:absolute;left:0;top:0;bottom:0;background:#0088ff;border-radius:3px}
 .lg-knob{position:absolute;top:50%;width:38px;height:24px;margin:-12px 0 0 -19px;isolation:isolate}
 .lg-knob::before{content:"";position:absolute;inset:0;border-radius:12px;background:#fff;box-shadow:0 0.5px 4px rgba(0,0,0,.12),0 6px 13px rgba(0,0,0,.12);transition:opacity .18s,transform .3s cubic-bezier(.3,1.4,.5,1)}
@@ -78,6 +79,7 @@ const KNOB_INNER_DARK = [KNOB_EDGE, { mode: 'multiply', color: [0.88, 0.88, 0.88
 const knobLook = (o) => (o.glass?.inner ? {} : { innerBy: (dark) => (dark ? KNOB_INNER_DARK : KNOB_GLASS.inner) });
 
 // Measured on slider.mp4: 200 pt/s stop -> -5.2% width at ~0.2 s, +0.7% rebound (zeta 0.6, period ~1.08 s).
+const SLIDER_LENS = { aK: 0.3, dy: 0, zoom: 0.02 };
 const SLIDER_INERTIA = { k: 0.003, period: 1.08, zeta: 0.6, max: 0.08 };
 
 // Glass knob used by sliders and toggles: white pill at rest, lens while held.
@@ -93,6 +95,7 @@ function knob(parent, opts) {
     const sx = j.sx.value * j.scale.value * (1 + j.ss), sy = j.sy.value * j.scale.value * (1 - j.ss);
     lens.style.transform = `translate(${j.x.value + j.sdx}px,${j.y.value}px) scale(${sx},${sy})`;
     lens.style.opacity = j.opacity.value.toFixed(3);
+    lens.style.visibility = g.options.overlay?.layer.used ? 'hidden' : '';
     inner.style.transform = `scale(${mag / sx},${mag / sy})`;
   };
   return { k, g, j, inner, on(v) {
@@ -100,6 +103,26 @@ function knob(parent, opts) {
     const look = v && opts.innerBy?.(!!k.closest('.lg-dark'));
     if (look && g.options.inner !== look) g.set({ inner: look });
     j.press(v ? opts.knobScale ?? 1.55 : 1, v ? 1 : 0, opts.knobAspect ?? 1); } };
+}
+// Track and fill drawn straight into a canvas, so the knob lens refracts them like the backdrop (no DOM copy on top).
+class RectLayer {
+  constructor() { this.source = document.createElement('canvas'); this.version = 0; this.ready = false; }
+  draw(w, h, rects) {
+    const k = Math.min((devicePixelRatio || 1) * 1.5, 4096 / Math.max(w, h, 1));
+    const c = this.source;
+    c.width = Math.ceil(w * k);
+    c.height = Math.ceil(h * k);
+    const x = c.getContext('2d');
+    x.setTransform(k, 0, 0, k, 0, 0);
+    for (const r of rects) {
+      x.fillStyle = r.c;
+      x.beginPath();
+      x.roundRect(r.x, r.y, r.w, r.h, r.r);
+      x.fill();
+    }
+    this.ready = true;
+    this.version++;
+  }
 }
 // Lay out lens content: rects are in parent coords, converted to knob-local ones.
 function lensLayer(kn, rects, kx, ky) {
@@ -157,7 +180,11 @@ export class GlassSlider {
     // iOS 27 (slider.mp4, slider-dark.mp4): same narrow strong rim and darkened edge as the held toggle knob
     // iOS 27 (out/stop/slider.mp4): no rubber-band lean past the ends; the lens squashes against the
     // end (or when the finger stops) and stretches when it starts moving, see Jelly inertia.
-    this.knob = knob(node, { ...knobLook(o), ...o, glass: { ...KNOB_GLASS, ...o.glass }, jelly: { stretch: 0, pullMax: 0, inertia: SLIDER_INERTIA, ...o.jelly } });
+    // Held lens refracts the track/fill layer (RectLayer); fitted on the settled hold of out/stop/slider.mp4.
+    const look = o.glass?.inner ? {} : { innerBy: (dark) => (dark ? KNOB_INNER_DARK : []) };
+    this.knob = knob(node, { ...look, ...o, glass: { ...KNOB_GLASS, inner: [], lens: SLIDER_LENS, ...o.glass }, jelly: { stretch: 0, pullMax: 0, inertia: SLIDER_INERTIA, ...o.jelly } });
+    this.layer = new RectLayer();
+    this.knob.g.options.overlay = { layer: this.layer, rect: () => { const r = node.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; } };
     this.value = this.o.value;
     let grab = 0;
     drag(node, {
@@ -206,10 +233,12 @@ export class GlassSlider {
     this.knob.j.follow(x);
     const cy = this.el.clientHeight / 2;
     const ti = this.el.querySelector('.lg-track');
-    lensLayer(this.knob, [
+    const rects = [
       { x: 0, y: cy - 3, w: this.el.clientWidth, h: 6, r: 3, c: getComputedStyle(ti).backgroundColor },
       { x: 0, y: cy - 3, w: x, h: 6, r: 3, c: getComputedStyle(this.fill).backgroundColor },
-    ], x - 19, cy - 12);
+    ];
+    lensLayer(this.knob, rects, x - 19, cy - 12);
+    this.layer.draw(this.el.clientWidth, this.el.clientHeight, rects);
     this.knob.g.invalidate();
   }
 }
