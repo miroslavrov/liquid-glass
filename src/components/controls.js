@@ -298,7 +298,7 @@ class Selector {
       this.buttons.forEach((b) => { const c = b.cloneNode(true); c.classList.add('lg-sel'); c.tabIndex = -1; this.row.append(c); });
       this.row.setAttribute('aria-hidden', 'true');
       Object.assign(this.row.style, { opacity: '0', left: '0', top: '0' });
-      const layer = new DomLayer(this.row, () => this.pg.invalidate());
+      const layer = new DomLayer(this.row, () => this.pg.invalidate(), (o.magnify ?? 1.04) * 1.05 * 1.5);
       this.pg.options.overlay = { layer, rect: () => { const r = this.ghost.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; } };
     }
     const mag = o.magnify ?? 1.04;

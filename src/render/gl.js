@@ -236,7 +236,8 @@ export class GLRenderer {
   compose(j, below) {
     const gl = this.gl;
     const blur = j.blur;
-    const dpr = Math.min(devicePixelRatio || 1, 2);
+    // overlays (the tab lens row) are shown magnified, so keep them at full device resolution
+    const dpr = j.overlay ? (devicePixelRatio || 1) * 1.5 : Math.min(devicePixelRatio || 1, 2);
     const scale = dpr * Math.max(0.2, Math.min(1, 2.5 / Math.max(blur, 1e-3)));
     const m = 64 + blur * 3;
     const [ox, oy] = j.uniforms.uCanvasOrigin, [cw, ch] = j.uniforms.uCanvasSize;
