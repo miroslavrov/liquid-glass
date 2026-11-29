@@ -404,7 +404,7 @@ export class GlassTabBar extends Selector {
     // overhangs the bar and shows the tab ~1.25x magnified; the bar itself grows ~3% with its content.
     // The lens samples the page itself, not the bar under it (isolate): iOS shows the backdrop lines
     // through it nearly sharp, with the bar's tint and a narrow refracting rim (out/stop/tab3.mp4).
-    super(node, { magnify: 1.25, ...o }, 'lg-tabbar', 'lg-tabpill', {
+    super(node, { magnify: 1.21, ...o }, 'lg-tabbar', 'lg-tabpill', {
       variant: 'small', opacity: 0, isolate: true, blur: 1.5, lensDispersion: 0.6,
       lens: { aMax: 10, aK: 1, b0: 8, bK: 0, zoom: 0.03, dy: -2 }, ...o.glass,
     });
