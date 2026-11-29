@@ -16,7 +16,7 @@ const CSS = `
 .lg-lens-in>div{position:absolute}
 .lg-ghost{position:absolute;display:flex;pointer-events:none}
 .lg-ghost>button{flex:1}
-.lg-toggle{position:relative;width:64px;height:28px;border-radius:14px;background:rgba(120,120,128,.16);touch-action:none;user-select:none;cursor:pointer;transition:background .25s}
+.lg-toggle{position:relative;width:64px;height:28px;border-radius:14px;background:rgba(0,0,0,.22);touch-action:none;user-select:none;cursor:pointer;transition:background .25s}
 .lg-toggle.lg-checked{background:#34c759}
 .lg-toggle .lg-knob{left:21px}
 .lg-seg{position:relative;box-sizing:border-box;display:flex;height:32px;padding:2px;border-radius:16px;background:rgba(120,120,128,.12);touch-action:none;user-select:none;font:500 14px/1 -apple-system,system-ui,sans-serif}
@@ -226,7 +226,7 @@ export class GlassToggle {
     this.el.dataset.p = p;
     this.knob.k.style.left = `${21 + p * 22}px`;
     this.el.classList.toggle('lg-checked', p > 0.5);
-    lensLayer(this.knob, [{ x: 0, y: 0, w: 64, h: 28, r: 14, c: p > 0.5 ? '#34c759' : 'rgba(120,120,128,.16)' }], 2 + p * 22, 2);
+    lensLayer(this.knob, [{ x: 0, y: 0, w: 64, h: 28, r: 14, c: p > 0.5 ? '#34c759' : 'rgba(0,0,0,.1)' }], 2 + p * 22, 2);
     this.knob.g.invalidate();
   }
   setChecked(v, emit) {
