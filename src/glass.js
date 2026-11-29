@@ -267,7 +267,9 @@ export class Glass {
     const mergeK = nbs.length ? 1 : 0;
     const pad = Math.ceil((Math.max(needX, needY) + 4 + Math.max(0, ...nbs.map((s) => s.gap / 2 / k + 4))) / 8) * 8;
     const radiusPx = resolveRadius(this.options.radius, lw, lh);
-    const sh = `${shadow[2]}px ${shadow[3]}px ${shadow[1]}px rgba(0,0,0,${shadow[0] * (this.options.opacity ?? 1)})|${radiusPx}px|translate(${d.x}px,${d.y}px) scale(${d.sx * d.scale},${d.sy * d.scale})`;
+    const se = this.options.superellipse;
+    // a superellipse corner spans ~(2/n)^0.78 of the half side (n 2 = ellipse, n 8.48 ~ the 34 pt menu corner)
+    const sh = `${shadow[2]}px ${shadow[3]}px ${shadow[1]}px rgba(0,0,0,${shadow[0] * (this.options.opacity ?? 1)})|${se ? `${(50 * (2 / se) ** 0.78).toFixed(2)}%` : `${radiusPx}px`}|translate(${d.x}px,${d.y}px) scale(${d.sx * d.scale},${d.sy * d.scale})`;
     if (this._sh !== sh) {
       this._sh = sh;
       const [bs, br, tf] = sh.split('|');
@@ -312,6 +314,9 @@ export class Glass {
       uHalf: [sw / 2, shh / 2],
       uExtent: corner.extent,
       uN: corner.n,
+      uSE: this.options.superellipse || 0,
+      uAp: this.options.apple ? appleUniforms(this.options.apple) : new Array(76).fill(0),
+      uSC: this.options.continuousCorner ? [this.options.continuousCorner.radius * k, ...(this.options.continuousCorner.flags || [0, 0]), 1] : [0, 0, 0, 0],
       uDpr: dpr,
       uScale: k,
       uBezel: bezel,
@@ -386,7 +391,7 @@ export class Glass {
     }
 
     this._scr = [origin[0], origin[1], csize[0], csize[1]];
-    gl.render({ backdrop: bd, blur, sharp: shp ? shp[2] * k : 0, isolate: !!this.options.isolate, group: this.group, overlay: this.options.overlay, out: { w: pxW, h: pxH }, ctx: this.ctx, uniforms: U, el: this.el });
+    gl.render({ backdrop: bd, blur: this.options.apple ? (this.options.apple.preBlur ?? 0) * k : blur, mips: !!this.options.apple, sharp: shp ? shp[2] * k : 0, isolate: !!this.options.isolate, group: this.group, overlay: this.options.overlay, out: { w: pxW, h: pxH }, ctx: this.ctx, uniforms: U, el: this.el });
   }
 
   // SVG path for the current shape, handy for clip-path on content layers.
@@ -470,3 +475,23 @@ export function autoInit(root = document) {
   return out;
 }
 Glass.all = instances;
+
+// iOS 27 glass_background inputs (values read from the GPU in the simulator; see docs/RESEARCH.md)
+function appleUniforms(a) {
+  const f = (v, n) => (v ?? []).concat(new Array(n).fill(0)).slice(0, n);
+  return [
+    a.innerAmount, 1 / a.innerHeight, a.outerAmount, 1 / a.outerHeight,
+    ...f(a.refractionBand, 2), a.blurRadius, a.refractionOpacity,
+    ...f(a.blurAlpha, 4), ...f(a.blurDist, 4),
+    a.bleedBlur, a.bleedAmount, 1 / a.bleedHeight, a.bleedOpacity,
+    ...f(a.bleedBand, 2), ...f(a.bleedDarken, 2),
+    ...f(a.faceMatrix, 12), ...f(a.bleedMatrix, 12),
+    a.rimBias ?? 0, a.rimExtension ?? 0, a.rimBiasCorrection ?? 0, a.maxLumaComplement ?? 0,
+    a.rimAmount ?? 0, a.rimOffset ?? 0, a.ringWidth ?? 0, a.ringRadius ?? 1,
+    a.ringOpacity ?? 0, 0, ...f(a.ringOffset, 2),
+    ...f(a.rimDir, 2), a.rimHeight ?? 0, a.rimSpread ?? 0,
+    0, 0, 0, a.faceOpacity ?? 1,
+    ...f(a.blurFill, 4),
+    a.texel ?? 8 / 3, a.ovalization ?? 0.5, a.clamp ?? 1, 1,
+  ];
+}

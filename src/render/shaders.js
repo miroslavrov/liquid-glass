@@ -76,6 +76,37 @@ void main() {
   o = acc / wsum;
 }`;
 
+// iOS 27 glass source pyramid. AP_DS: 4 bilinear taps at +-1 device px (a 4x4 box per texel).
+export const AP_DS = `#version 300 es
+precision highp float;
+in vec2 vPos;
+out vec4 o;
+uniform sampler2D uTex;
+uniform vec2 uScale;
+uniform vec2 uOff;
+void main() {
+  vec2 uv = vec2(vPos.x * uScale.x, 1.0 - vPos.y * uScale.y);
+  o = 0.25 * (texture(uTex, uv - uOff) + texture(uTex, uv + uOff) + texture(uTex, uv + vec2(uOff.x, -uOff.y)) + texture(uTex, uv + vec2(-uOff.x, uOff.y)));
+}`;
+
+// AP_K: the 13-tap kernel used for level 0 and for every mip (taps at 1.960085 and 3.920676 texels).
+export const AP_K = `#version 300 es
+precision highp float;
+in vec2 vPos;
+out vec4 o;
+uniform sampler2D uTex;
+uniform vec2 uScale;
+uniform vec2 uTexel;
+vec4 S(vec2 uv, vec2 d) { return textureLod(uTex, uv + d, 0.0); }
+void main() {
+  vec2 uv = vec2(vPos.x * uScale.x, 1.0 - vPos.y * uScale.y);
+  vec2 a = uTexel * 1.960085, b = uTexel * 3.920676;
+  o = 0.105497 * S(uv, vec2(0.0))
+    + 0.090186 * (S(uv, vec2(a.x, 0.0)) + S(uv, vec2(-a.x, 0.0)) + S(uv, vec2(0.0, a.y)) + S(uv, vec2(0.0, -a.y)))
+    + 0.077098 * (S(uv, a) + S(uv, -a) + S(uv, vec2(a.x, -a.y)) + S(uv, vec2(-a.x, a.y)))
+    + 0.056341 * (S(uv, vec2(b.x, 0.0)) + S(uv, vec2(-b.x, 0.0)) + S(uv, vec2(0.0, b.y)) + S(uv, vec2(0.0, -b.y)));
+}`;
+
 export const GLASS = `#version 300 es
 precision highp float;
 in vec2 vPos;
@@ -88,6 +119,8 @@ uniform vec2 uCenter;
 uniform vec2 uHalf;
 uniform float uExtent;
 uniform float uN;
+uniform vec4 uSC;          // w > 0: Apple continuous-corner SDF, x = corner radius, yz = circular-corner flags per axis
+uniform float uSE;          // > 0: the whole outline is the superellipse |x/a|^n + |y/b|^n = 1 (menu droplet)
 uniform float uDpr;
 uniform float uScale;      // css px -> screen px
 uniform float uBezel;
@@ -124,7 +157,9 @@ uniform vec3 uFade;        // opaque fade-in from a brightness (x) / contrast (y
 uniform vec4 uTouch;       // interactive glow: local xy, radius, strength
 uniform vec4 uNb[3];       // grouped neighbours: offset from uCenter xy, half size
 uniform vec4 uNbC[3];      // neighbour corner extent, n, active, smooth-union radius
-uniform float uNbK;        // smooth-union radius (GlassEffectContainer spacing)
+uniform float uNbK;
+uniform vec4 uAp[19];      // iOS 27 glass_background pipeline (see apGlass); uAp[18].w > 0 enables it
+uniform float uApLod;      // log2(backdrop texels per source texel)        // smooth-union radius (GlassEffectContainer spacing)
 
 float lenN(vec2 v, float n) {
   v = max(v, 0.0);
@@ -137,7 +172,33 @@ float shapeSdf(vec2 p, vec2 h, float ex, float n) {
   vec2 q = abs(p) - (h - vec2(ex));
   return lenN(q, n) + min(max(q.x, q.y), 0.0) - ex;
 }
-float sdfSelf(vec2 p) { return shapeSdf(p, uHalf, uExtent, uN); }
+// first-order distance (L - 1) / |grad L| of the superellipse norm L; exact on the outline
+float seSdf(vec2 p, vec2 h, float n) {
+  vec2 q = max(abs(p) / h, vec2(1e-4));
+  vec2 qn = pow(q, vec2(n));
+  float g = qn.x + qn.y;
+  float L = pow(g, 1.0 / n);
+  vec2 dL = L / g * qn / q / h;
+  return max((L - 1.0) / max(length(dL), 1e-6), -min(h.x, h.y));
+}
+// iOS 27 continuous corner: the corner spans 1.528665 r; flags blend each axis to a circular arc of radius r
+float scSdf(vec2 p, vec2 h, float r, vec2 f) {
+  r = abs(r);
+  float E = 1.528665 * r;
+  vec2 a = abs(p);
+  vec2 q = max((a - h + E) / E, 0.0);
+  float L = length(q);
+  float mx = max(q.x, q.y);
+  float t = mx > 0.0 ? clamp(min(q.x, q.y) / mx, 0.0, 1.0) : 0.0;
+  float poly = (((-0.926054 * t + 3.15601) * t - 3.64122) * t + 1.26803) * t + 0.268531;
+  float lb = L + 1.0 - 1.0 / (1.0 - t * t * clamp(L, 0.0, 1.0) * poly);
+  float lc = length(max(q * 1.528665 - 0.528665, 0.0)) * 0.6541656 + 0.3458344;
+  float s = q.y > q.x ? 1.0 : -1.0;
+  float prof = mix(mix(lb, lc, f.x), mix(lb, lc, f.y), clamp(0.5 - s + s * t, 0.0, 1.0));
+  float off = mix(E, r, max(f.x, f.y));
+  return min(max(a.x - h.x + off, a.y - h.y + off), 0.0) + E * (prof - 1.0);
+}
+float sdfSelf(vec2 p) { return uSC.w > 0.0 ? scSdf(p, uHalf, uSC.x, uSC.yz) : uSE > 0.0 ? seSdf(p, uHalf, uSE) : shapeSdf(p, uHalf, uExtent, uN); }
 float sdfNb(vec2 p, int i) { return shapeSdf(p - uNb[i].xy, uNb[i].zw, uNbC[i].x, uNbC[i].y); }
 // Grouped glass blends into one liquid body: polynomial smooth union with each neighbour.
 float sdf(vec2 p) {
@@ -220,6 +281,85 @@ vec3 innerShadow(vec3 c, vec2 p, vec4 s, vec4 sc) {
   float cov = 1.0 - smoothstep(-2.0 * sigma, 2.0 * sigma, sd);
   return layer(c, vec4(sc.rgb, 1.0 - cov), sc.a);
 }
+// --- iOS 27 glass_background: depth-driven refraction, MIP blur, edge bleed, colour matrices ---
+float apRamp(float x, float a, float b) { return abs(b - a) > 1e-6 ? clamp((x - a) / (b - a), 0.0, 1.0) : step(a, x); }
+float apCirc(float s) { return 1.0 - sqrt(max((2.0 - s) * s, 0.0)); }
+float apErfc(float x) { // 0.5 * erfc(x / sqrt 2): falls from 1 to 0
+  float y = x * 0.70710678, y2 = y * y;
+  float e = sqrt(1.0 - exp(-y2 * (1.2732395 + 0.147 * y2) / (1.0 + 0.147 * y2)));
+  return 0.5 - 0.5 * sign(y) * e;
+}
+vec4 apTex(vec2 s, float r) {
+  float lod = max(0.0, log2(r < 2.0 ? r * 0.5 + 1.0 : r)) + uApLod;
+  vec2 uv = (s - uRegion.xy) / uRegion.zw;
+  vec4 c = textureLod(uTex, vec2(uv.x, 1.0 - uv.y), max(lod, 0.0));
+  if (uContF.z > 0.5) {
+    vec2 cu = (s - uContRect.xy) / uContRect.zw;
+    if (all(greaterThanEqual(cu, vec2(0.0))) && all(lessThanEqual(cu, vec2(1.0)))) {
+      vec4 k = texture(uCont, vec2(cu.x * uContF.x, 1.0 - cu.y * uContF.y));
+      c = k + c * (1.0 - k.a);
+    }
+  }
+  return c;
+}
+vec3 apUn(vec4 c) { return c.a > 0.0 ? c.rgb / c.a : vec3(0.0); }
+vec3 apM(vec3 c, int i) { return vec3(dot(uAp[i].rgb, c), dot(uAp[i + 1].rgb, c), dot(uAp[i + 2].rgb, c)) + vec3(uAp[i].w, uAp[i + 1].w, uAp[i + 2].w); }
+float apLum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec2 apN(vec2 p) {
+  float eps = 0.5;
+  vec2 g = vec2(sdf(p + vec2(eps, 0.0)) - sdf(p - vec2(eps, 0.0)), sdf(p + vec2(0.0, eps)) - sdf(p - vec2(0.0, eps)));
+  vec2 ng = length(g) > 1e-5 ? normalize(g) : vec2(0.0);
+  vec2 ov = vec2(p.x, p.y * uHalf.x / max(uHalf.y, 1e-3));
+  vec2 no = length(ov) > 1e-5 ? normalize(ov) : vec2(0.0);
+  vec2 mixed = mix(ng, no, uAp[18].y);
+  return length(mixed) > 1e-5 ? normalize(mixed) : vec2(0.0);
+}
+// face colour matrix with luma limit
+vec3 apFace(vec3 c) {
+  float l = apLum(c);
+  float k = clamp(1.0 - l * uAp[12].w, 0.0, 1.0);
+  vec3 cl = mix(vec3(k * l), k * c, (1.0 - k) * 0.3 + 1.0);
+  return apM(cl, 6);
+}
+// key-fill highlight: two-sided band just outside the outline, strongest where the normal faces dir
+float apRim(float d, float cov, vec2 n) {
+  if (uAp[15].z <= 0.0 || cov >= 1.0) return 0.0;
+  float fw = 1.0 / uDpr;
+  float s = d + uAp[13].y;
+  if (s >= 0.5 * fw) return 0.0;
+  float w = (1.0 - cov) * clamp(-s / fw + 0.5, 0.0, 1.0);
+  float k = dot(uAp[15].xy, n);
+  vec2 x = clamp((vec2(k, -k) - uAp[15].w) / max(1.0 - uAp[15].w, 1e-6), 0.0, 1.0) * w;
+  x /= max(uAp[13].x * (1.0 - x) + 1.0, 1e-6);
+  return x.x + x.y;
+}
+vec3 apGlass(vec2 p, vec2 screen, float d) {
+  vec2 n = apN(p);
+  // inner refraction: displacement A * circ(depth / height) along the normal
+  float r1 = uAp[0].x * apCirc(clamp(-d * uAp[0].y, 0.0, 1.0));
+  vec2 s1 = screen + r1 * n;
+  float x = r1 + d;
+  float R = (uAp[2].x - uAp[2].y * apRamp(x, uAp[3].x, uAp[3].y) - uAp[2].z * apRamp(x, uAp[3].y, uAp[3].z) - uAp[2].w * apRamp(x, uAp[3].z, uAp[3].w)) * uAp[1].z;
+  vec3 c = apUn(apTex(s1, R));
+  if (uAp[17].w + uAp[17].y + uAp[17].z > 0.0) {
+    vec3 F = apUn(apTex(s1, uAp[17].x));
+    c = mix(uAp[17].y * max(c, F) + uAp[17].z * min(c, F) + (1.0 - uAp[17].y - uAp[17].z) * c, F, uAp[17].w);
+  }
+  // outer refraction only in the rim band refraction_threshold0..1
+  float w2 = uAp[1].w * apRamp(d, uAp[1].x, uAp[1].y);
+  if (w2 > 0.0) {
+    float r2 = uAp[0].z * apCirc(clamp(-d * uAp[0].w, 0.0, 1.0));
+    c = mix(c, apUn(apTex(screen + r2 * n, R)), w2);
+  }
+  c = mix(c, apFace(c), uAp[16].w);
+  // edge bleed: a far-displaced, heavily blurred sample, weighted by luma^4
+  float r3 = uAp[4].y * apCirc(clamp(-d * uAp[4].z, 0.0, 1.0));
+  vec3 c3 = apM(apUn(apTex(screen + r3 * n, uAp[4].x)), 9);
+  float q = uAp[5].z * apLum(c) + uAp[5].w;
+  float amt = pow(q * q * apRamp(d, uAp[5].x, uAp[5].y), 2.0) * uAp[4].w;
+  c = mix(c, c3, clamp(amt, 0.0, 1.0));
+  return min(c, vec3(uAp[18].z));
+}
 float cover(float d) { return clamp(0.5 - d * uDpr, 0.0, 1.0); }
 
 void main() {
@@ -255,6 +395,33 @@ void main() {
     outside.a = 1.0 - (1.0 - outside.a) * (1.0 - ka);
   }
   outside.a *= uOpacity;
+  if (uAp[18].w > 0.5) {
+    vec4 g = vec4(0.0);
+    if (a > 0.0) {
+      vec3 ca = apGlass(p, screen, d);
+      // ring shadow: a blurred band inside the outline shifted by ring_shadow_offset, masked to the glass
+      float ds = sdf(p + uAp[14].zw);
+      float ring = uAp[14].x * max(apErfc(ds / uAp[13].w) - apErfc((ds + uAp[13].z) / uAp[13].w), 0.0);
+      g = vec4(clamp(ca, 0.0, 1.0) * a, a) * (1.0 - ring) + vec4(0.0, 0.0, 0.0, ring * a);
+    }
+    g += outside * (1.0 - g.a);
+    float rim = apRim(d, cover(d), apN(p));
+    if (rim > 1e-6) {
+      float A = g.a;
+      vec3 sub = vec3(0.0);
+      if (A < 1.0) {
+        vec3 base = apUn(apTex(screen, 0.0));
+        vec3 f = apFace(base);
+        if (uAp[12].z > 0.5) f = uAp[12].x < 0.0 ? min(f, base) : max(f, base);
+        g.rgb += mix(base, f, uAp[16].w * rim) * (1.0 - A);
+        g.a = A + (1.0 - A) * rim * uAp[12].y;
+        sub = base;
+      }
+      g.rgb = (1.0 + uAp[12].x * rim * (3.0 - 2.0 * g.rgb)) * g.rgb - (1.0 - g.a) * sub;
+    }
+    o = g;
+    return;
+  }
   if (a <= 0.0) { o = vec4(0.0, 0.0, 0.0, outside.a); return; }
 
   float eps = 0.5;

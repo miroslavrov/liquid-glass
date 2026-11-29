@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct RefApp: App {
+  init() { dumpAtoms(); if env["DUMP"] == "1" { DispatchQueue.main.async { LayerDumper.shared.begin() } } }
   var body: some Scene { WindowGroup { Root() } }
 }
 
@@ -194,4 +195,137 @@ struct MergeDemo: View {
     }
     .ignoresSafeArea()
   }
+}
+
+// DUMP=1: every display frame from DUMP_START s after launch for DUMP_DUR s, write the presentation layer tree of
+// every window (geometry, filters and their inputs, running animations) to tmp/layers.txt in the app container.
+final class LayerDumper: NSObject {
+  static let shared = LayerDumper()
+  static let inputKeys = "inputAberrationAmount inputAberrationAngle inputAberrationHeight inputAberrationOffset inputAdaptive inputAddColor inputAddWhite inputAmount inputAngle inputAspectRatio inputBias inputBleedAmount inputBleedBlurRadius inputBleedColorMatrixBlack inputBleedColorMatrixFillColor inputBleedColorMatrixSaturation inputBleedColorMatrixWhite inputBleedDarkenBlend inputBleedDistance0 inputBleedDistance1 inputBleedHeight inputBleedOffset inputBleedOpacity inputBleedSaturation inputBlurDistance0 inputBlurDistance1 inputBlurDistance2 inputBlurDistance3 inputBlurDistance4 inputBlurFillBlurRadius inputBlurFillDarkenOpacity inputBlurFillLightenOpacity inputBlurFillNormalOpacity inputBlurOpacity0 inputBlurOpacity1 inputBlurOpacity2 inputBlurOpacity3 inputBlurOpacity4 inputBlurRadius inputBounds inputClamp inputColor inputColorMatrix inputEdgeEnd inputEdgeOpacityEnd inputEdgeOpacityStart inputEdgeStart inputExtendEdges inputFaceColorMatrixBlack inputFaceColorMatrixFillColor inputFaceColorMatrixMaxLuma inputFaceColorMatrixMaxLumaSDR inputFaceColorMatrixSaturation inputFaceColorMatrixWhite inputFaceOpacity inputHardEdges inputInnerRefractionAmount inputInnerRefractionHeight inputKeyFillHighlightAmount inputKeyFillHighlightAngle inputKeyFillHighlightColorBias inputKeyFillHighlightEffectOffset inputKeyFillHighlightHeight inputKeyFillHighlightSpread inputKeyFillHighlightSpreadSDR inputLinear inputNormalizeEdges inputNormalizeEdgesTransparent inputOffset inputOuterRefractionAmount inputOuterRefractionHeight inputOverlayOpacity inputQuality inputRadius inputRefractionAmount inputRefractionAngle inputRefractionDistance0 inputRefractionDistance1 inputRefractionHeight inputRefractionOffset inputRefractionOpacity inputRingShadowBlurRadius inputRingShadowOffset inputRingShadowOpacity inputRingShadowStrokeWidth inputSDRGradientDistance0 inputSDRGradientDistance1 inputSDRShadowOpacity inputScale inputShadowAmount inputShadowBlurRadius inputShadowColor inputShadowColorMatrixBlack inputShadowColorMatrixFillColor inputShadowColorMatrixSaturation inputShadowColorMatrixWhite inputShadowDistanceOffset inputShadowHeight inputShadowOffset inputShadowOpacity inputShadowRadius inputShadowVibrancyContribution inputSourceSublayerName inputValues".split(separator: " ").map(String.init)
+  static let layerKeys = ["smoothness", "effect", "effectOffset", "gaussianRadius", "mergeElements", "mode", "operation", "gradientOvalization", "contentsOneValueDistance", "contentsZeroValueDistance", "cornerRadii", "mesh", "zoom", "scale", "marginWidth", "groupName"]
+  var link: CADisplayLink?
+  var t0 = CACurrentMediaTime()
+  var out = ""
+  var seen = Set<String>()
+  let start = Double(env["DUMP_START"] ?? "6") ?? 6
+  let dur = Double(env["DUMP_DUR"] ?? "2.5") ?? 2.5
+  func settings(_ o: NSObject, _ d: Int, _ acc: inout String) {
+    if d > 5 { return }
+    var c: AnyClass? = object_getClass(o)
+    while let cc = c, !["NSObject", "PTSettings"].contains(NSStringFromClass(cc)) {
+      var n: UInt32 = 0
+      if let ps = class_copyPropertyList(cc, &n) {
+        for i in 0..<Int(n) {
+          let k = String(cString: property_getName(ps[i]))
+          guard let v = o.value(forKey: k) else { continue }
+          let ind = String(repeating: " ", count: d * 2)
+          if let so = v as? NSObject, (NSStringFromClass(type(of: so)).contains("Settings") || NSStringFromClass(type(of: so)).contains("Spec")) && !NSStringFromClass(type(of: so)).contains("FrameRate") { acc += "\(ind)\(k): \(type(of: so))\n"; settings(so, d + 1, &acc) }
+          else { acc += "\(ind)\(k) = \(desc(v))\n" }
+        }
+        free(ps)
+      }
+      c = class_getSuperclass(cc)
+    }
+  }
+  func dumpSettings() {
+    var acc = ""
+    for name in (env["DUMP_SETTINGS"] ?? "").split(separator: ",") {
+      guard let dom = NSClassFromString(String(name)) as? NSObject.Type else { acc += "no class \(name)\n"; continue }
+      let sel = NSSelectorFromString("rootSettings")
+      guard dom.responds(to: sel), let r = dom.perform(sel)?.takeUnretainedValue() as? NSObject else { acc += "no rootSettings \(name)\n"; continue }
+      acc += "== \(name) -> \(type(of: r))\n"; settings(r, 0, &acc)
+    }
+    try? acc.write(to: FileManager.default.temporaryDirectory.appendingPathComponent("settings.txt"), atomically: true, encoding: .utf8)
+  }
+  func begin() { dumpSettings(); t0 = CACurrentMediaTime(); link = CADisplayLink(target: self, selector: #selector(tick)); link?.add(to: .main, forMode: .common) }
+  @objc func tick() {
+    let t = CACurrentMediaTime() - t0
+    if t < start { return }
+    if t > start + dur {
+      link?.invalidate(); link = nil
+      let url = FileManager.default.temporaryDirectory.appendingPathComponent("layers.txt")
+      try? out.write(to: url, atomically: true, encoding: .utf8); print("DUMPED \(url.path)"); return
+    }
+    out += "=== t=\(String(format: "%.4f", CACurrentMediaTime()))\n"
+    for sc in UIApplication.shared.connectedScenes {
+      guard let ws = sc as? UIWindowScene else { continue }
+      for w in ws.windows { out += "WINDOW \(type(of: w)) level=\(w.windowLevel.rawValue) hidden=\(w.isHidden)\n"; dump(w.layer, 0, w.layer) }
+    }
+  }
+  func desc(_ o: Any?) -> String { guard let o = o else { return "nil" }; return String(describing: o).replacingOccurrences(of: "\n", with: " ") }
+  func methods(_ o: AnyObject) -> String {
+    var r: [String] = []
+    var c: AnyClass? = object_getClass(o)
+    while let cc = c, NSStringFromClass(cc) != "NSObject" {
+      var n: UInt32 = 0
+      if let m = class_copyMethodList(cc, &n) { for i in 0..<Int(n) { r.append(NSStringFromSelector(method_getName(m[i]))) }; free(m) }
+      r.append("|" + NSStringFromClass(cc) + "|")
+      c = class_getSuperclass(cc)
+    }
+    return r.joined(separator: " ")
+  }
+  func filt(_ f: Any) -> String {
+    guard let o = f as? NSObject else { return desc(f) }
+    let cls = NSStringFromClass(type(of: o))
+    if !seen.contains(cls) { seen.insert(cls); out += "  CLASS \(cls) methods: \(methods(o))\n" }
+    var s = desc(o)
+    if cls.contains("Filter") { for k in LayerDumper.inputKeys { if let v = o.value(forKey: k) { s += " \(k.dropFirst(5))=\(desc(v))" } } }
+    return s
+  }
+  static let liteKeys = ["inputOuterRefractionAmount", "inputOuterRefractionHeight", "inputInnerRefractionAmount", "inputInnerRefractionHeight", "inputBlurRadius", "inputBlurDistance0", "inputBlurOpacity0", "inputBlurOpacity1", "inputBleedAmount", "inputBleedOpacity", "inputShadowOpacity", "inputShadowRadius", "inputRadius", "inputAmount", "inputFaceOpacity", "inputRefractionOpacity"]
+  func lite(_ l: CALayer, _ root: CALayer) {
+    let cls = NSStringFromClass(type(of: l))
+    if cls.contains("SDF") || cls.contains("Morph") || cls.contains("Backdrop") || (l.filters?.isEmpty == false) {
+      let p = l.presentation() ?? l
+      let f = p.convert(p.bounds, to: root.presentation() ?? root)
+      let t = p.transform
+      out += "\(cls.suffix(24)) \(l.name ?? "") f=\(fmt(f)) s=\(String(format: "%.4f,%.4f", t.m11, t.m22)) op=\(p.opacity)"
+      if cls.contains("SDF") { for k in ["cornerRadius", "gradientOvalization", "smoothness"] where p.responds(to: NSSelectorFromString(k)) { if let v = p.value(forKey: k) { out += " \(k)=\(desc(v))" } } }
+      out += "\n"
+      for x in (l.filters ?? []) + (l.backgroundFilters ?? []) {
+        guard let o = x as? NSObject, NSStringFromClass(type(of: o)).contains("Filter") else { continue }
+        out += "  F \(o.value(forKey: "name") ?? "")"
+        for k in LayerDumper.liteKeys { if let v = o.value(forKey: k) as? NSNumber { out += " \(k.dropFirst(5))=\(v)" } }
+        out += "\n"
+      }
+    }
+    for s in l.sublayers ?? [] { lite(s, root) }
+  }
+  func fmt(_ r: CGRect) -> String { String(format: "%.2f,%.2f,%.2f,%.2f", r.minX, r.minY, r.width, r.height) }
+  func anim(_ a: CAAnimation) -> String {
+    var s = "\(NSStringFromClass(type(of: a))) dur=\(a.duration) begin=\(a.beginTime) speed=\(a.speed) tf=\(desc(a.timingFunction))"
+    if let p = a as? CAPropertyAnimation { s += " key=\(p.keyPath ?? "") add=\(p.isAdditive)" }
+    if let b = a as? CABasicAnimation { s += " from=\(desc(b.fromValue)) to=\(desc(b.toValue)) by=\(desc(b.byValue))" }
+    if let sp = a as? CASpringAnimation { s += " mass=\(sp.mass) k=\(sp.stiffness) c=\(sp.damping) v0=\(sp.initialVelocity)" }
+    if let k = a as? CAKeyframeAnimation { s += " values=\(desc(k.values)) times=\(desc(k.keyTimes))" }
+    if let g = a as? CAAnimationGroup { s += " group[" + (g.animations ?? []).map { anim($0) }.joined(separator: " | ") + "]" }
+    return s
+  }
+  func dump(_ l: CALayer, _ d: Int, _ root: CALayer) {
+    if env["DUMP_LITE"] == "1" { lite(l, root); return }
+    let p = l.presentation() ?? l
+    let f = p.convert(p.bounds, to: root.presentation() ?? root)
+    let ind = String(repeating: " ", count: d)
+    let cls = NSStringFromClass(type(of: l))
+    if !seen.contains(cls) { seen.insert(cls); out += "\(ind)CLASS \(cls) methods: \(methods(l))\n" }
+    out += "\(ind)\(cls) \(l.name ?? "") f=\(fmt(f)) r=\(p.cornerRadius) cc=\(p.cornerCurve.rawValue) op=\(p.opacity) hid=\(p.isHidden) tf=\(CATransform3DIsIdentity(p.transform) ? "I" : desc(p.transform)) d=\(l.delegate.map { String(describing: type(of: $0)) } ?? "")"
+    if let sh = p as? CAShapeLayer, let path = sh.path { out += " path=\(fmt(path.boundingBox))" }
+    if cls.contains("SDF") || cls.contains("Backdrop") { for k in LayerDumper.layerKeys where p.responds(to: NSSelectorFromString(k)) { if let v = p.value(forKey: k) { out += " \(k)=\(desc(v))" } } }
+    out += "\n"
+    for x in l.filters ?? [] { out += "\(ind) filter \(filt(x))\n" }
+    for x in l.backgroundFilters ?? [] { out += "\(ind) bgfilter \(filt(x))\n" }
+    if let c = l.compositingFilter { out += "\(ind) comp \(filt(c))\n" }
+    for k in l.animationKeys() ?? [] { if let a = l.animation(forKey: k) { out += "\(ind) anim \(k): \(anim(a))\n" } }
+    if let m = l.mask { out += "\(ind) MASK\n"; dump(m, d + 2, root) }
+    for s in l.sublayers ?? [] { dump(s, d + 1, root) }
+  }
+}
+
+func dumpAtoms() {
+  guard env["DUMP_ATOMS"] == "1", let h = dlopen(nil, RTLD_NOW), let f = dlsym(h, "CAAtomGetString") else { return }
+  typealias F = @convention(c) (UInt32) -> Unmanaged<CFString>?
+  let g = unsafeBitCast(f, to: F.self)
+  var o = ""
+  for i in UInt32(0)..<UInt32(700) { if let s = g(i) { o += "ATOM \(i) \(s.takeUnretainedValue())\n" } }
+  try? o.write(toFile: NSTemporaryDirectory() + "atoms.txt", atomically: true, encoding: .utf8)
 }

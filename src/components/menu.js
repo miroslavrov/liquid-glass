@@ -13,15 +13,15 @@ const CSS = `
 /* ink measured on reference/shots/menu-open-d{0,1}.png: label rgb(5,8,10) / rgb(246,250,252), destructive rgb(243,40,52) / rgb(255,156,171) */
 .lg-menu{position:absolute;z-index:10;isolation:isolate;box-sizing:border-box;font:400 17px/1 -apple-system,system-ui,sans-serif;color:rgb(5,8,10);touch-action:none;user-select:none}
 .lg-menu-clip{position:absolute;inset:0;overflow:hidden}
-.lg-menu-in{position:absolute;left:0;top:0;padding:10.7px 0 10.2px}
+.lg-menu-in{position:absolute;left:0;top:0;padding:10.7px 0 9.87px}
 .lg-menu-item{position:relative;display:flex;align-items:center;height:42px;cursor:pointer}
-.lg-menu-ic{position:absolute;left:40.8px;top:50%;display:flex;transform:translate(-50%,-50%)}
-.lg-menu-label{position:absolute;left:65.8px;top:50%;transform:translateY(-50%);white-space:nowrap}
+.lg-menu-ic{position:absolute;left:39.8px;top:50%;display:flex;transform:translate(-50%,-50%)}
+.lg-menu-label{position:absolute;left:64.8px;top:50%;transform:translateY(-50%);white-space:nowrap}
 .lg-menu-item.lg-destructive{color:rgb(243,40,52)}
-.lg-menu-item::before{content:"";position:absolute;top:0;bottom:0;left:11px;right:10.7px;border-radius:21px;background:rgba(8,8,8,.113);opacity:0}
+.lg-menu-item::before{content:"";position:absolute;top:0;bottom:0;left:10px;right:10.7px;border-radius:21px;background:rgba(8,8,8,.113);opacity:0}
 .lg-menu-item.lg-held::before{opacity:1}
 .lg-menu-item.lg-held:not(.lg-destructive){color:rgb(49,52,53)}
-.lg-menu-div{height:21.5px;display:flex;align-items:center;padding:0 24.6px}
+.lg-menu-div{height:21.5px;display:flex;align-items:center;padding:0 24.6px 0 23.6px}
 .lg-menu-div::before{content:"";flex:1;height:1px;background:rgba(60,60,67,.12)}
 .lg-dark .lg-menu{color:rgb(246,250,252)}
 .lg-dark .lg-menu-div::before{background:rgba(235,235,245,.14)}
@@ -47,11 +47,28 @@ const OPEN = { left: spring(0.453, 1.377, 38.8, 0.014), right: spring(0.513, 0.8
 // close.mp4: the reverse droplet. The button is back after ~0.04 s, the top edge drops to the button's bottom,
 // left/right converge on the button centre and the bottom bulges (+23 pt) before it follows.
 const CLOSE = { left: spring(0.44, 1.2, -4, 0.01), right: spring(0.41, 1.1, 4, 0.04), bottom: spring(0.38, 0.9, -12, 0.03), top: spring(0.11, 0.6, -20, 0.02) };
-const OPEN_DELAY = 0.071; // after touch-up (rep/l0a-c; 0.21 from open.mp4 was the recorder stall)
+const OPEN_DELAY = 0.071;
+
+// Measured outline of the opening droplet (rep/l0a-c: a superellipse |x/a|^n + |y/b|^n = 1 fitted to the glass
+// contour of every frame, RMS 0.3-0.6 pt). Edges are progress from the button (centre x, bottom y) to the panel,
+// sampled every 10 ms from 0.07 s after touch-up; n is the exponent: an ellipse (2.05-2.15) until ~0.21 s, then the
+// sides flatten to the settled 8.48. Before the first measurable frame (0.09 s) the tracks are linear from the button.
+const TRACK = {
+  t0: 0.07, dt: 0.01,
+  left: [0, 0.134, 0.267, 0.401, 0.535, 0.522, 0.589, 0.618, 0.671, 0.713, 0.755, 0.805, 0.812, 0.84, 0.888, 0.915, 0.95, 0.966, 0.981, 0.996, 1.006, 1.009, 1.015, 1.018, 1.019, 1.019, 1.017, 1.017, 1.017, 1.015, 1.013, 1.011, 1.01, 1.007, 1.005, 1.004, 1.003, 1.003, 1.002, 1.001, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.998, 0.998, 0.998, 0.998, 0.998, 0.999, 1],
+  right: [0, 0.114, 0.228, 0.342, 0.456, 0.441, 0.523, 0.561, 0.625, 0.677, 0.731, 0.794, 0.8, 0.837, 0.89, 0.92, 0.956, 0.973, 0.989, 1.005, 1.014, 1.018, 1.023, 1.026, 1.027, 1.026, 1.025, 1.024, 1.023, 1.021, 1.019, 1.016, 1.014, 1.011, 1.009, 1.008, 1.006, 1.005, 1.004, 1.003, 1.002, 1.001, 1.002, 1.001, 1.001, 1.001, 1.001, 1.001, 1.001, 1.001, 1.001, 1.001, 1.001, 1],
+  top: [0, 0.077, 0.154, 0.231, 0.308, 0.322, 0.246, 0.225, 0.203, 0.203, 0.207, 0.243, 0.259, 0.301, 0.386, 0.465, 0.573, 0.625, 0.693, 0.772, 0.82, 0.846, 0.9, 0.939, 0.964, 0.981, 0.995, 1.008, 1.016, 1.02, 1.025, 1.027, 1.027, 1.027, 1.027, 1.025, 1.022, 1.019, 1.018, 1.015, 1.012, 1.007, 1.006, 1.005, 1.002, 1.001, 1.001, 1.001, 1, 1, 0.998, 0.995, 0.993, 0.993],
+  bottom: [0, 0.157, 0.314, 0.472, 0.629, 0.598, 0.728, 0.779, 0.871, 0.938, 0.997, 1.056, 1.06, 1.082, 1.111, 1.115, 1.115, 1.114, 1.105, 1.091, 1.083, 1.076, 1.061, 1.048, 1.039, 1.032, 1.025, 1.019, 1.016, 1.013, 1.009, 1.005, 1.002, 1, 0.999, 0.998, 0.998, 0.997, 0.997, 0.997, 0.997, 0.997, 0.998, 0.998, 0.998, 0.999, 1, 1, 1, 1, 1, 1, 1, 1.001],
+  n: [2.05, 2.049, 2.048, 2.047, 2.046, 2.045, 2.088, 2.115, 2.101, 2.096, 2.098, 2.114, 2.128, 2.165, 2.286, 2.545, 2.934, 3.134, 3.462, 3.888, 4.166, 4.393, 4.941, 5.533, 5.999, 6.392, 6.844, 7.22, 7.456, 7.769, 8.118, 8.457, 8.69, 8.858, 8.914, 8.948, 8.992, 8.914, 8.89, 8.9, 8.91, 8.87, 8.782, 8.706, 8.591, 8.502, 8.475, 8.472, 8.469, 8.473, 8.478, 8.494, 8.499, 8.478],
+};
+const trackAt = (k, T) => { const a = TRACK[k], x = Math.max(0, (T - TRACK.t0) / TRACK.dt), i = Math.min(a.length - 2, Math.floor(x)), u = Math.min(1, x - i); return a[i] + (a[i + 1] - a[i]) * u; };
+const TRACK_END = TRACK.t0 + (TRACK.n.length - 1) * TRACK.dt;
+const SE_PANEL = TRACK.n[TRACK.n.length - 1];
+const seCorner = (n) => (50 * (2 / n) ** 0.78).toFixed(2) + '%'; // after touch-up (rep/l0a-c; 0.21 from open.mp4 was the recorder stall)
 // While it is a droplet the glass has a light frost (10 pt blur, Clear-strength rim) and the rows sit under it,
 // bent and blurred by it like the backdrop (open.mp4 0.245-0.312 s); it frosts to the settled Regular panel
 // between 0.1 and 0.16 s; the rows come out sharp on top from 0.095 s.
-const DROP_BLUR = 10;
+const DROP_BLUR = 3;
 // relative to the button's top-left (page px 152,108 for the button at 23.3,161.7)
 const ZOOM_AT = [128.7, -53.7];
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -84,7 +101,7 @@ export class GlassMenu {
     clip.className = 'lg-menu-clip';
     const inner = document.createElement('div');
     inner.className = 'lg-menu-in';
-    inner.style.width = (this.o.width ?? 251) + 'px';
+    inner.style.width = (this.o.width ?? 250) + 'px';
     this.items.forEach((it, i) => {
       if (it === '-' || it.divider) { const d = document.createElement('div'); d.className = 'lg-menu-div'; inner.append(d); return; }
       const row = document.createElement('div');
@@ -112,7 +129,7 @@ export class GlassMenu {
     const n = this.el;
     const b = { left: n.offsetLeft, top: n.offsetTop, right: n.offsetLeft + n.offsetWidth, bottom: n.offsetTop + n.offsetHeight };
     const w = this.inner.offsetWidth, h = this.inner.offsetHeight;
-    const x = b.left + (this.o.dx ?? -2.6), y = b.top + (this.o.dy ?? -1.4);
+    const x = b.left + (this.o.dx ?? -1.6), y = b.top + (this.o.dy ?? -1.4);
     return { b, t: { left: x, top: y, right: x + w, bottom: y + h } };
   }
 
@@ -129,6 +146,7 @@ export class GlassMenu {
       this.s[k] = new Spring(immediate ? t[k] : from[k], OPEN[k]);
       this.s[k].target = t[k];
     }
+    this._from = from; this._to = t; this._track = !immediate;
     this._t = immediate ? 1 : -OPEN_DELAY;
     this._kick = OPEN;
     this._run();
@@ -137,6 +155,7 @@ export class GlassMenu {
   close() {
     if (!this.isOpen) return;
     this.isOpen = false;
+    this._track = false;
     const b = this._b, cx = (b.left + b.right) / 2;
     const to = { left: cx, right: cx, top: b.bottom, bottom: b.bottom };
     for (const k of ['left', 'top', 'right', 'bottom']) {
@@ -173,12 +192,28 @@ export class GlassMenu {
           for (let h = this._t - Math.max(before, d); h > 0; h -= 0.05) x.step(Math.min(h, 0.05));
         }
         if (this._kick && this._t > Math.max(...Object.values(this._kick).map((c) => c.delay))) this._kick = null;
+        if (this._track) {
+          const T = this._t + OPEN_DELAY;
+          for (const k of ['left', 'top', 'right', 'bottom']) {
+            const x = this.s[k], a = this._from[k], b = this._to[k];
+            if (T >= TRACK_END) { x.set(b); continue; }
+            x.value = a + trackAt(k, T) * (b - a);
+            x.velocity = (trackAt(k, T + 0.005) - trackAt(k, T - 0.005)) / 0.01 * (b - a);
+          }
+          if (T >= TRACK_END) this._track = false;
+        }
         // on close the panel hands over to the button: an edge that reaches the button stops there
         if (!this.isOpen) for (const k in this.s) { const x = this.s[k], o = k === 'left' || k === 'top' ? 1 : -1; if ((x.value - x.target) * o >= 0) x.set(x.target); }
       }
   }
 
   _apply() {
+    this._applyShape();
+    const p = this.panel, w = p.offsetWidth, h = p.offsetHeight;
+    this.glass.set({ apple: this.panel.closest('.lg-dark') ? null : appleMenu(w, h) });
+  }
+
+  _applyShape() {
     const s = this.s, p = this.panel;
     const l = s.left.value, t = s.top.value, w = Math.max(1, s.right.value - l), h = Math.max(1, s.bottom.value - t);
     const started = this._t >= 0;
@@ -189,25 +224,34 @@ export class GlassMenu {
     const tt = Math.max(0, this._t);
     const r = Math.min(w, h) / 2 > (this.isOpen ? roundness(tt) : RADIUS) ? (this.isOpen ? roundness(tt) : RADIUS + 57 * (1 - Math.exp(-tt / 0.045))) : Math.min(w, h) / 2;
     // a round droplet while the corner is the half side, then the squircle of the settled panel
-    this.glass.set({ radius: Math.min(r, Math.min(w, h) / 2), smoothing: r >= Math.min(w, h) / 2 ? 0 : 0.6 });
-    this.clip.style.borderRadius = Math.min(r, Math.min(w, h) / 2) + 'px';
+    if (this.isOpen) {
+      // iOS field capture: the corner is the half side with circular flags while the droplet grows, then the 32 pt continuous corner
+      const half = Math.min(w, h) / 2, R = Math.min(r, half);
+      const fy = Math.min(1, Math.max(0, (R / half - 0.9) / 0.1));
+      this.glass.set({ superellipse: 0, continuousCorner: { radius: R, flags: [0.75 * fy, fy] } });
+      this.clip.style.borderRadius = R + 'px';
+    } else {
+      this.glass.set({ superellipse: 0, radius: Math.min(r, Math.min(w, h) / 2), smoothing: r >= Math.min(w, h) / 2 ? 0 : 0.6 });
+      this.clip.style.borderRadius = Math.min(r, Math.min(w, h) / 2) + 'px';
+    }
     const target = this._rects().t;
     // open.mp4 0.328-0.45 s: the rows come in magnified 1.10 -> 1.0 about a point above the button's right end
-    const zoom = this.isOpen ? 1 + Math.min(0.15, 0.1 * Math.exp(-(tt - 0.118) / 0.05)) : 1;
+    const zoom = this.isOpen ? 1 + Math.min(0.15, 0.1 * Math.exp(-(tt - 0.198) / 0.05)) : 1;
     this.inner.style.transformOrigin = `${ZOOM_AT[0] - (target.left - this._b.left)}px ${ZOOM_AT[1] - (target.top - this._b.top)}px`;
     this.inner.style.transform = `translate(${target.left - l}px,${target.top - t}px) scale(${zoom})`;
     // frost / rim: 0 = droplet, 1 = settled panel
-    const f = this.isOpen ? Math.min(1, Math.max(0, (tt - 0.1) / 0.06)) : 1 - Math.min(1, Math.max(0, (tt - 0.03) / 0.05));
+    const tu = this.o.tune || {};
+    const f = this.isOpen ? Math.min(1, Math.max(0, (tt - (tu.fS ?? 0.06)) / (tu.fL ?? 0.12))) : 1 - Math.min(1, Math.max(0, (tt - 0.03) / 0.05));
     const dark = this.glass.params.scheme === 'dark';
     const law = (dark ? MEASURED.regular.blurDark : MEASURED.regular.blur);
     const full = Math.min(law[3], Math.max(law[0], law[0] + (Math.min(w, h) - law[1]) * law[2]));
-    const under = this.isOpen && tt > 0.03 && tt < 0.11;
+    const under = this.isOpen && tt > (tu.uS ?? 0.11) && tt < (tu.uE ?? 0.19);
     this.glass.options.overlay = under ? this._overlay : null;
     this.glass.set({ blur: f >= 1 ? undefined : lerp(this.o.dropBlur ?? DROP_BLUR, full, f), lens: f >= 1 ? undefined : lensAt(f) });
-    const op = this.isOpen ? Math.min(1, Math.max(0, (tt - 0.1) / 0.03)) : Math.max(0, 1 - this._t / 0.05);
+    const op = this.isOpen ? Math.min(1, Math.max(0, (tt - (tu.oS ?? 0.18)) / (tu.oL ?? 0.05))) : Math.max(0, 1 - this._t / 0.05);
     this.inner.style.opacity = op;
     // under the droplet the rows fade in blurred (open.mp4 0.25-0.33 s); only the refracted copy sees this filter
-    const ink = Math.min(1, Math.max(0, (tt - 0.04) / 0.07)), soft = 3 - 1.5 * Math.min(1, Math.max(0, (tt - 0.04) / 0.06));
+    const ink = (tu.iM ?? 1) * Math.min(1, Math.max(0, (tt - (tu.iS ?? 0.12)) / (tu.iL ?? 0.07))), soft = (tu.sA ?? 3) - (tu.sB ?? 1.5) * Math.min(1, Math.max(0, (tt - (tu.iS ?? 0.12)) / 0.06));
     this.inner.style.filter = under ? `blur(${soft.toFixed(2)}px) opacity(${ink.toFixed(3)})` : '';
     if (!this.isOpen && w < 12) { this.s.left.set(this.s.left.target); this.s.right.set(this.s.right.target); this.s.top.set(this.s.top.target); this.s.bottom.set(this.s.bottom.target); }
     const settled = Object.values(s).every((x) => x.settled);
@@ -227,4 +271,21 @@ export class GlassMenu {
     this.button.destroy();
     this.el.style.visibility = '';
   }
+}
+
+// glass_background inputs of the light-mode menu, read from the GPU in the iOS 27 simulator.
+// The refraction, bleed and blur depths scale with the shorter side of the shape every frame.
+function appleMenu(w, h) {
+  const m = Math.min(w, h), outer = 0.25 * m, bleed = 0.35 * m;
+  return {
+    preBlur: 0, innerAmount: -60, innerHeight: 20, outerAmount: outer, outerHeight: 0.8 * outer,
+    refractionBand: [-1, 0], refractionOpacity: 0.6, blurRadius: 3,
+    blurAlpha: [0.8, 0.4, -0.1, -0.5], blurDist: [-0.5 * m, -1, 0, 0],
+    bleedAmount: bleed, bleedHeight: bleed, bleedBlur: 0.3 * bleed, bleedOpacity: 0.5, bleedBand: [1, 0], bleedDarken: [1, 0],
+    faceMatrix: [0.8633, -0.3262, -0.03284, 0.52, -0.09692, 0.6338, -0.03296, 0.52, -0.09698, -0.3262, 0.9272, 0.52],
+    bleedMatrix: [0.9663, -0.7866, -0.07935, 0.8999, -0.2339, 0.4133, -0.07947, 0.8999, -0.2339, -0.7866, 1.12, 0.8999],
+    maxLumaComplement: 0.06, faceOpacity: 1, blurFill: [4.8, 0.9, 0, 0.5],
+    ringOffset: [0, -8], ringWidth: 4, ringRadius: 5, ringOpacity: 0.06, clamp: 1.03078,
+    rimDir: [1, 0], rimHeight: 0.5333, rimSpread: -0.2756, rimAmount: 0.5, rimOffset: -0.5333, rimBias: -0.3, rimExtension: 1, rimBiasCorrection: 1,
+  };
 }
