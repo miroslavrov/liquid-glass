@@ -13,7 +13,7 @@ const CSS = `
 .lg-slider .lg-fill{position:absolute;left:0;top:0;bottom:0;background:#0088ff;border-radius:3px}
 .lg-knob{position:absolute;top:50%;width:38px;height:24px;margin:-12px 0 0 -19px;isolation:isolate}
 .lg-knob::before{content:"";position:absolute;inset:0;border-radius:12px;background:#fff;box-shadow:0 0.5px 4px rgba(0,0,0,.12),0 6px 13px rgba(0,0,0,.12);transition:opacity .18s,transform .3s cubic-bezier(.3,1.4,.5,1)}
-.lg-knob.lg-on::before{opacity:0;transform:scale(1.55)}
+.lg-knob.lg-on::before{opacity:0;transform:scale(1.55);transition:opacity .02s,transform .3s cubic-bezier(.3,1.4,.5,1)}
 .lg-lens{position:absolute;inset:1.5px;border-radius:999px;overflow:hidden;opacity:0;pointer-events:none}
 .lg-lens-in{position:absolute;left:0;top:0;width:100%;height:100%}
 .lg-lens-in>div{position:absolute}
@@ -79,6 +79,8 @@ const KNOB_INNER_DARK = [KNOB_EDGE, { mode: 'multiply', color: [0.88, 0.88, 0.88
 const knobLook = (o) => (o.glass?.inner ? {} : { innerBy: (dark) => (dark ? KNOB_INNER_DARK : KNOB_GLASS.inner) });
 
 // Measured on slider.mp4: 200 pt/s stop -> -5.2% width at ~0.2 s, +0.7% rebound (zeta 0.6, period ~1.08 s).
+// tog.mp4 + slider.mp4 touch-down: white knob gone in one frame, lens 112 -> 176 px peaking ~184 px at ~0.1 s (fit rms 3.8 px)
+const KNOB_PRESS = { response: 0.3, damping: 0.75, v0: 25, snap: true };
 const SLIDER_LENS = { aK: 0.3, dy: 0, zoom: 0.02 };
 const SLIDER_INERTIA = { k: 0.003, period: 1.08, zeta: 0.6, max: 0.08 };
 
@@ -86,7 +88,7 @@ const SLIDER_INERTIA = { k: 0.003, period: 1.08, zeta: 0.6, max: 0.08 };
 function knob(parent, opts) {
   const k = el('div', 'lg-knob', parent);
   const g = new Glass(k, { variant: 'knob', radius: 'capsule', opacity: 0, overflow: 30, ...opts.glass });
-  const j = new Jelly(g, opts.jelly);
+  const j = new Jelly(g, { press: KNOB_PRESS, ...opts.jelly });
   // Magnified copy of whatever sits under the knob (track, fill) shown through the lens.
   const lens = el('div', 'lg-lens', k);
   const inner = el('div', 'lg-lens-in', lens);
@@ -262,6 +264,8 @@ export class GlassToggle {
       glass: { ...KNOB_GLASS, ...o.glass },
       jelly: { pullMax: 10, pullShift: 1, pullStretch: 0, ...o.jelly }
     });
+    this.layer = new RectLayer();
+    this.knob.g.options.overlay = { layer: this.layer, rect: () => { const r = node.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; } };
     this.checked = !!o.checked;
     let x0 = 0, moved = false, start = false;
     drag(node, {
@@ -289,7 +293,9 @@ export class GlassToggle {
     this.el.dataset.p = p;
     this.knob.k.style.left = `${21 + p * 22}px`;
     this.el.classList.toggle('lg-checked', p > 0.5);
-    lensLayer(this.knob, [{ x: 0, y: 0, w: 64, h: 28, r: 14, c: p > 0.5 ? '#34c759' : this.el.closest('.lg-dark') ? 'rgba(240,240,245,.27)' : 'rgba(0,0,0,.1)' }], 2 + p * 22, 2);
+    const rects = [{ x: 0, y: 0, w: 64, h: 28, r: 14, c: p > 0.5 ? '#34c759' : this.el.closest('.lg-dark') ? 'rgba(240,240,245,.27)' : 'rgba(0,0,0,.1)' }];
+    lensLayer(this.knob, rects, 2 + p * 22, 2);
+    this.layer.draw(this.el.clientWidth, this.el.clientHeight, rects);
     this.knob.g.invalidate();
   }
   setChecked(v, emit) {
