@@ -13,6 +13,9 @@ Calibrated against two sources:
 - **Figma**: the numbers of the iOS 27 UI kit's Glass effect and the layers around it
   (`reference/figma-recipe.txt`, numeric values only — no Apple assets are included).
 
+How every parameter was measured on the iOS 27 Simulator, the comparison figures and what still
+differs: [docs/RESEARCH.md](docs/RESEARCH.md).
+
 ## Install
 
 ```sh
