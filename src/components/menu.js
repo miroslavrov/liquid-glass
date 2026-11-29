@@ -13,15 +13,15 @@ const CSS = `
 /* ink measured on reference/shots/menu-open-d{0,1}.png: label rgb(5,8,10) / rgb(246,250,252), destructive rgb(243,40,52) / rgb(255,156,171) */
 .lg-menu{position:absolute;z-index:10;isolation:isolate;box-sizing:border-box;font:400 17px/1 -apple-system,system-ui,sans-serif;color:rgb(5,8,10);touch-action:none;user-select:none}
 .lg-menu-clip{position:absolute;inset:0;overflow:hidden}
-.lg-menu-in{position:absolute;left:0;top:0;padding:10.7px 0 9.87px}
+.lg-menu-in{position:absolute;left:0;top:0;padding:10.03px 0 9.8px}
 .lg-menu-item{position:relative;display:flex;align-items:center;height:42px;cursor:pointer}
 .lg-menu-ic{position:absolute;left:39.8px;top:50%;display:flex;transform:translate(-50%,-50%)}
-.lg-menu-label{position:absolute;left:64.8px;top:50%;transform:translateY(-50%);white-space:nowrap}
+.lg-menu-label{position:absolute;left:63.8px;top:50%;transform:translateY(-50%);white-space:nowrap}
 .lg-menu-item.lg-destructive{color:rgb(243,40,52)}
 .lg-menu-item::before{content:"";position:absolute;top:0;bottom:0;left:10px;right:10.7px;border-radius:21px;background:rgba(8,8,8,.113);opacity:0}
 .lg-menu-item.lg-held::before{opacity:1}
 .lg-menu-item.lg-held:not(.lg-destructive){color:rgb(49,52,53)}
-.lg-menu-div{height:21.5px;display:flex;align-items:center;padding:0 24.6px 0 23.6px}
+.lg-menu-div{height:21.17px;display:flex;align-items:center;padding:0 24.6px 0 23.6px}
 .lg-menu-div::before{content:"";flex:1;height:1px;background:rgba(60,60,67,.12)}
 .lg-dark .lg-menu{color:rgb(246,250,252)}
 .lg-dark .lg-menu-div::before{background:rgba(235,235,245,.14)}
