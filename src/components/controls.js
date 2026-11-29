@@ -322,24 +322,28 @@ export class GlassToggle {
     this.layer = new RectLayer();
     this.knob.g.options.overlay = { layer: this.layer, rect: () => { const r = node.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; } };
     this.checked = !!o.checked;
-    let x0 = 0, moved = false, start = false;
+    let x0 = 0, moved = false, start = false, crossed = false;
     drag(node, {
-      down: (e) => { x0 = e.clientX; moved = false; start = this.checked; this.knob.on(true); this.knob.j.track(e.clientX, e.clientY); },
+      down: (e) => { x0 = e.clientX; moved = false; crossed = false; start = this.checked; this.knob.on(true); this.knob.j.track(e.clientX, e.clientY); },
       move: (e) => {
         this.knob.j.track(e.clientX, e.clientY);
         const dx = e.clientX - x0;
         if (Math.abs(dx) > 4) moved = true;
         if (!moved) return;
-        const p = (start ? 1 : 0) + dx / 22;
-        // past an end the lens itself (and what it samples) leans toward the finger, ~8 pt max (tog.mp4)
-        const over = (p < 0 ? p : p > 1 ? p - 1 : 0) * 22;
-        this._lean = Math.sign(over) * 8 * (1 - Math.exp(-Math.abs(over) / 6));
+        // iOS 27 (t-tg*-*): the knob moves 0.77x the finger; past an end it rubber-bands 9.8 (1 - e^(-o/28)) pt,
+        // o = finger travel beyond the end (r-slow/over/l-over: +7.5 at 40, +9.6 at 95, -7.9 at -47).
+        const p = (start ? 1 : 0) + dx * 0.77 / 22;
+        const over = (p < 0 ? p : p > 1 ? p - 1 : 0) * 22 / 0.77;
+        this._lean = Math.sign(over) * 9.8 * (1 - Math.exp(-Math.abs(over) / 28));
+        if ((p > 0.5) !== start) crossed = true;
         this._pos(clamp(p, 0, 1));
       },
       up: (e) => {
         this.knob.j.release();
         this._lean = 0;
-        const p = moved ? parseFloat(node.dataset.p) > 0.5 : !this.checked;
+        // a drag that never carried the knob past the middle is a tap: release flips (t-tg-r-fast, t-tg2-r-half, l-over);
+        // once it crossed, the side at release wins (t-tg2-r-back)
+        const p = moved && crossed ? parseFloat(node.dataset.p) > 0.5 : !this.checked;
         this.setChecked(p, true);
         setTimeout(() => this._dead || this.knob.on(false), 140);
       },
