@@ -344,7 +344,7 @@ export class Glass {
     if (ms) {
       const size = Math.min(lw, lh);
       const L = ms.lens;
-      const t = Math.min(1, Math.max(0, (size - 60) / 90));
+      const t = Math.min(1, Math.max(0, (size - 60) / 60)); // probe flats: large curve reached by ~120 pt
       U.uLens = [Math.min(L.aMax, L.aK * size) * k * ms.gain, Math.min(L.bMax, L.b0 + L.bK * size) * k, L.pow ?? 3, 1];
       U.uLensZ = [L.zoom ?? 0, (L.dx ?? 0) * k, (L.dy ?? 0) * k];
       U.uRimBlur = [(L.edgeBlur?.[0] ?? 0) * k, L.edgeBlur?.[1] ?? 2];
