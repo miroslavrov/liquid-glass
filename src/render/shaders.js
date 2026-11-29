@@ -15,11 +15,21 @@ uniform sampler2D uImg;
 uniform vec4 uRegion;   // region rect, screen css px
 uniform vec4 uImgRect;  // where the image is drawn, screen css px
 uniform vec4 uFill;     // colour behind the image (premultiplied)
+uniform sampler2D uCont; // page content drawn over the image (DomLayer)
+uniform vec4 uContRect;
+uniform float uHasCont;
 void main() {
   vec2 s = uRegion.xy + vPos * uRegion.zw;
   vec2 uv = (s - uImgRect.xy) / uImgRect.zw;
   vec4 c = texture(uImg, clamp(uv, vec2(0.0), vec2(1.0)));
   o = c + uFill * (1.0 - c.a);
+  if (uHasCont > 0.5) {
+    vec2 cu = (s - uContRect.xy) / uContRect.zw;
+    if (all(greaterThanEqual(cu, vec2(0.0))) && all(lessThanEqual(cu, vec2(1.0)))) {
+      vec4 k = texture(uCont, cu);
+      o = k + o * (1.0 - k.a);
+    }
+  }
 }`;
 
 // Places one finished glass (atlas sub-rect) at its screen rect inside a region texture,
@@ -138,9 +148,20 @@ float sdf(vec2 p) {
   }
   return d;
 }
+uniform sampler2D uCont;   // blurred page content (DomLayer), scrolls with the page
+uniform vec4 uContRect;    // its region, screen css px
+uniform vec3 uContF;       // used fraction of its target, enabled
 vec4 sampleAt(vec2 s) {
   vec2 uv = (s - uRegion.xy) / uRegion.zw;
-  return texture(uTex, vec2(uv.x, 1.0 - uv.y));
+  vec4 c = texture(uTex, vec2(uv.x, 1.0 - uv.y));
+  if (uContF.z > 0.5) {
+    vec2 cu = (s - uContRect.xy) / uContRect.zw;
+    if (all(greaterThanEqual(cu, vec2(0.0))) && all(lessThanEqual(cu, vec2(1.0)))) {
+      vec4 k = texture(uCont, vec2(cu.x * uContF.x, 1.0 - cu.y * uContF.y));
+      c = k + c * (1.0 - k.a);
+    }
+  }
+  return c;
 }
 float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
 vec3 setLum(vec3 c, float l) {

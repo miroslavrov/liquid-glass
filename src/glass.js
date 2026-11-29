@@ -1,3 +1,4 @@
+import { DomLayer } from './render/domlayer.js';
 import { GLRenderer } from './render/gl.js';
 import { Backdrop } from './render/backdrop.js';
 import { schedule } from './core/scheduler.js';
@@ -40,8 +41,15 @@ function backdropFor(target) {
   return b;
 }
 
-export function setBackdrop(target) {
+// `content`: element whose subtree (text, boxes, images) lies over the backdrop and should be refracted too.
+export function setBackdrop(target, { content } = {}) {
   defaultBackdropTarget = typeof target === 'string' ? document.querySelector(target) : target;
+  const b = backdropFor(defaultBackdropTarget);
+  const el = typeof content === 'string' ? document.querySelector(content) : content;
+  if (b && (b.content?.el || null) !== (el || null)) {
+    b.content?.destroy();
+    b.content = el ? new DomLayer(el, invalidateAll) : null;
+  }
   invalidateAll();
 }
 

@@ -20,7 +20,7 @@ Calibrated against two sources:
 <div id="card" style="width:260px;height:160px"></div>
 <script type="module">
   import { Glass, setBackdrop, GlassSlider } from './src/index.js';
-  setBackdrop('#bg');                       // what the glass refracts (img, video, canvas or CSS background)
+  setBackdrop('#bg', { content: '#page' }); // what the glass refracts: img/video/canvas/CSS background + page content (text, icons, boxes)
   new Glass('#card', { variant: 'regular', radius: 34 });
   new GlassSlider(document.querySelector('#slider'), { value: 0.4, onInput: console.log });
 </script>
@@ -56,7 +56,7 @@ Open `demo/index.html` (any static server, e.g. `python3 -m http.server`) for th
 | `opacity`, `backdrop`, `overflow`, `maxDpr` | – | rendering |
 
 Methods: `set(options)`, `setDeform({ sx, sy, x, y, scale })`, `setTouch(x, y, amount)`, `invalidate()`, `destroy()`, `path()`.
-Globals: `setBackdrop(target)`, `refreshBackdrop()`, `invalidateAll()`, `resolveMaterial()`, `ENGINE`.
+Globals: `setBackdrop(target, { content })` (`content`: element whose subtree is rasterised into the backdrop; glass inside it is skipped, other glass is refracted via document order), `refreshBackdrop()`, `invalidateAll()`, `resolveMaterial()`, `ENGINE`.
 
 ## Components
 

@@ -146,16 +146,68 @@ export class GLRenderer {
     const fy = rh / e.t.h;
     e.fx = fx;
     e.fy = fy;
+    this._copy(backdrop, e.t, rw, rh, region, img, false);
+    this._blur(e, rw, rh, blur * (rw / region.w));
+    return e;
+  }
+
+  // Page content blurred in its own coordinates, so scrolling it needs no re-blur.
+  contentLayer(c, blur) {
+    const gl = this.gl;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const m = Math.ceil(blur * 3 + 2);
+    const r = c.rect();
+    const region = { x: -m, y: -m, w: r.w + m * 2, h: r.h + m * 2 };
+    const scale = Math.min(dpr * Math.max(0.2, Math.min(1, 2.5 / Math.max(blur, 1e-3))), 4096 / Math.max(region.w, region.h));
+    const key = [c.version, blur.toFixed(2), scale.toFixed(3), region.w | 0, region.h | 0].join();
+    let byC = this.layers.get(c);
+    if (!byC) this.layers.set(c, (byC = new Map()));
+    const sk = blur.toFixed(2);
+    let e = byC.get(sk);
+    if (!e) byC.set(sk, (e = { key: '', t: new Target(gl), tmp: new Target(gl), region, fx: 1, fy: 1 }));
+    if (e.key === key) return e;
+    e.key = key;
+    e.region = region;
+    const rw = Math.max(1, Math.ceil(region.w * scale));
+    const rh = Math.max(1, Math.ceil(region.h * scale));
+    e.t.ensure(rw, rh);
+    e.tmp.ensure(rw, rh);
+    e.fx = rw / e.t.w;
+    e.fy = rh / e.t.h;
+    gl.disable(gl.BLEND);
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.texture(backdrop));
-    this.draw(this.copy, e.t, rw, rh, (u) => {
-      gl.uniform1i(u.uImg, 0);
+    gl.bindTexture(gl.TEXTURE_2D, this.texture(c));
+    this.draw(this.place, e.t, rw, rh, (u) => {
+      gl.uniform1i(u.uTex, 0);
       gl.uniform4f(u.uRegion, region.x, region.y, region.w, region.h);
-      gl.uniform4f(u.uImgRect, img.x, img.y, img.w, img.h);
-      gl.uniform4fv(u.uFill, backdrop.fill);
+      gl.uniform4f(u.uJob, 0, 0, r.w, r.h);
+      gl.uniform4f(u.uAtlas, 0, 1, 1, -1); // content texture is top-down
+      gl.uniform2f(u.uAtlasSize, 1, 1);
     });
     this._blur(e, rw, rh, blur * (rw / region.w));
     return e;
+  }
+
+  // backdrop image (+ page content layer) for a screen region, unblurred
+  _copy(bd, target, rw, rh, region, img = bd.imageRect(), withContent = true) {
+    const gl = this.gl;
+    const c = withContent && bd.content?.ready ? bd.content : null;
+    const cr = c ? c.rect() : { x: 0, y: 0, w: 1, h: 1 };
+    if (c) {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.texture(c));
+    }
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.texture(bd));
+    this.draw(this.copy, target, rw, rh, (u) => {
+      gl.uniform1i(u.uImg, 0);
+      gl.uniform1i(u.uCont, 1);
+      gl.uniform4f(u.uRegion, region.x, region.y, region.w, region.h);
+      gl.uniform4f(u.uImgRect, img.x, img.y, img.w, img.h);
+      gl.uniform4fv(u.uFill, bd.fill);
+      gl.uniform4f(u.uContRect, cr.x, cr.y, cr.w, cr.h);
+      gl.uniform1f(u.uHasCont, c ? 1 : 0);
+    });
   }
 
   _blur(e, rw, rh, sigma) {
@@ -197,16 +249,9 @@ export class GLRenderer {
     e.region = region;
     e.fx = rw / e.t.w;
     e.fy = rh / e.t.h;
-    const img = j.backdrop.imageRect();
     gl.disable(gl.BLEND);
+    this._copy(j.backdrop, e.t, rw, rh, region);
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.texture(j.backdrop));
-    this.draw(this.copy, e.t, rw, rh, (u) => {
-      gl.uniform1i(u.uImg, 0);
-      gl.uniform4f(u.uRegion, region.x, region.y, region.w, region.h);
-      gl.uniform4f(u.uImgRect, img.x, img.y, img.w, img.h);
-      gl.uniform4fv(u.uFill, j.backdrop.fill);
-    });
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindTexture(gl.TEXTURE_2D, this.atlas.tex);
@@ -263,13 +308,23 @@ export class GLRenderer {
     for (const j of jobs) {
       const below = done.filter((i) => i.backdrop === j.backdrop && over(i, j));
       const e = below.length ? this.compose(j, below) : this.layer(j.backdrop, j.blur);
+      const ct = !below.length && j.backdrop.content?.ready ? j.backdrop.content : null;
+      const ce = ct && this.contentLayer(ct, j.blur);
+      const cr = ct && ct.rect();
       done.push(j);
       const { region, fx, fy } = e;
       gl.disable(gl.BLEND);
+      if (ce) {
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, ce.t.tex);
+      }
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, e.t.tex);
       this.draw(this.glass, this.atlas, j.out.w, j.out.h, (u) => {
         gl.uniform1i(u.uTex, 0);
+        gl.uniform1i(u.uCont, 1);
+        if (ce) gl.uniform4f(u.uContRect, cr.x + ce.region.x, cr.y + ce.region.y, ce.region.w, ce.region.h);
+        gl.uniform3f(u.uContF, ce ? ce.fx : 0, ce ? ce.fy : 0, ce ? 1 : 0);
         // region rect maps to [0,fx]x[1-fy,1] of the blur target
         gl.uniform4f(u.uRegion, region.x, region.y, region.w / fx, region.h / fy);
         const U = j.uniforms;

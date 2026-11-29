@@ -38,6 +38,7 @@ if (process.env.PROFILE) {
   for (const [id, t] of counts) { const n = byId.get(id); const k = `${n.callFrame.functionName || '(anon)'} ${n.callFrame.url.split('/').pop()}:${n.callFrame.lineNumber + 1}`; self.set(k, (self.get(k) || 0) + t); }
   console.log([...self].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([k, t]) => `${(t / 1000).toFixed(0)}ms ${k}`).join('\n'));
 }
-console.log(sel, JSON.stringify(res), JSON.stringify(idle), 'wall', Date.now() - t0, 'ms');
+const dom = await ev(`import('/src/render/domlayer.js').then((m) => m.DomLayer.stats || null)`);
+console.log(sel, JSON.stringify(res), JSON.stringify(idle), dom ? `dom ${JSON.stringify(dom)}` : '', 'wall', Date.now() - t0, 'ms');
 await fetch(`http://localhost:${P}/json/close/${t.id}`);
 process.exit(0);
