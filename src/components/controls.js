@@ -131,7 +131,8 @@ export class GlassSlider {
     node.tabIndex = 0;
     const track = el('div', 'lg-track', node);
     this.fill = el('div', 'lg-fill', track);
-    this.knob = knob(node, o);
+    // iOS 27 (slider.mp4): same narrow strong rim and darkened edge as the held toggle knob
+    this.knob = knob(node, { ...o, glass: { lens: { aMax: 18, aK: 1, b0: 6, bK: 0, dy: 2 }, inner: [{ mode: 'multiply', color: [0.7, 0.7, 0.7], offset: [0, 0], blur: 6, spread: 0 }], ...o.glass } });
     this.value = this.o.value;
     let grab = 0;
     drag(node, {
