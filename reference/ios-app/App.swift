@@ -204,6 +204,8 @@ final class LayerDumper: NSObject {
   static let inputKeys = "inputAberrationAmount inputAberrationAngle inputAberrationHeight inputAberrationOffset inputAdaptive inputAddColor inputAddWhite inputAmount inputAngle inputAspectRatio inputBias inputBleedAmount inputBleedBlurRadius inputBleedColorMatrixBlack inputBleedColorMatrixFillColor inputBleedColorMatrixSaturation inputBleedColorMatrixWhite inputBleedDarkenBlend inputBleedDistance0 inputBleedDistance1 inputBleedHeight inputBleedOffset inputBleedOpacity inputBleedSaturation inputBlurDistance0 inputBlurDistance1 inputBlurDistance2 inputBlurDistance3 inputBlurDistance4 inputBlurFillBlurRadius inputBlurFillDarkenOpacity inputBlurFillLightenOpacity inputBlurFillNormalOpacity inputBlurOpacity0 inputBlurOpacity1 inputBlurOpacity2 inputBlurOpacity3 inputBlurOpacity4 inputBlurRadius inputBounds inputClamp inputColor inputColorMatrix inputEdgeEnd inputEdgeOpacityEnd inputEdgeOpacityStart inputEdgeStart inputExtendEdges inputFaceColorMatrixBlack inputFaceColorMatrixFillColor inputFaceColorMatrixMaxLuma inputFaceColorMatrixMaxLumaSDR inputFaceColorMatrixSaturation inputFaceColorMatrixWhite inputFaceOpacity inputHardEdges inputInnerRefractionAmount inputInnerRefractionHeight inputKeyFillHighlightAmount inputKeyFillHighlightAngle inputKeyFillHighlightColorBias inputKeyFillHighlightEffectOffset inputKeyFillHighlightHeight inputKeyFillHighlightSpread inputKeyFillHighlightSpreadSDR inputLinear inputNormalizeEdges inputNormalizeEdgesTransparent inputOffset inputOuterRefractionAmount inputOuterRefractionHeight inputOverlayOpacity inputQuality inputRadius inputRefractionAmount inputRefractionAngle inputRefractionDistance0 inputRefractionDistance1 inputRefractionHeight inputRefractionOffset inputRefractionOpacity inputRingShadowBlurRadius inputRingShadowOffset inputRingShadowOpacity inputRingShadowStrokeWidth inputSDRGradientDistance0 inputSDRGradientDistance1 inputSDRShadowOpacity inputScale inputShadowAmount inputShadowBlurRadius inputShadowColor inputShadowColorMatrixBlack inputShadowColorMatrixFillColor inputShadowColorMatrixSaturation inputShadowColorMatrixWhite inputShadowDistanceOffset inputShadowHeight inputShadowOffset inputShadowOpacity inputShadowRadius inputShadowVibrancyContribution inputSourceSublayerName inputValues".split(separator: " ").map(String.init)
   static let layerKeys = ["smoothness", "effect", "effectOffset", "gaussianRadius", "mergeElements", "mode", "operation", "gradientOvalization", "contentsOneValueDistance", "contentsZeroValueDistance", "cornerRadii", "mesh", "zoom", "scale", "marginWidth", "groupName"]
   var link: CADisplayLink?
+  var bits: [UIView] = []
+  var frame = 0
   var t0 = CACurrentMediaTime()
   var out = ""
   var seen = Set<String>()
@@ -246,7 +248,13 @@ final class LayerDumper: NSObject {
       let url = FileManager.default.temporaryDirectory.appendingPathComponent("layers.txt")
       try? out.write(to: url, atomically: true, encoding: .utf8); print("DUMPED \(url.path)"); return
     }
-    out += "=== t=\(String(format: "%.4f", CACurrentMediaTime()))\n"
+    // binary frame index in a 12-cell strip at the top-left corner, so every video frame names its dump frame
+    if bits.isEmpty, let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first }).first {
+      for i in 0..<12 { let v = UIView(frame: CGRect(x: CGFloat(i) * 4, y: 0, width: 4, height: 4)); v.isUserInteractionEnabled = false; w.addSubview(v); bits.append(v) }
+    }
+    for (i, v) in bits.enumerated() { v.backgroundColor = (frame >> i) & 1 == 1 ? .white : .black; v.superview?.bringSubviewToFront(v) }
+    out += "=== t=\(String(format: "%.4f", CACurrentMediaTime())) i=\(frame)\n"
+    frame += 1
     for sc in UIApplication.shared.connectedScenes {
       guard let ws = sc as? UIWindowScene else { continue }
       for w in ws.windows { out += "WINDOW \(type(of: w)) level=\(w.windowLevel.rawValue) hidden=\(w.isHidden)\n"; dump(w.layer, 0, w.layer) }

@@ -43,11 +43,12 @@ uniform vec4 uRegion;    // region rect, screen css px
 uniform vec4 uJob;       // finished glass canvas rect, screen css px
 uniform vec4 uAtlas;     // its sub-rect in the atlas, px (top-left origin)
 uniform vec2 uAtlasSize;
+uniform float uFade;     // 1 - opacity, so an unset uniform draws fully
 void main() {
   vec2 q = (uRegion.xy + vPos * uRegion.zw - uJob.xy) / uJob.zw;
   if (any(lessThan(q, vec2(0.0))) || any(greaterThan(q, vec2(1.0)))) { o = vec4(0.0); return; }
   vec2 px = vec2(uAtlas.x + q.x * uAtlas.z, uAtlasSize.y - uAtlas.y - q.y * uAtlas.w);
-  o = texture(uTex, px / uAtlasSize);
+  o = texture(uTex, px / uAtlasSize) * (1.0 - uFade);
 }`;
 
 // Separable gaussian blur.

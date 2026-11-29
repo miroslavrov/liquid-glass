@@ -334,6 +334,7 @@ export class GLRenderer {
         gl.uniform4f(u.uJob, r.x, r.y, r.w, r.h);
         gl.uniform4f(u.uAtlas, 0, 1, 1, -1);
         gl.uniform2f(u.uAtlasSize, 1, 1);
+        gl.uniform1f(u.uFade, 1 - (ov.opacity ?? 1));
       });
       ov.layer.used = true;
     };
