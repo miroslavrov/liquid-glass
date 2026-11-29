@@ -99,12 +99,12 @@ export class GlassButton {
     node.classList.add('lg-btn');
     if (o.tint) node.classList.add('lg-prominent');
     this.glass = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 24, ...o });
-    this.jelly = new Jelly(this.glass, { maxLag: 6, pullMax: 16, ...o.jelly });
+    this.jelly = new Jelly(this.glass, { content: true, ...o.jelly });
     let sx = 0, sy = 0;
     drag(node, {
       down: (e) => {
         sx = e.clientX; sy = e.clientY;
-        this.jelly.press(o.pressScale ?? 1.12);
+        this.jelly.press(o.pressScale ?? 1.2);
         this.jelly.track(e.clientX, e.clientY);
         this.jelly.touch(e.clientX, e.clientY);
       },
@@ -340,7 +340,7 @@ export class GlassTabBar extends Selector {
   constructor(node, o = {}) {
     super(node, o, 'lg-tabbar', 'lg-tabpill', { variant: 'clear', opacity: 0, lensDispersion: 0.3, refraction: 40, ...o.glass });
     this.bar = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 20, ...o.barGlass });
-    this.barJelly = new Jelly(this.bar, { stretch: 0.0003, maxLag: 4, pullMax: 6 });
+    this.barJelly = new Jelly(this.bar, { content: true, pullMax: 6 });
   }
   _touch(e) {
     this.barJelly.touch(e.clientX, e.clientY);

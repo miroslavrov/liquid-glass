@@ -211,6 +211,7 @@ export class Glass {
     this.canvas.style.display = '';
 
     const k = rect.width / lw;
+    const ky = rect.height / lh;
     const dpr = Math.min(devicePixelRatio || 1, this.options.maxDpr || 3);
     const d = this.deform;
     const shadow = p.shadow || [0, 0, 0, 0];
@@ -229,7 +230,7 @@ export class Glass {
     const cssW = lw + pad * 2;
     const cssH = lh + pad * 2;
     const pxW = Math.ceil(cssW * k * dpr);
-    const pxH = Math.ceil(cssH * k * dpr);
+    const pxH = Math.ceil(cssH * ky * dpr);
     const cv = this.canvas;
     if (cv.width !== pxW || cv.height !== pxH) {
       cv.width = pxW;
@@ -242,12 +243,12 @@ export class Glass {
     }
 
     // Everything below is in screen css px.
-    const origin = [rect.left - pad * k, rect.top - pad * k];
-    const csize = [cssW * k, cssH * k];
+    const origin = [rect.left - pad * k, rect.top - pad * ky];
+    const csize = [cssW * k, cssH * ky];
     const sw = lw * k * d.sx * d.scale;
-    const shh = lh * k * d.sy * d.scale;
-    const center = [rect.left + rect.width / 2 + d.x * k - origin[0], rect.top + rect.height / 2 + d.y * k - origin[1]];
-    const radius = resolveRadius(this.options.radius, lw, lh) * k * Math.min(d.sx, d.sy) * d.scale;
+    const shh = lh * ky * d.sy * d.scale;
+    const center = [rect.left + rect.width / 2 + d.x * k - origin[0], rect.top + rect.height / 2 + d.y * ky - origin[1]];
+    const radius = resolveRadius(this.options.radius, lw, lh) * Math.min(k * d.sx, ky * d.sy) * d.scale;
     const corner = sdfCorner(radius, this.options.smoothing, sw, shh);
     const minHalf = Math.min(sw, shh) / 2;
     const depth = p.depth * k;

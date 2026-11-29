@@ -35,6 +35,7 @@ struct Root: View {
       case "tabbar": tabbar
       case "buttons": buttons
       case "probe": probe
+      case "merge": MergeDemo()
       default: glass
       }
     }
@@ -118,6 +119,39 @@ extension Root {
       }
     }
     .frame(width: 402, height: 874, alignment: .topLeading)
+    .ignoresSafeArea()
+  }
+}
+
+// Two glass shapes in one GlassEffectContainer whose distance oscillates: shows how
+// Liquid Glass shapes blend into each other when close (metaball-like merge).
+struct MergeDemo: View {
+  var body: some View {
+    TimelineView(.animation) { tl in
+      let t = tl.date.timeIntervalSinceReferenceDate
+      let d = 60 + 50 * sin(t * 0.8)
+      VStack(spacing: 70) {
+        GlassEffectContainer(spacing: 40) {
+          HStack(spacing: d) {
+            Color.clear.frame(width: 80, height: 80).glassEffect(.regular, in: Circle())
+            Color.clear.frame(width: 80, height: 80).glassEffect(.regular, in: Circle())
+          }
+        }
+        GlassEffectContainer(spacing: 40) {
+          HStack(spacing: d) {
+            Color.clear.frame(width: 80, height: 80).glassEffect(.clear, in: Circle())
+            Color.clear.frame(width: 120, height: 56).glassEffect(.clear, in: Capsule())
+          }
+        }
+        GlassEffectContainer(spacing: 40) {
+          VStack(spacing: d * 0.6) {
+            Color.clear.frame(width: 200, height: 56).glassEffect(.regular, in: Capsule())
+            Color.clear.frame(width: 56, height: 56).glassEffect(.regular, in: Circle())
+          }
+        }
+      }
+      .frame(width: 402, height: 874)
+    }
     .ignoresSafeArea()
   }
 }
