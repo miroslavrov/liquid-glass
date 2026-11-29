@@ -37,6 +37,7 @@ struct Root: View {
       case "probe": probe
       case "merge": MergeDemo()
       case "text": text
+      case "menu": menu
       default: glass
       }
     }
@@ -102,6 +103,20 @@ struct Root: View {
           Image(systemName: "eraser").frame(width: 56, height: 56).glassEffect()
         }
       }
+    }.padding(.leading, 24).padding(.top, 100)
+  }
+
+  // Menu from a glass button (browser twin: demo/menu.html)
+  var menu: some View {
+    VStack(alignment: .leading) {
+      Menu {
+        Button("Copy", systemImage: "doc.on.doc") {}
+        Button("Duplicate", systemImage: "plus.square.on.square") {}
+        Button("Rename", systemImage: "pencil") {}
+        Divider()
+        Button("Delete", systemImage: "trash", role: .destructive) {}
+      } label: { Label("Options", systemImage: "ellipsis.circle") }
+      .buttonStyle(.glass).controlSize(.large)
     }.padding(.leading, 24).padding(.top, 100)
   }
 

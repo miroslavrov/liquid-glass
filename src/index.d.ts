@@ -104,3 +104,13 @@ export const MATERIALS: Record<string, unknown>;
 export const ENGINE: Record<string, number>;
 export function resolveMaterial(variant: Variant, scheme: 'light' | 'dark', overrides?: GlassOptions): unknown;
 export class Jelly { constructor(glass: Glass, options?: Record<string, unknown>); destroy(): void }
+
+export interface GlassMenuItem { label: string; icon?: string | Element; role?: 'destructive'; }
+export interface GlassMenuOptions { items: (GlassMenuItem | '-')[]; onSelect?: (index: number, item: GlassMenuItem) => void; scheme?: Scheme; width?: number; dx?: number; dy?: number; glass?: GlassOptions; button?: GlassOptions; }
+export class GlassMenu {
+  constructor(node: HTMLElement, options: GlassMenuOptions);
+  readonly isOpen: boolean;
+  open(options?: { immediate?: boolean }): void;
+  close(): void;
+  destroy(): void;
+}
