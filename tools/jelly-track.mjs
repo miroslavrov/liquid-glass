@@ -16,7 +16,7 @@ const [x0, y0, bw, bh] = await ev(`(() => { const k = ${owner}.knob; const r = k
 await ev(`(() => { const k = __k, j = k.j; window.__tr = []; const t0 = performance.now(); const f = () => { const r = k.k.getBoundingClientRect(); const sx = j.sx.value * j.scale.value * (j.ssx ?? 1), sy = j.sy.value * j.scale.value * (j.ssy ?? 1);
   __tr.push([(performance.now() - t0) / 1000, r.left + r.width / 2 + j.x.value + (j.sdx || 0), r.top + r.height / 2 + j.y.value, ${bw} * sx, ${bh} * sy, ${bw} * j.scale.value, ${bh} * j.scale.value * (j._aspect || 1)]); if (!window.__stop) requestAnimationFrame(f); }; requestAnimationFrame(f); })()`);
 const m = (type, x, y) => fire('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
-await sleep(500);
+await sleep(500); console.error("hit", await ev(`(() => { const e = document.elementFromPoint(${x0}, ${y0}); return e && (e.id + "." + e.className); })()`));
 let x = x0, y = y0; m('mouseMoved', x, y); m('mousePressed', x, y);
 const g = gesture.split(/\s+/).filter(Boolean);
 for (let i = 0; i < g.length;) {

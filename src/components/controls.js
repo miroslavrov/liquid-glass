@@ -14,7 +14,7 @@ const CSS = `
 .lg-slider .lg-track{position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:rgba(0,0,0,.1);overflow:hidden}
 .lg-dark .lg-slider .lg-track{background:rgba(255,255,255,.086)}
 .lg-slider .lg-fill{position:absolute;left:0;top:0;bottom:0;background:#0088ff;border-radius:3px}
-.lg-knob{position:absolute;top:50%;width:38px;height:24px;margin:-12px 0 0 -19px;isolation:isolate}
+.lg-knob{position:absolute;top:50%;width:37px;height:24px;margin:-12px 0 0 -18.5px;isolation:isolate}
 .lg-knob::before{content:"";position:absolute;inset:0;border-radius:12px;background:#fff;box-shadow:0 0.5px 4px rgba(0,0,0,.12),0 6px 13px rgba(0,0,0,.12);transition:opacity .18s,transform .3s cubic-bezier(.3,1.4,.5,1)}
 .lg-knob.lg-on::before{opacity:0;transform:scale(1.55);transition:opacity .02s,transform .3s cubic-bezier(.3,1.4,.5,1)}
 .lg-lens{position:absolute;inset:1.5px;border-radius:999px;overflow:hidden;opacity:0;pointer-events:none}
@@ -22,10 +22,10 @@ const CSS = `
 .lg-lens-in>div{position:absolute}
 .lg-ghost{position:absolute;display:flex;pointer-events:none}
 .lg-ghost>button{flex:1}
-.lg-toggle{position:relative;width:64px;height:28px;border-radius:14px;background:rgba(0,0,0,.22);touch-action:none;user-select:none;cursor:pointer;transition:background .25s}
+.lg-toggle{position:relative;width:63px;height:28px;border-radius:14px;background:rgba(0,0,0,.22);touch-action:none;user-select:none;cursor:pointer;transition:background .25s}
 .lg-dark .lg-toggle{background:rgba(240,240,245,.27)}
 .lg-toggle.lg-checked{background:#34c759}
-.lg-toggle .lg-knob{left:21px}
+.lg-toggle .lg-knob{left:20.5px}
 .lg-seg{position:relative;box-sizing:border-box;display:flex;height:32px;padding:2px;border-radius:16px;background:rgba(120,120,128,.12);touch-action:none;user-select:none;font:500 14px/1 -apple-system,system-ui,sans-serif}
 .lg-seg button{flex:1;position:relative;z-index:1;border:0;padding:0 0 2px;background:none;font:inherit;color:inherit;cursor:pointer}
 .lg-seg .lg-pill{position:absolute;top:2px;bottom:2px;left:2px;isolation:isolate}
@@ -101,6 +101,10 @@ const SLIDER_LENS = { aK: 0.3, dy: 0, zoom: 0.02 };
 // lens SDF element, area kept; fitted to the browser follow() model: rms 0.005, max 0.010 (was 0.029 / 0.069).
 const SLIDER_INERTIA = { k: 0.00412, period: 0.5949, zeta: 0.4672, delay: 0.0899, log: true, max: 0.15 };
 // Slider lens lift from the same dumps: 37x24 -> 57.33x37.0, one 11% overshoot at 0.135 s, lands exactly at 0.25 s.
+// iOS 27 layer dumps (tg-r, sg-r): toggle lens 37x24 -> 58x38.33 (resp .270, z .63, v0 17.4, peak +12.4%);
+// segmented pill 114x28 -> 138x44 (resp .288, z .944, v0 9.1, ~16 ms delay, no overshoot). Fit max err < 0.01.
+const TOGGLE_PRESS = { response: 0.2703, damping: 0.6284, v0: 17.39, snap: true };
+const SEG_PRESS = { response: 0.2877, damping: 0.9437, v0: 9.1 };
 const SLIDER_PRESS = { response: 0.264, damping: 0.6463, v0: 17.7, snap: true, land: true };
 // Release (60 ms tap): shrink starts no earlier than 0.219 s after touch-down, then spring 0.488 s / 0.70, 4.8% undershoot.
 const SLIDER_RELEASE = { response: 0.488, damping: 0.701, v0: 3.1, minHold: 0.219 };
@@ -231,7 +235,7 @@ export class GlassSlider {
         this.knob.j.track(e.clientX, e.clientY);
         const r = this._ratioAt(e.clientX) - grab;
         // Past an end the held lens leans toward the finger, saturating at ~7.3 pt (native travel centre 36.4..366.3 pt).
-        const over = (r < 0 ? r : r > 1 ? r - 1 : 0) * (node.clientWidth - 38);
+        const over = (r < 0 ? r : r > 1 ? r - 1 : 0) * (node.clientWidth - 37);
         this._lean = Math.sign(over) * 7.3 * (1 - Math.exp(-Math.abs(over) / 6));
         this._setRatio(r, true);
       },
@@ -247,7 +251,7 @@ export class GlassSlider {
   }
   _ratioAt(x) {
     const r = this.el.getBoundingClientRect();
-    return (x - r.left - 19) / Math.max(r.width - 38, 1);
+    return (x - r.left - 18.5) / Math.max(r.width - 37, 1);
   }
   _ratio() { return (this.value - this.o.min) / (this.o.max - this.o.min); }
   _setRatio(r, emit) {
@@ -262,7 +266,7 @@ export class GlassSlider {
   set(v) { this.value = v; this._layout(); }
   destroy() { teardown(this, { glasses: [this.knob.g], jellies: [this.knob.j], nodes: [this.track, this.knob.k], classes: ['lg-slider'] }); }
   _layout() {
-    const w = this.el.clientWidth - 38;
+    const w = this.el.clientWidth - 37;
     const x = 19 + this._ratio() * w;
     this.knob.k.style.left = `${x + (this._lean || 0)}px`;
     this.fill.style.width = `${x}px`;
@@ -292,9 +296,9 @@ export class GlassToggle {
       // iOS 27 (toggle-seg.mp4): held knob x1.55 both ways (settled pre-drag frame); narrow strong rim band + darkened edge, background ~2 pt up
       // out/stop/tog.mp4: dragged ~43 pt past an end, the lens follows the finger ~7 pt beyond the track
       // end without stretching (slider lenses stay pinned instead)
-      knobAspect: 1, ...knobLook(o), ...o,
+      knobScale: 58 / 37, knobAspect: (38.33 / 24) / (58 / 37), ...knobLook(o), ...o,
       glass: { ...KNOB_GLASS, ...o.glass },
-      jelly: { pullMax: 10, pullShift: 1, pullStretch: 0, ...o.jelly }
+      jelly: { press: TOGGLE_PRESS, pullMax: 10, pullShift: 1, pullStretch: 0, ...o.jelly }
     });
     this.layer = new RectLayer();
     this.knob.g.options.overlay = { layer: this.layer, rect: () => { const r = node.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; } };
@@ -326,9 +330,9 @@ export class GlassToggle {
   }
   _pos(p) {
     this.el.dataset.p = p;
-    this.knob.k.style.left = `${21 + p * 22 + (this._lean || 0)}px`;
+    this.knob.k.style.left = `${20.5 + p * 22 + (this._lean || 0)}px`;
     this.el.classList.toggle('lg-checked', p > 0.5);
-    const rects = [{ x: 0, y: 0, w: 64, h: 28, r: 14, c: p > 0.5 ? '#34c759' : this.el.closest('.lg-dark') ? 'rgba(240,240,245,.27)' : 'rgba(0,0,0,.1)' }];
+    const rects = [{ x: 0, y: 0, w: 63, h: 28, r: 14, c: p > 0.5 ? '#34c759' : this.el.closest('.lg-dark') ? 'rgba(240,240,245,.27)' : 'rgba(0,0,0,.1)' }];
     lensLayer(this.knob, rects, 2 + p * 22, 2);
     this.layer.draw(this.el.clientWidth, this.el.clientHeight, rects);
     this.knob.g.invalidate();
@@ -494,12 +498,12 @@ export class GlassSegmented extends Selector {
     });
     // out/stop/seg.mp4: held 139x45 pt; ~+4% wide while moving, squashes -5.5% w / +6% h ~0.38 s after it
     // stops (leading edge in place); dragged ~42 pt past the end it follows the finger ~5 pt, no stretch.
-    this.jelly.configure({ stretch: 0, inertia: { k: 0.0038, period: 1.08, zeta: 0.6, max: 0.08 }, pullMax: 13, pullShift: 1, pullStretch: 0, ...o.jelly });
+    this.jelly.configure({ press: SEG_PRESS, stretch: 0, inertia: { k: 0.0038, period: 1.08, zeta: 0.6, max: 0.08 }, pullMax: 13, pullShift: 1, pullStretch: 0, ...o.jelly });
   }
   get _pad() { return 2; }
   // iOS 27: segments are W/n wide, the selection capsule is inset 2 pt inside its segment.
   get _pillOut() { const W = this.el.offsetWidth, n = this.buttons.length; return (W / n - 4 - (W - 4) / n) / 2; }
-  _press(v) { this._lift(v); this.pill.classList.toggle('lg-on', v); this.jelly.press(v ? 1.219 : 1, v ? 1 : 0, 1.318); }
+  _press(v) { this._lift(v); this.pill.classList.toggle('lg-on', v); this.jelly.press(v ? 138 / 114 : 1, v ? 1 : 0, (44 / 28) / (138 / 114)); }
 }
 
 const IDENTITY9 = [0, 32, 64, 96, 128, 159, 191, 223, 255];
