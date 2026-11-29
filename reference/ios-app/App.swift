@@ -273,13 +273,13 @@ final class LayerDumper: NSObject {
     return s
   }
   static let liteKeys = ["inputOuterRefractionAmount", "inputOuterRefractionHeight", "inputInnerRefractionAmount", "inputInnerRefractionHeight", "inputBlurRadius", "inputBlurDistance0", "inputBlurOpacity0", "inputBlurOpacity1", "inputBleedAmount", "inputBleedOpacity", "inputShadowOpacity", "inputShadowRadius", "inputRadius", "inputAmount", "inputFaceOpacity", "inputRefractionOpacity"]
-  func lite(_ l: CALayer, _ root: CALayer) {
+  func lite(_ l: CALayer, _ root: CALayer, _ d: Int = 0) {
     let cls = NSStringFromClass(type(of: l))
-    if cls.contains("SDF") || cls.contains("Morph") || cls.contains("Backdrop") || (l.filters?.isEmpty == false) {
+    if cls.contains("SDF") || cls.contains("Morph") || cls.contains("Backdrop") || (l.filters?.isEmpty == false) || (l.presentation() ?? l).opacity < 0.999 || l.mask != nil {
       let p = l.presentation() ?? l
       let f = p.convert(p.bounds, to: root.presentation() ?? root)
       let t = p.transform
-      out += "\(cls.suffix(24)) \(l.name ?? "") f=\(fmt(f)) s=\(String(format: "%.4f,%.4f", t.m11, t.m22)) op=\(p.opacity)"
+      out += "\(cls.suffix(24)) \(l.name ?? "") f=\(fmt(f)) s=\(String(format: "%.4f,%.4f", t.m11, t.m22)) op=\(p.opacity) d=\(d)\(l.mask != nil ? " mask" : "")"
       if cls.contains("SDF") { for k in ["cornerRadius", "gradientOvalization", "smoothness"] where p.responds(to: NSSelectorFromString(k)) { if let v = p.value(forKey: k) { out += " \(k)=\(desc(v))" } } }
       if cls.contains("SDFElement") {
         out += String(format: " b=%.3f,%.3f cc=%@", p.bounds.width, p.bounds.height, p.cornerCurve.rawValue)
@@ -294,9 +294,25 @@ final class LayerDumper: NSObject {
         out += "  F \(o.value(forKey: "name") ?? "")"
         for k in LayerDumper.liteKeys { if let v = o.value(forKey: k) as? NSNumber { out += " \(k.dropFirst(5))=\(v)" } }
         out += "\n"
+        if "\(o.value(forKey: "name") ?? "")" == "opacityPair" {
+          let t = p.transform, st = p.sublayerTransform
+          out += String(format: "  OP bounds=%.2f,%.2f,%.2f,%.2f pos=%.2f,%.2f anchor=%.3f,%.3f T=%.4f,%.4f,%.4f,%.4f,%.2f,%.2f ST=%.4f,%.4f,%.2f,%.2f", p.bounds.minX, p.bounds.minY, p.bounds.width, p.bounds.height, p.position.x, p.position.y, p.anchorPoint.x, p.anchorPoint.y, t.m11, t.m12, t.m21, t.m22, t.m41, t.m42, st.m11, st.m22, st.m41, st.m42)
+          out += " super=\(NSStringFromClass(type(of: l.superlayer ?? l))) \(l.superlayer?.name ?? "") subs=" + (l.sublayers ?? []).map { NSStringFromClass(type(of: $0)) + "/" + ($0.name ?? "") }.joined(separator: ",")
+          out += " desc=\(o.description.replacingOccurrences(of: "\n", with: " ")) clip=\(p.masksToBounds)"
+          for sub in l.sublayers ?? [] {
+            let sp = sub.presentation() ?? sub
+            out += String(format: " PORTAL f=%@ clip=%d", fmt(sp.frame), sp.masksToBounds ? 1 : 0)
+            for k in ["sourceLayer", "hidesSourceLayer", "matchesOpacity", "matchesPosition", "matchesTransform", "sourceContextId", "sourceLayerRenderId", "crossDisplay"] where sub.responds(to: NSSelectorFromString(k)) {
+              if let v = sub.value(forKey: k) { if let sl = v as? CALayer { let q = sl.presentation() ?? sl; out += " \(k)=\(NSStringFromClass(type(of: sl)))/\(sl.name ?? "")@\(fmt(q.convert(q.bounds, to: root.presentation() ?? root)))" } else { out += " \(k)=\(v)" } }
+            }
+          }
+          for k in l.animationKeys() ?? [] { if let an = l.animation(forKey: k) { out += " A[\(k)]=" + anim(an) } }
+          out += "\n"
+        }
       }
     }
-    for s in l.sublayers ?? [] { lite(s, root) }
+    for s in l.sublayers ?? [] { lite(s, root, d + 1) }
+    if let m = l.mask { out += "MASK of d=\(d): "; lite(m, root, d + 1) }
   }
   func fmt(_ r: CGRect) -> String { String(format: "%.2f,%.2f,%.2f,%.2f", r.minX, r.minY, r.width, r.height) }
   func anim(_ a: CAAnimation) -> String {

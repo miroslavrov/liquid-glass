@@ -293,7 +293,8 @@ export class GLRenderer {
     const blur = j.blur;
     // overlays (the tab lens row) are shown magnified, so keep them at full device resolution
     const dpr = j.mips ? devicePixelRatio || 1 : j.overlay ? (devicePixelRatio || 1) * 1.5 : Math.min(devicePixelRatio || 1, 2);
-    const scale = dpr * Math.max(0.2, Math.min(1, 2.5 / Math.max(blur, 1e-3)));
+    // the iOS source pyramid starts from a 4x4 box of device pixels per texel: capture at full resolution
+    const scale = j.mips ? dpr : dpr * Math.max(0.2, Math.min(1, 2.5 / Math.max(blur, 1e-3)));
     const apT = j.mips ? j.uniforms.uAp?.[72] || 8 / 3 : 0;
     const m = j.mips ? Math.max(16, 48 * apT) : 64 + blur * 3;
     const [ox, oy] = j.uniforms.uCanvasOrigin, [cw, ch] = j.uniforms.uCanvasSize;
