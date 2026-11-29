@@ -116,6 +116,7 @@ uniform vec4 uLens;        // measured lens: A, b (screen px), exponent, enabled
 uniform float uLut[9];     // measured tone curve on luma, inputs 0, 1/8 .. 1
 uniform float uLutSat;
 uniform float uLift;       // uniform brightening while touched (iOS tab bar: +11 levels)
+uniform float uWash;       // mix toward white while touched (iOS .glassProminent)
 uniform float uLensB;      // measured lens strength on the bottom rim (tab bar: ~0)
 uniform vec3 uLensZ;       // measured lens interior: zoom - 1, shift x, shift y (screen px)
 uniform vec2 uRimBlur;     // measured lens: footprint along the normal at the edge (px), falloff exponent
@@ -324,6 +325,7 @@ void main() {
     float glow = exp(-q * q * 2.0);
     c = mix(c, vec3(1.0), uTouch.w * (0.16 * glow + 0.5 * rimMask * exp(-q * q)));
   }
+  c = mix(c, vec3(1.0), uWash);
 
   c = clamp(c, 0.0, 1.0);
   if (uFade.z > 0.5) c = mix(clamp((raw * uFade.x - 0.5) * uFade.y + 0.5, 0.0, 1.0), c, uOpacity);
