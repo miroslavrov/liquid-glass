@@ -88,8 +88,8 @@ function knob(parent, opts) {
   const inner = el('div', 'lg-lens-in', lens);
   const mag = opts.magnify ?? 1;
   j.onFrame = () => {
-    const sx = j.sx.value * j.scale.value, sy = j.sy.value * j.scale.value;
-    lens.style.transform = `translate(${j.x.value}px,${j.y.value}px) scale(${sx},${sy})`;
+    const sx = j.sx.value * j.scale.value * (1 + j.ss), sy = j.sy.value * j.scale.value * (1 - j.ss);
+    lens.style.transform = `translate(${j.x.value + j.sdx}px,${j.y.value}px) scale(${sx},${sy})`;
     lens.style.opacity = j.opacity.value.toFixed(3);
     inner.style.transform = `scale(${mag / sx},${mag / sy})`;
   };
@@ -284,11 +284,11 @@ class Selector {
     this.ghost.setAttribute('aria-hidden', 'true');
     const mag = o.magnify ?? 1.04;
     this.jelly.onFrame = (j) => {
-      const sx = j.sx.value * j.scale.value, sy = j.sy.value * j.scale.value * j.popY;
-      this.lens.style.transform = `translate(${j.x.value}px,${j.y.value}px) scale(${sx},${sy})`;
+      const sx = j.sx.value * j.scale.value * (1 + j.ss), sy = j.sy.value * j.scale.value * j.popY * (1 - j.ss);
+      this.lens.style.transform = `translate(${j.x.value + j.sdx}px,${j.y.value}px) scale(${sx},${sy})`;
       this.lens.style.opacity = Math.max(0, Math.min(1, j.opacity.value)).toFixed(3);
       const lift = (o.lift ?? 0) * Math.max(0, Math.min(1, j.opacity.value));
-      this.ghost.style.transform = `translate(${-j.x.value / sx}px,${(-j.y.value - lift) / sy}px) scale(${mag / sx},${mag / sy})`;
+      this.ghost.style.transform = `translate(${-(j.x.value + j.sdx) / sx}px,${(-j.y.value - lift) / sy}px) scale(${mag / sx},${mag / sy})`;
     };
     this.index = o.index ?? 0;
     this.pos = this.index;
@@ -333,6 +333,7 @@ class Selector {
     const out = this._pillOut;
     this.pill.style.width = `${w + out * 2}px`;
     this.pill.style.transform = `translateX(${p * w - out}px)`;
+    this.jelly.follow(p * w);
     const h = this.pill.offsetHeight;
     Object.assign(this.ghost.style, { left: `${-p * w + out - 1.5}px`, top: '-1.5px', width: `${w * this.buttons.length}px`, height: `${h}px`, transformOrigin: `${p * w + w / 2}px ${h / 2}px` });
     this.buttons.forEach((b, i) => b.classList.toggle('lg-sel', i === Math.round(p)));
@@ -366,11 +367,14 @@ export class GlassSegmented extends Selector {
       variant: 'knob', opacity: 0, refraction: -70, lens: { aMax: 10, aK: 1, b0: 8, bK: 0, zoom: 0.03, dy: -2 },
       inner: [{ mode: 'multiply', color: [0.7, 0.7, 0.7], offset: [0, 0], blur: 10, spread: 0 }], lensDispersion: 0.6, ...o.glass
     });
+    // out/stop/seg.mp4: held 139x45 pt; ~+4% wide while moving, squashes -5.5% w / +6% h ~0.38 s after it
+    // stops (leading edge in place); dragged ~42 pt past the end it follows the finger ~5 pt, no stretch.
+    this.jelly.configure({ stretch: 0, inertia: { k: 0.0038, period: 1.08, zeta: 0.6, max: 0.08 }, pullMax: 13, pullShift: 1, pullStretch: 0, ...o.jelly });
   }
   get _pad() { return 2; }
   // iOS 27: segments are W/n wide, the selection capsule is inset 2 pt inside its segment.
   get _pillOut() { const W = this.el.offsetWidth, n = this.buttons.length; return (W / n - 4 - (W - 4) / n) / 2; }
-  _press(v) { this._lift(v); this.pill.classList.toggle('lg-on', v); this.jelly.press(v ? 1.23 : 1, v ? 1 : 0, 1.27); }
+  _press(v) { this._lift(v); this.pill.classList.toggle('lg-on', v); this.jelly.press(v ? 1.219 : 1, v ? 1 : 0, 1.318); }
 }
 
 export class GlassTabBar extends Selector {

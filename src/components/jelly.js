@@ -14,6 +14,8 @@ export class Jelly {
     this.glass = glass;
     this.o = { response: 0.3, damping: 0.7, stretch: 0.00012, maxStretch: 0.06, lag: 0.002, maxLag: 2, pullMax: 4, pullShift: 0.5, pullStretch: 0.3, content: false, inertia: null, pop: null, ...o };
     this.popY = 1;
+    this.ss = 0;
+    this.sdx = 0;
     this._pop = null;
     const wobble = springFromResponse(this.o.response, this.o.damping);
     const firm = springFromResponse(0.3, 0.7);
@@ -180,6 +182,7 @@ export class Jelly {
       this.glass.setDeform({ sx: 1, sy: 1, x: 0, y: 0, scale: 1 });
     } else {
       const w = el.offsetWidth * this.scale.value * this.sx.value;
+      this.ss = ss; this.sdx = -st.dir * ss * w / 2;
       this.glass.setDeform({ sx: this.sx.value * (1 + ss), sy: this.sy.value * (1 - ss) * py, x: this.x.value - st.dir * ss * w / 2, y: this.y.value, scale: this.scale.value });
     }
     this.onFrame?.(this);
