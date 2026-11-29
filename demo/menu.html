@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=402">
+<title>Liquid Glass — menu (matches reference/ios-app SCREEN=menu)</title>
+<style>
+  html, body { margin: 0; width: 402px; height: 874px; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
+  #bg { position: fixed; inset: 0; width: 402px; height: 874px; background-size: 402px 874px; }
+  /* rest button measured on reference/shots/menu-rest-d0.png: 23.3..152.3 x 161.7..213 pt */
+  #m { position: absolute; left: 23.3px; top: 161.7px; width: 129px; height: 51.3px; padding: 0; font-weight: 400; gap: 7px; }
+  svg { display: block }
+</style>
+<div id="bg"></div>
+<button id="m"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="8.6"/><g fill="currentColor" stroke="none"><circle cx="6" cy="10" r="1.25"/><circle cx="10" cy="10" r="1.25"/><circle cx="14" cy="10" r="1.25"/></g></svg>Options</button>
+<script type="module">
+import { GlassMenu, setBackdrop, refreshBackdrop } from '../src/index.js';
+const q = new URLSearchParams(location.search);
+const bg = document.getElementById('bg');
+bg.style.backgroundImage = `url("../reference/backgrounds/${q.get('bg') || 'pattern'}.png")`;
+setBackdrop(bg);
+setTimeout(() => refreshBackdrop(bg), 200);
+const dark = q.get('dark') === '1';
+if (dark) document.body.classList.add('lg-dark');
+const I = (d, w = 20) => `<svg width="${w}" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`;
+window.menu = new GlassMenu(document.getElementById('m'), {
+  scheme: dark ? 'dark' : 'light',
+  items: [
+    { label: 'Copy', icon: I('<path d="M7 5V3.5A1.5 1.5 0 0 1 8.5 2h4l4 4v8.5a1.5 1.5 0 0 1-1.5 1.5H13"/><rect x="3" y="6" width="10" height="12.5" rx="1.5"/>') },
+    { label: 'Duplicate', icon: I('<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M12 9.5v5M9.5 12h5"/>') },
+    { label: 'Rename', icon: I('<path d="M3 17l1-3.5L14.5 3l2.5 2.5L6.5 16z" fill="currentColor"/>') },
+    '-',
+    { label: 'Delete', role: 'destructive', icon: I('<path d="M3.5 5h13M8 5V3h4v2M5 5l1 12.5h8L15 5M8.5 8v7M11.5 8v7"/>') },
+  ],
+});
+if (q.get('open') === '1') menu.open({ immediate: true });
+</script>
