@@ -18,6 +18,9 @@ const CSS = `
 .lg-menu-ic{position:absolute;left:40.8px;top:50%;display:flex;transform:translate(-50%,-50%)}
 .lg-menu-label{position:absolute;left:65.8px;top:50%;transform:translateY(-50%);white-space:nowrap}
 .lg-menu-item.lg-destructive{color:rgb(243,40,52)}
+.lg-menu-item::before{content:"";position:absolute;top:0;bottom:0;left:11px;right:10.7px;border-radius:21px;background:rgba(8,8,8,.113);opacity:0}
+.lg-menu-item.lg-held::before{opacity:1}
+.lg-menu-item.lg-held:not(.lg-destructive){color:rgb(49,52,53)}
 .lg-menu-div{height:21.5px;display:flex;align-items:center;padding:0 24.6px}
 .lg-menu-div::before{content:"";flex:1;height:1px;background:rgba(60,60,67,.12)}
 .lg-dark .lg-menu{color:rgb(246,250,252)}
@@ -88,6 +91,9 @@ export class GlassMenu {
       if (it.icon) { const ic = document.createElement('span'); ic.className = 'lg-menu-ic'; if (typeof it.icon === 'string') ic.innerHTML = it.icon; else ic.append(it.icon); row.append(ic); }
       const lb = document.createElement('span'); lb.className = 'lg-menu-label'; lb.textContent = it.label ?? String(it); row.append(lb);
       row.addEventListener('click', () => { this.o.onSelect?.(i, it); this.close(); });
+      // row-held.png: a capsule 11 pt in from the panel sides, near-black at 11% over the glass; the label lightens
+      row.addEventListener('pointerdown', () => row.classList.add('lg-held'));
+      for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) row.addEventListener(ev, () => row.classList.remove('lg-held'));
       inner.append(row);
     });
     clip.append(inner);
