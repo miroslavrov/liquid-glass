@@ -144,7 +144,7 @@ export class GlassButton {
     this.el = node;
     node.classList.add('lg-btn');
     if (o.tint) node.classList.add('lg-prominent');
-    this.glass = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 24, lift: o.tint ? 0 : 17, ...o });
+    this.glass = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 24, lift: o.tint ? 0 : 17, wash: o.tint ? 0.15 : 0, ...o });
     // Held size grows by ~16.5 pt whatever the width (btn*.mp4: Glass 82->99, Prominent 114->135, circle 58->75).
     // Stretch at 300 pt: circle +6.7%, Glass +8.1%, Prominent +8.9% (~width^0.4).
     const bw = node.offsetWidth || 82;
