@@ -320,6 +320,7 @@ export class GLRenderer {
         gl.uniform4f(u.uJob, ...i.uniforms.uCanvasOrigin, ...i.uniforms.uCanvasSize);
         gl.uniform4f(u.uAtlas, i.x, i.y, i.out.w, i.out.h);
         gl.uniform2f(u.uAtlasSize, this.atlas.w, this.atlas.h);
+        gl.uniform1f(u.uFade, 0);
       });
     }
     // content that sits between the glass below and this glass (e.g. the selected-style tab row under the tab lens)
@@ -381,9 +382,11 @@ export class GLRenderer {
       const [bx, by] = b.uniforms.uCanvasOrigin, [bw, bh] = b.uniforms.uCanvasSize;
       return ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
     };
+    // glass whose element is hidden (the menu's source button while its droplet is out) is not part of the backdrop
+    const shown = (el) => !el?.checkVisibility || el.checkVisibility({ visibilityProperty: true });
     const done = [];
     for (const j of jobs) {
-      const below = j.isolate ? [] : done.filter((i) => i.backdrop === j.backdrop && !(j.group && i.group === j.group) && over(i, j));
+      const below = j.isolate ? [] : done.filter((i) => i.backdrop === j.backdrop && !(j.group && i.group === j.group) && over(i, j) && shown(i.el));
       const e = below.length || j.mips || (j.overlay?.layer.ready && !j.overlay.post) ? this.compose(j, below) : this.layer(j.backdrop, j.blur);
       const ct = !below.length && j.backdrop.content?.ready ? j.backdrop.content : null;
       const ce = ct && this.contentLayer(ct, j.blur);

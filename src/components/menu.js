@@ -94,7 +94,6 @@ const IOS_RADIUS = 32;
 const MORPH_LEAD = 0.03;
 // the row cross-fades start this far into the shape spring's time (same capture: shape rms 1.3 pt at this offset)
 const ROWS_AT = 0.034;
-const GHOST_BLUR = 5;
 // QuartzCore SDF bounds: a continuous corner turns circular along an axis as its half side drops below 1.528665 r
 export const cornerFlags = (hw, hh, r) => { const E = 1.528665 * Math.max(r, 0.01), f = (h) => Math.min(1, Math.max(0, (1 - h / E) / 0.345834)); return [f(hw), f(hh)]; };
 export function iosMenuOpen(T, b, t, radius = IOS_RADIUS, press = 1) {
@@ -258,7 +257,10 @@ export class GlassMenu {
     const done = this._applyShape();
     // iOS sizes the depth-dependent inputs by the element's unscaled bounds while the field stays in screen points
     const p = this.panel, e = this._ios && this._local, w = e ? e[0] : p.offsetWidth, h = e ? e[1] : p.offsetHeight;
-    this.glass.set({ apple: { ...appleMenu(w, h, !!this.panel.closest('.lg-dark'), e ? e[2] : 1), ...this.o.appleOverride } });
+    const ap = appleMenu(w, h, !!this.panel.closest('.lg-dark'), e ? e[2] : 1);
+    // the settled panel's own glass (copy C) shows through the droplet with its screen-space frost
+    if (e && this._c1) { const k = e[2] + (1 - e[2]) * this._c1; ap.texel = (8 / 3) * k; ap.blurDist = ap.blurDist.map((v) => (v / e[2]) * k); }
+    this.glass.set({ apple: { ...ap, ...this.o.appleOverride } });
     return done;
   }
 
@@ -340,28 +342,19 @@ export class GlassMenu {
     const target = this._to;
     this.inner.style.transform = `translate(${target.left - e.left}px,${target.top - e.top}px)`;
     // iOS keeps two copies of the rows at their settled place: A, bare, fading in critically damped (0.4 s), then C,
-    // rows plus the panel's own glass, fading out (0.568 s, 0.834). C's glass covers A and blurs both, so A reads
-    // sharp only as C leaves
+    // rows plus the panel's own glass, fading out (0.568 s, 0.834). C's glass covers and bends A, so A reads sharp
+    // only as C leaves
     const sr = tt + MORPH_LEAD - ROWS_AT;
     const a1 = Math.min(1, Math.max(0, springStep(sr, 0.4, 1, 0)));
     const c1 = Math.min(1, Math.max(0, 1 - springStep(sr - 0.0073, 0.5679, 0.834, 0)));
-    if (!this._ghost) {
-      const g = (this._ghost = this.inner.cloneNode(true));
-      g.setAttribute('aria-hidden', 'true');
-      g.inert = true;
-      Object.assign(g.style, { position: 'absolute', left: '0', top: '0', pointerEvents: 'none', filter: `blur(${GHOST_BLUR}px)` });
-      this.clip.prepend(g);
-    }
-    this._ghost.style.transform = this.inner.style.transform;
-    this._ghost.style.opacity = c1 * Math.min(1, a1 + c1);
-    this.glass.options.overlay = null;
+    this.glass.options.overlay = a1 * c1 > 0.002 ? { layer: this.layer, rect: this._overlay.rect, opacity: a1 * c1 } : null;
     this.glass.set({ blur: undefined, lens: undefined });
     this.inner.style.opacity = a1 * (1 - c1);
+    this._c1 = c1;
     this.inner.style.filter = '';
     if (!m.done) return false;
     this._ios = false;
-    this._ghost?.remove();
-    this._ghost = null;
+    this._c1 = 0;
     for (const k in e) this.s[k].set(this._to[k]);
     this.glass.set({ elements: null });
     this.clip.style.cssText = '';
