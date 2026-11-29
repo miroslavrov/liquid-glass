@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=402">
+<title>Liquid Glass — glass over glass</title>
+<style>
+  html, body { margin: 0; width: 402px; height: 874px; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
+  #bg { position: fixed; inset: 0; background-size: 402px 874px; }
+  .g { position: absolute; }
+  #low { left: 24px; top: 200px; width: 354px; height: 180px; }
+  #up1 { left: 60px; top: 330px; width: 100px; height: 100px; }
+  #up2 { left: 240px; top: 150px; width: 120px; height: 64px; }
+</style>
+<div id="bg"></div>
+<div class="g" id="low"></div>
+<div class="g" id="up1"></div>
+<div class="g" id="up2"></div>
+<script type="module">
+import { Glass, setBackdrop } from '../src/index.js';
+const q = new URLSearchParams(location.search);
+const bg = document.getElementById('bg');
+bg.style.backgroundImage = `url("../reference/backgrounds/${q.get('bg') || 'pattern'}.png")`;
+setBackdrop(bg);
+const scheme = q.get('dark') === '1' ? 'dark' : 'light';
+window.glasses = [
+  new Glass('#low', { variant: 'regular', radius: 36, scheme }),
+  new Glass('#up1', { variant: 'clear', radius: 'capsule', scheme }),
+  new Glass('#up2', { variant: 'regular', radius: 'capsule', scheme }),
+];
+</script>
