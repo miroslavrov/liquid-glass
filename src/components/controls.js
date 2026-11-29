@@ -199,9 +199,12 @@ export class GlassSlider {
       move: (e) => {
         this.knob.j.track(e.clientX, e.clientY);
         const r = this._ratioAt(e.clientX) - grab;
+        // Past an end the held lens leans toward the finger, saturating at ~7.3 pt (native travel centre 36.4..366.3 pt).
+        const over = (r < 0 ? r : r > 1 ? r - 1 : 0) * (node.clientWidth - 38);
+        this._lean = Math.sign(over) * 7.3 * (1 - Math.exp(-Math.abs(over) / 6));
         this._setRatio(r, true);
       },
-      up: () => { this.knob.j.release(); this.knob.on(false); },
+      up: () => { this._lean = 0; this._layout(); this.knob.j.release(); this.knob.on(false); },
     });
     node.addEventListener('keydown', (e) => {
       const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
@@ -228,7 +231,7 @@ export class GlassSlider {
   _layout() {
     const w = this.el.clientWidth - 38;
     const x = 19 + this._ratio() * w;
-    this.knob.k.style.left = `${x}px`;
+    this.knob.k.style.left = `${x + (this._lean || 0)}px`;
     this.fill.style.width = `${x}px`;
     this.knob.j.follow(x);
     const cy = this.el.clientHeight / 2;
