@@ -433,7 +433,7 @@ export class GlassTabBar extends Selector {
       variant: 'small', opacity: 0, scheme: o.scheme ?? 'light', blur: 0, tone: { small: IDENTITY9, large: IDENTITY9, sat: 1 }, lensDispersion: 0.6,
       // iOS held lens rim shows what is just outside it squeezed in (bar bottom line loops into the bottom rim,
       // page red above the bar into the top rim): negative A samples outward. Fit to out/fx/nh-4.png (held Radio).
-      lens: { aMax: -4, aK: 1, b0: 32, bK: 0, zoom: 0.03, dy: -2, bottom: 1.6 }, ...o.glass,
+      lens: { aMax: -4, aK: 1, b0: 32, bK: 0, zoom: 0.03, dy: -2, bottom: 1.6, edgeBlur: [3, 3] }, ...o.glass,
     });
     // probe-lv: thin lines show through the iOS bar as a sharp dip (~0.5 pt wide, 13% of a 0.5 pt blur) over the wide blur
     this.bar = new Glass(node, { scheme: o.scheme ?? 'light', variant: 'small', radius: 'capsule', overflow: 20, lens: { aMax: 23, aK: 1, b0: 18.5, bK: 0, bMax: 18.5, bottom: 0 }, sharp: [20, 2, 0.5, 0.13, 0.13], glow: 0, lift: 11, ...(o.scheme === 'dark' ? { toneSat: 1.25 } : {}), ...o.barGlass });
