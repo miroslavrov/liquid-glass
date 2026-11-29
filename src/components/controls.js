@@ -117,7 +117,7 @@ export class GlassButton {
     this.glass = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 24, ...o });
     // out/stop/btn.mp4: held 99x60 pt; with the finger 100 / 300 pt away it keeps leaning (+2.4 / +8.4 pt) and
     // stretching (101x58.7 / 107x54.7) without saturating, back to 99x60 when the finger returns.
-    this.jelly = new Jelly(this.glass, { content: true, pullMax: 1e4, pullShift: 0.057, pullStretch: 0.035, pullCross: 1.1, ...o.jelly });
+    this.jelly = new Jelly(this.glass, { content: true, pullMax: 1e4, pullShift: 0.057, pullStretch: 0.025, pullCross: 1.9, ...o.jelly });
     let sx = 0, sy = 0;
     drag(node, {
       down: (e) => {
