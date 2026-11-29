@@ -281,6 +281,13 @@ final class LayerDumper: NSObject {
       let t = p.transform
       out += "\(cls.suffix(24)) \(l.name ?? "") f=\(fmt(f)) s=\(String(format: "%.4f,%.4f", t.m11, t.m22)) op=\(p.opacity)"
       if cls.contains("SDF") { for k in ["cornerRadius", "gradientOvalization", "smoothness"] where p.responds(to: NSSelectorFromString(k)) { if let v = p.value(forKey: k) { out += " \(k)=\(desc(v))" } } }
+      if cls.contains("SDFElement") {
+        out += String(format: " b=%.3f,%.3f cc=%@", p.bounds.width, p.bounds.height, p.cornerCurve.rawValue)
+        if p.responds(to: NSSelectorFromString("cornerRadii")), let v = p.value(forKey: "cornerRadii") as? NSValue {
+          var raw = [Double](repeating: 0, count: 8); v.getValue(&raw, size: 64); out += " radii=" + raw.map { String(format: "%.3f", $0) }.joined(separator: ",")
+        }
+        for k in l.animationKeys() ?? [] { if let a = l.animation(forKey: k) { let d = "\(Unmanaged.passUnretained(l).toOpaque()) \(k) " + anim(a); if !seen.contains(d) { seen.insert(d); out += "\n  A " + d } } }
+      }
       out += "\n"
       for x in (l.filters ?? []) + (l.backgroundFilters ?? []) {
         guard let o = x as? NSObject, NSStringFromClass(type(of: o)).contains("Filter") else { continue }
