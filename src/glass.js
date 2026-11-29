@@ -259,13 +259,16 @@ export class Glass {
     const ky = rect.height / lh;
     const dpr = Math.min(devicePixelRatio || 1, this.options.maxDpr || 3);
     const d = this.deform;
-    const shadow = p.shadow || [0, 0, 0, 0];
+    // the iOS 27 path draws its own shadow in the glass pass
+    const shadow = (!this.options.apple?.shadowOpacity && p.shadow) || [0, 0, 0, 0];
     // Canvas only needs to cover the deformed shape plus the 1-2px outer rim.
     const needX = Math.max(0, (lw * (d.sx * d.scale - 1)) / 2) + Math.abs(d.x);
     const needY = Math.max(0, (lh * (d.sy * d.scale - 1)) / 2) + Math.abs(d.y);
     const nbs = this.group ? this.group.neighbors(this, this._shape(rect)) : [];
     const mergeK = nbs.length ? 1 : 0;
-    const pad = Math.ceil((Math.max(needX, needY) + 4 + Math.max(0, ...nbs.map((s) => s.gap / 2 / k + 4))) / 8) * 8;
+    const ap = this.options.apple;
+    const apShadow = ap?.shadowOpacity ? 2 * (ap.shadowRadius ?? 24) + Math.hypot(...(ap.shadowOffset ?? [0, 0])) : 0;
+    const pad = Math.ceil((Math.max(needX, needY, apShadow) + 4 + Math.max(0, ...nbs.map((s) => s.gap / 2 / k + 4))) / 8) * 8;
     const radiusPx = resolveRadius(this.options.radius, lw, lh);
     const se = this.options.superellipse;
     // a superellipse corner spans ~(2/n)^0.78 of the half side (n 2 = ellipse, n 8.48 ~ the 34 pt menu corner)
@@ -488,9 +491,9 @@ function appleUniforms(a) {
     ...f(a.faceMatrix, 12), ...f(a.bleedMatrix, 12),
     a.rimBias ?? 0, a.rimExtension ?? 0, a.rimBiasCorrection ?? 0, a.maxLumaComplement ?? 0,
     a.rimAmount ?? 0, a.rimOffset ?? 0, a.ringWidth ?? 0, a.ringRadius ?? 1,
-    a.ringOpacity ?? 0, 0, ...f(a.ringOffset, 2),
+    a.ringOpacity ?? 0, f(a.shadowOffset, 2)[0], ...f(a.ringOffset, 2),
     ...f(a.rimDir, 2), a.rimHeight ?? 0, a.rimSpread ?? 0,
-    0, 0, 0, a.faceOpacity ?? 1,
+    (a.shadowOpacity ?? 0) * (a.shadowFaceOpacity ?? 0), 1 / (a.shadowRadius ?? 24), f(a.shadowOffset, 2)[1], a.faceOpacity ?? 1,
     ...f(a.blurFill, 4),
     a.texel ?? 8 / 3, a.ovalization ?? 0.5, a.clamp ?? 1, 1,
   ];

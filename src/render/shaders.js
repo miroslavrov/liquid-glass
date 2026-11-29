@@ -404,6 +404,12 @@ void main() {
       float ring = uAp[14].x * max(apErfc(ds / uAp[13].w) - apErfc((ds + uAp[13].z) / uAp[13].w), 0.0);
       g = vec4(clamp(ca, 0.0, 1.0) * a, a) * (1.0 - ring) + vec4(0.0, 0.0, 0.0, ring * a);
     }
+    // shadow: black at shadow_face_opacity * shadow_opacity, erfc falloff of the offset field over +-2 shadow radii
+    if (uAp[16].x > 0.0 && a < 1.0) {
+      float x = clamp(sdf(p + vec2(uAp[14].y, uAp[16].z)) * uAp[16].y, -2.0, 2.0), u = x * x;
+      float e = (((0.002954 * u - 0.03445) * u + 0.1682) * u - 0.5605) * x + 0.5;
+      g.a += uAp[16].x * clamp(e, 0.0, 1.0) * (1.0 - a) * uOpacity;
+    }
     g += outside * (1.0 - g.a);
     float rim = apRim(d, cover(d), apN(p));
     if (rim > 1e-6) {
