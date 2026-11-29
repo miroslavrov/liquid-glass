@@ -28,7 +28,7 @@ const CSS = `
 .lg-dark .lg-seg{background:rgba(120,120,128,.22)}
 .lg-dark .lg-seg .lg-pill::before{background:rgba(255,255,255,.25)}
 .lg-dark .lg-seg button{color:#fff}
-.lg-tabbar{position:relative;isolation:isolate;box-sizing:border-box;display:flex;height:62px;padding:4px 10px;touch-action:none;user-select:none;font:500 10px/1 -apple-system,system-ui,sans-serif}
+.lg-tabbar{position:relative;isolation:isolate;box-sizing:border-box;display:flex;height:62px;padding:4px 10.7px;touch-action:none;user-select:none;font:500 10px/1 -apple-system,system-ui,sans-serif}
 .lg-tabbar button{flex:1;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8px;padding:0 0 3.2px;border:0;background:none;font:inherit;color:#1c1c1e;cursor:pointer}
 .lg-dark .lg-tabbar button{color:#fff}
 .lg-tabbar button.lg-sel{color:#0088ff}
@@ -350,7 +350,7 @@ class Selector {
     this.pill.style.transform = `translateX(${p * w - out}px)`;
     this.jelly.follow(p * w);
     const h = this.pill.offsetHeight;
-    Object.assign(this.ghost.style, { left: `${-p * w + out - 3.5}px`, top: '-2.25px', width: `${w * this.buttons.length}px`, height: `${h}px`, transformOrigin: `${p * w + w / 2}px ${h / 2}px` });
+    Object.assign(this.ghost.style, { left: `${-p * w + out - 1.5}px`, top: '-2.25px', width: `${w * this.buttons.length}px`, height: `${h}px`, transformOrigin: `${p * w + w / 2}px ${h / 2}px` });
     this.buttons.forEach((b, i) => b.classList.toggle('lg-sel', i === Math.round(p)));
     this.pg.invalidate();
   }
@@ -426,15 +426,15 @@ export class GlassTabBar extends Selector {
     const out = (v, a, b) => (v < a ? v - a : v > b ? v - b : 0);
     this.barJelly.pull(out(e.clientX, r.left, r.right), out(e.clientY, r.top, r.bottom));
   }
-  // iOS 27 bar: items inset 10 pt from the ends, the selection capsule overhangs its item by 6 pt.
-  get _pad() { return 10; }
+  // iOS 27 bar: items inset 10.7 pt from the ends (item pitch 84.65 pt from glyph centres), the selection capsule overhangs its item by 6 pt.
+  get _pad() { return 10.7; }
   get _pillOut() { return 6; }
   _press(v) {
     this._lift(v);
     this.pill.classList.toggle('lg-on', v);
     // held lens 113 x 73.7 pt (tab2/tab3.mp4: chord of the cap above the bar + bbox height), incl. the bar's own x1.03
-    this.jelly.press(v ? 1.118 : 1, v ? 1 : 0, 1.171);
-    this.barJelly?.press(v ? 1.048 : 1);
+    this.jelly.press(v ? 1.164 : 1, v ? 1 : 0, 1.1315);
+    this.barJelly?.press(v ? 1.042 : 1);
     if (!v) this.barJelly?.release();
   }
 }
