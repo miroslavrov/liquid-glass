@@ -19,7 +19,7 @@ const TONE = {
   regular: {
     // flat-probe curves refit on real content (tools/calibrate2.py): Regular lifts dark backdrops
     light: { small: [193, 164, 198, 224, 240], large: [136, 172, 200, 237, 254], sat: 0.875 },
-    dark: { small: [50, 91, 126, 141, 160], large: [32, 81, 116, 133, 122], sat: 1.05 },
+    dark: { small: [50, 91, 126, 130, 110], large: [32, 81, 116, 133, 122], sat: 1.05 },
   },
   clear: {
     light: { small: [32, 93, 154, 215, 255], large: [32, 93, 154, 215, 255], sat: 1.06 },
