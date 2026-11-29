@@ -34,6 +34,9 @@ export const MEASURED = {
   regular: { lens: LENS_REGULAR, tone: TONE.regular, blur: BLUR_REGULAR, blurDark: BLUR_REGULAR_DARK },
   small: { lens: LENS_REGULAR, tone: TONE.regular, blur: BLUR_REGULAR, blurDark: BLUR_REGULAR_DARK },
   clear: { lens: LENS_CLEAR, tone: TONE.clear, blur: BLUR_CLEAR },
+  // iOS 27 held knob (slider.mp4): a Clear lens, the backdrop bends hard along its lower edge.
+  // Tone and blur fitted on the same frames: no tone curve, no frost; the lift inside comes from the lens alone.
+  knob: { lens: LENS_CLEAR, tone: { light: { small: [0, 64, 128, 192, 255], large: [0, 64, 128, 192, 255], sat: 1 }, dark: { small: [0, 64, 128, 192, 255], large: [0, 64, 128, 192, 255], sat: 1 } }, blur: [0, 0, 0, 0] },
 };
 
 export const MATERIALS = {
@@ -82,8 +85,8 @@ export const MATERIALS = {
   // Pressed slider / toggle knob.
   knob: {
     light: { angle: 0, intensity: 0 }, refraction: 80, depth: 7, dispersion: 0, frost: 0, splay: 0,
-    light_: { fills: [['normal', '#ffffff', 0.09]], inner: [], rim: RIM(1, 1), shadow: [0.12, 13, 0, 6], stroke: ['#cccccc', 0.5] },
-    dark_: { fills: [['normal', '#ffffff', 0.09]], inner: [], rim: RIM(1, 1), shadow: [0.12, 13, 0, 6], stroke: ['#cccccc', 0.5] },
+    light_: { fills: [], inner: [], rim: RIM(1, 1), shadow: [0.12, 13, 0, 6], stroke: ['#cccccc', 0.5] },
+    dark_: { fills: [], inner: [], rim: RIM(1, 1), shadow: [0.12, 13, 0, 6], stroke: ['#cccccc', 0.5] },
   },
 };
 // Prominent / tinted glass: white backing at 94% with the tint linear-burned on top.
