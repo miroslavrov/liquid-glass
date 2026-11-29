@@ -17,9 +17,11 @@ const LENS_CLEAR = { aK: 0.475, aMax: 42.5, b0: 7, bK: 0.27, bMax: 23.5 };
 const LENS_REGULAR = { aK: 0.1, aMax: 17, b0: 27, bK: 0, bMax: 27 };
 const TONE = {
   regular: {
-    // flat-probe curves refit on real content (tools/calibrate2.py): Regular lifts dark backdrops
-    light: { small: [193, 164, 198, 224, 240], large: [136, 172, 200, 237, 254], sat: 0.875 },
-    dark: { small: [50, 91, 126, 130, 110], large: [32, 81, 116, 133, 122], sat: 1.05 },
+    // 9-point flats (probe k0..k255, 40 pt and 180 pt glass). The old content refit lifted dark tones
+    // only because the blur was far too small: ambient probes (gen_ambient.py) show the centre mixes
+    // with the surroundings like a ~12 pt Gaussian at every size.
+    light: { small: [132, 148, 164, 179, 195, 210, 224, 239, 253], large: [136, 153, 171, 187, 203, 218, 232, 244, 254], sat: 0.875 },
+    dark: { small: [32, 62, 89, 113, 134, 151, 166, 177, 184], large: [32, 57, 81, 101, 116, 125, 129, 127, 122], sat: 1.05 },
   },
   // 9-point flats (reference/probe k0..k255): out = 32 + 0.88 * in, clipped at 255 from ~232 in
   clear: {
@@ -28,8 +30,9 @@ const TONE = {
   },
 };
 // blur: backdrop sigma (pt) = clamp(min + (size - start) * slope, min, max)
-const BLUR_REGULAR = [1, 90, 0.14, 13.5];
-const BLUR_REGULAR_DARK = [1, 90, 0.19, 18];
+// Regular (ambient probes: patch weight at the centre vs size): light ~12-13.5 pt, dark 10.5 (40 pt) .. 21 (180 pt)
+const BLUR_REGULAR = [12, 90, 0.025, 13.5];
+const BLUR_REGULAR_DARK = [11, 60, 0.083, 21];
 const BLUR_CLEAR = [0.6, 0, 0, 0.6];
 export const MEASURED = {
   regular: { lens: LENS_REGULAR, tone: TONE.regular, blur: BLUR_REGULAR, blurDark: BLUR_REGULAR_DARK },
