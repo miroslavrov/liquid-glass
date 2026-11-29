@@ -20,7 +20,10 @@ await sleep(2500);
 const [x0, y0] = await ev(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
 const m = (type, x) => send('Input.dispatchMouseEvent', { type, x, y: y0, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
 let n = 0;
-const shot = async () => { const s = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(`${out}${String(n++).padStart(3, '0')}.png`, Buffer.from(s.result.data, 'base64')); };
+const times = [];
+// CLIP="y h" captures only that css band (much faster at dpr 3, so the 50 ms cadence holds)
+const clip = process.env.CLIP ? (([y, h]) => ({ x: 0, y, width: +W, height: h, scale: 1 }))(process.env.CLIP.split(' ').map(Number)) : undefined;
+const shot = async () => { const at = Date.now() - t0; const s = await send('Page.captureScreenshot', { format: 'png', clip }); times.push(at); fs.writeFileSync(`${out}${String(n++).padStart(3, '0')}.png`, Buffer.from(s.result.data, 'base64')); };
 const t0 = Date.now();
 const until = async (ms) => { while (Date.now() - t0 < ms) { const a = Date.now(); await shot(); await sleep(Math.max(0, 50 - (Date.now() - a))); } };
 await shot();
@@ -32,5 +35,6 @@ await until(1500);
 if (process.env.EVAL) console.log(await ev(process.env.EVAL));
 await m('mouseReleased', x0 + +moveX); await until(2300);
 console.log('frames', n);
+fs.writeFileSync(`${out}times.json`, JSON.stringify(times));
 await fetch(`http://localhost:${P}/json/close/${t.id}`);
 process.exit(0);
