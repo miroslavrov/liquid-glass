@@ -1,6 +1,7 @@
 import { Glass } from '../glass.js';
 import { DomLayer } from '../render/domlayer.js';
 import { Jelly } from './jelly.js';
+import { springFromResponse } from '../core/spring.js';
 
 const CSS = `
 .lg-btn{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:48px;padding:0 20px;border:0;background:none;font:600 17px/1 -apple-system,system-ui,sans-serif;color:#1c1c1e;cursor:pointer;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -452,8 +453,12 @@ export class GlassTabBar extends Selector {
     this._lift(v);
     this.pill.classList.toggle('lg-on', v);
     // held lens 113 x 73.7 pt (tab2/tab3.mp4: chord of the cap above the bar + bbox height), incl. the bar's own x1.03
+    // iOS (out/fx/n-press.mp4): the lens is gone ~0.15 s after release, the capsule settles by ~0.23 s
+    Object.assign(this.jelly.opacity, springFromResponse(v ? 0.3 : 0.12, v ? 0.7 : 1));
     this.jelly.press(v ? 1.164 : 1, v ? 1 : 0, 1.1315);
     this.barJelly?.press(v ? 1.042 : 1);
     if (!v) this.barJelly?.release();
+    // iOS: lens and bar are back to rest size ~0.15 s after release (no wobble)
+    if (!v) for (const k of [this.jelly, this.barJelly]) if (k) Object.assign(k.scale, springFromResponse(0.15, 1));
   }
 }
