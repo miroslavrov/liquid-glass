@@ -350,7 +350,7 @@ class Selector {
     this.pill.style.transform = `translateX(${p * w - out}px)`;
     this.jelly.follow(p * w);
     const h = this.pill.offsetHeight;
-    Object.assign(this.ghost.style, { left: `${-p * w + out - 1.5}px`, top: '-1.5px', width: `${w * this.buttons.length}px`, height: `${h}px`, transformOrigin: `${p * w + w / 2}px ${h / 2}px` });
+    Object.assign(this.ghost.style, { left: `${-p * w + out - 3.5}px`, top: '-2.25px', width: `${w * this.buttons.length}px`, height: `${h}px`, transformOrigin: `${p * w + w / 2}px ${h / 2}px` });
     this.buttons.forEach((b, i) => b.classList.toggle('lg-sel', i === Math.round(p)));
     this.pg.invalidate();
   }
@@ -398,22 +398,33 @@ export class GlassSegmented extends Selector {
   _press(v) { this._lift(v); this.pill.classList.toggle('lg-on', v); this.jelly.press(v ? 1.219 : 1, v ? 1 : 0, 1.318); }
 }
 
+const IDENTITY9 = [0, 32, 64, 96, 128, 159, 191, 223, 255];
+
 export class GlassTabBar extends Selector {
   constructor(node, o = {}) {
     // iOS 27: the pressed tab becomes a lens of the bar's own material (frosted, no rainbow) that
     // overhangs the bar and shows the tab ~1.25x magnified; the bar itself grows ~3% with its content.
-    // The lens samples the page itself, not the bar under it (isolate): iOS shows the backdrop lines
-    // through it nearly sharp, with the bar's tint and a narrow refracting rim (out/stop/tab3.mp4).
-    super(node, { magnify: 1.21, ...o }, 'lg-tabbar', 'lg-tabpill', {
-      variant: 'small', opacity: 0, scheme: o.scheme ?? 'light', isolate: true, blur: 1.5, lensDispersion: 0.6,
+    // The lens shows the rendered bar under it unblurred and untoned (the bar's reflected rim text stays
+    // sharp inside it, out/stop/tab2.mp4 held frame), with a narrow refracting rim.
+    super(node, { magnify: 1.161, ...o }, 'lg-tabbar', 'lg-tabpill', {
+      variant: 'small', opacity: 0, scheme: o.scheme ?? 'light', blur: 0, tone: { small: IDENTITY9, large: IDENTITY9, sat: 1 }, lensDispersion: 0.6,
       lens: { aMax: 10, aK: 1, b0: 8, bK: 0, zoom: 0.03, dy: -2 }, ...o.glass,
     });
     // probe-lv: thin lines show through the iOS bar as a sharp dip (~0.5 pt wide, 13% of a 0.5 pt blur) over the wide blur
     this.bar = new Glass(node, { scheme: o.scheme ?? 'light', variant: 'small', radius: 'capsule', overflow: 20, lens: { aMax: 23, aK: 1, b0: 18.5, bK: 0, bMax: 18.5, bottom: 0 }, sharp: [20, 2, 0.5, 0.13, 0.13], ...o.barGlass });
+    // out/stop/tab2+tab3.mp4: while the lens is held the bar grows x1.042 about its centre with its items
+    // (Browse-Search 506.6 -> 527.6 px), follows a finger outside it by ~3 pt and springs back on release.
+    this.barJelly = new Jelly(this.bar, { content: true, pullMax: 6, pullShift: 1, pullStretch: 0.5 });
     // iOS 27 (out/stop/tab2.mp4): held lens 73.7 pt tall; ~0.28 s after the press it pops to 83 pt
     // (peak at 0.48 s, back by 0.85 s, no undershoot); a quick tap ends before the pop. After a drag
     // stops it pops again (~+7%, peak ~0.45 s after the stop).
     this.jelly.configure({ pop: { delay: 0.28, rise: 0.2, fall: 0.37, amp: 0.126, stopDelay: 0.25, stopAmp: 0.067 }, pullMax: 10, pullShift: 1, pullStretch: 0 });
+  }
+  _touch(e) {
+    this.barJelly.touch(e.clientX, e.clientY);
+    const r = this.el.getBoundingClientRect();
+    const out = (v, a, b) => (v < a ? v - a : v > b ? v - b : 0);
+    this.barJelly.pull(out(e.clientX, r.left, r.right), out(e.clientY, r.top, r.bottom));
   }
   // iOS 27 bar: items inset 10 pt from the ends, the selection capsule overhangs its item by 6 pt.
   get _pad() { return 10; }
@@ -422,6 +433,8 @@ export class GlassTabBar extends Selector {
     this._lift(v);
     this.pill.classList.toggle('lg-on', v);
     // held lens 113 x 73.7 pt (tab2/tab3.mp4: chord of the cap above the bar + bbox height), incl. the bar's own x1.03
-    this.jelly.press(v ? 1.131 : 1, v ? 1 : 0, 1.171);
+    this.jelly.press(v ? 1.118 : 1, v ? 1 : 0, 1.171);
+    this.barJelly?.press(v ? 1.048 : 1);
+    if (!v) this.barJelly?.release();
   }
 }
