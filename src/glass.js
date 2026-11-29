@@ -331,6 +331,7 @@ export class Glass {
       uStroke: p.stroke ? toRGBA(p.stroke[0]) : [0, 0, 0, 0],
       uStrokeW: p.stroke ? p.stroke[1] : 0,
       uOpacity: this.options.opacity ?? 1,
+      uFade: this.options.fade ? [...this.options.fade, 1] : [0, 0, 0],
       uLift: ((this.options.lift ?? 0) / 255) * this.touch.a,
       uTouch: [this.touch.x - origin[0], this.touch.y - origin[1], Math.max(Math.min(sw, shh) * 0.9, 36 * k), this.touch.a * (this.options.glow ?? 1)],
     };

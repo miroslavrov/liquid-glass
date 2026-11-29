@@ -309,7 +309,8 @@ class Selector {
       this.ghost.style.transform = `translate(${-(j.x.value + j.sdx) / sx}px,${(-j.y.value - lift) / sy}px) scale(${mag / sx},${mag / sy})`;
       if (this.pg.options.overlay?.layer.used) this.ghost.style.visibility = 'hidden';
       // the refracted row replaces the items under the lens, so a half-transparent lens would show both
-      if (this.row) this.pg.options.opacity = j.opacity.value > 0.02 ? 1 : 0;
+      // fades from the selected capsule tone (same as its CSS backdrop-filter) without going see-through
+      if (this.row) this.pg.options.fade = this.pg.el.closest('.lg-dark') ? [0.764, 1.167] : [0.798, 1.423];
     };
     this.index = o.index ?? 0;
     this.pos = this.index;
