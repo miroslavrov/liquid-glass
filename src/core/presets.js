@@ -18,8 +18,8 @@ const LENS_REGULAR = { aK: 0.1, aMax: 17, b0: 27, bK: 0, bMax: 27 };
 const TONE = {
   regular: {
     // flat-probe curves refit on real content (tools/calibrate2.py): Regular lifts dark backdrops
-    light: { small: [193, 164, 198, 224, 228], large: [136, 172, 200, 237, 254], sat: 0.875 },
-    dark: { small: [92, 91, 126, 141, 160], large: [32, 81, 116, 133, 122], sat: 1.05 },
+    light: { small: [193, 164, 198, 224, 240], large: [136, 172, 200, 237, 254], sat: 0.875 },
+    dark: { small: [50, 91, 126, 141, 160], large: [32, 81, 116, 133, 122], sat: 1.05 },
   },
   clear: {
     light: { small: [32, 93, 154, 215, 255], large: [32, 93, 154, 215, 255], sat: 1.06 },
@@ -46,13 +46,13 @@ export const MATERIALS = {
       // fitted to the iOS 27 simulator (tools/calibrate.py)
       params: {frost: 21.0, refraction: 18.0, depth: 38.0, fillStrength: 0.7, saturation: 1.6, brightness: 1.14, glare: 1.6, rimWidth: 1.1, light: {intensity: 1.0}},
       fills: [['lighten', '#ffffff', 0.7], ['darken', '#bfbfbf', 0.1]],
-      inner: HI(0.157), rim: RIM(0.859, 0.859), shadow: [0.25, 48, 0, 8],
+      inner: HI(0.157), rim: RIM(0.859, 0.859), shadow: [0.02, 48, 0, 8],
     },
     dark_: {
       // fitted to the iOS 27 simulator (tools/calibrate.py)
-      params: {frost: 28.0, refraction: 24.0, depth: 36.0, fillStrength: 0.1, saturation: 1.25, brightness: 1.06, glare: 1.2, rimWidth: 1.4, light: {intensity: 13.0}},
+      params: {frost: 28.0, refraction: 24.0, depth: 36.0, fillStrength: 0.1, saturation: 1.25, brightness: 1.06, glare: 0, rimWidth: 1.4, light: {intensity: 13.0}},
       fills: [['luminosity', '#1a1a1a', 0.7], ['luminosity', '#1a1a1a', 0.9], ['lighten', '#1a1a1a', 1]],
-      inner: HI(0.102), rim: RIM(0.651, 0.651), shadow: [0.45, 48, 0, 8],
+      inner: HI(0.102), rim: RIM(0.651, 0.651), shadow: [0.08, 48, 0, 8],
     },
   },
   // Buttons, tab bars, toolbars ("Liquid Glass - Regular - Small").
