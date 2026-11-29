@@ -38,7 +38,7 @@ const CSS = `
 .lg-tabbar button{flex:1;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8px;padding:0 0 3.2px;border:0;background:none;font:inherit;color:#0d0d0d;mix-blend-mode:multiply;cursor:pointer}
 .lg-dark .lg-tabbar button{color:#fff;mix-blend-mode:normal}
 .lg-tabbar button.lg-sel{color:#0088ff;mix-blend-mode:normal}\n.lg-dark .lg-tabbar button.lg-sel{color:#18a5ff}
-.lg-tabbar .lg-tabpill{position:absolute;top:4px;bottom:4px;left:10px;border-radius:27px;-webkit-backdrop-filter:brightness(.798) contrast(1.423);backdrop-filter:brightness(.798) contrast(1.423);isolation:isolate}\n.lg-dark .lg-tabbar .lg-tabpill{-webkit-backdrop-filter:brightness(.764) contrast(1.167) saturate(1.3);backdrop-filter:brightness(.764) contrast(1.167) saturate(1.3)}
+.lg-tabbar .lg-tabpill{position:absolute;top:4px;bottom:4px;left:10.7px;border-radius:27px;-webkit-backdrop-filter:brightness(.798) contrast(1.423);backdrop-filter:brightness(.798) contrast(1.423);isolation:isolate}\n.lg-dark .lg-tabbar .lg-tabpill{-webkit-backdrop-filter:brightness(.764) contrast(1.167) saturate(1.3);backdrop-filter:brightness(.764) contrast(1.167) saturate(1.3)}
 `;
 let styled = false;
 function style() {
@@ -106,6 +106,14 @@ const SLIDER_INERTIA = { k: 0.00412, period: 0.5949, zeta: 0.4672, delay: 0.0899
 const TOGGLE_PRESS = { response: 0.2703, damping: 0.6284, v0: 17.39, snap: true };
 const SEG_PRESS = { response: 0.2877, damping: 0.9437, v0: 9.1 };
 // Release (t-sg-*, size as sqrt(w h)): resp .277, z .941, v0 -5.3, ~20 ms late; rms .005 over 4 runs.
+const TAB_PRESS = { response: 0.3278, damping: 0.7291, v0: 1.37, h: { response: 0.2222, damping: 1.12, v0: 0, delay: 0.015 } };
+const TAB_RELEASE = { response: 0.2492, damping: 1.0185, v0: 0, delay: 0.033, h: { response: 0.2824, damping: 0.8603, v0: -1.98, delay: 0.025 } };
+const TAB_BAR_PRESS = { response: 0.3131, damping: 0.6276, v0: -1.18 };
+const TAB_BAR_RELEASE = { response: 0.3612, damping: 0.6086, v0: -1.14, delay: 0.027 };
+// Drag follow: tab lens resp .123 z 1.49, 29 ms latency, x1.0585 the finger on screen (incl. the bar's own x1.039);
+// segmented pill resp .121 z 1.76, x1.065.
+const TAB_FOLLOW = { response: 0.1232, damping: 1.4865, delay: 0.0292, gain: 1.0585 / 1.0393 };
+const SEG_FOLLOW = { response: 0.1206, damping: 1.7576, delay: 0, gain: 1.065 };
 const SEG_RELEASE = { response: 0.2768, damping: 0.9411, v0: -5.3 };
 const SLIDER_PRESS = { response: 0.264, damping: 0.6463, v0: 17.7, snap: true, land: true };
 // Release (60 ms tap): shrink starts no earlier than 0.219 s after touch-down, then spring 0.488 s / 0.70, 4.8% undershoot.
@@ -416,6 +424,7 @@ class Selector {
         dragging = true; moved = false; x0 = e.clientX; hit = i;
         // iOS: the lens reaches a pressed item ~70 ms after touch-down (out/fx/n-press.mp4)
         if (i !== Math.round(this.pos)) this._go(i, 75);
+        this._f0 = this._float(e.clientX); this._f0p = i; this._ftg = i;
         this._press(true);
         this._touch?.(e);
         this.jelly.track(e.clientX, e.clientY);
@@ -427,14 +436,16 @@ class Selector {
         if (!moved && Math.abs(e.clientX - x0) < 4) return;
         moved = true;
         this._tok++;
-        const f = this._float(e.clientX), n = this.buttons.length - 1;
-        this._place(clamp(f, 0, n));
+        const n = this.buttons.length - 1, F = o.follow;
+        const f = F ? this._f0p + F.gain * (this._float(e.clientX) - this._f0) : this._float(e.clientX);
+        if (F) this._follow(clamp(f, 0, n)); else this._place(clamp(f, 0, n));
         const w = (this.el.clientWidth - this._pad * 2) / this.buttons.length;
         this.jelly.pull((f < 0 ? f : f > n ? f - n : 0) * w, 0);
       },
       up: (e) => {
         this.jelly.release();
-        this.select(moved ? Math.round(this.pos) : hit, true);
+        this._fl = false;
+        this.select(moved ? Math.round(o.follow ? this._ftg : this.pos) : hit, true);
         this._press(false);
       },
     }, this._ac.signal);
@@ -476,7 +487,27 @@ class Selector {
     this._go(i);
     if (emit) this.o.onChange?.(i);
   }
+  // o.follow (iOS 27 t-tb-r-slow, t-sg-r-slow): while dragged the lens chases the finger through an overdamped
+  // spring after a short latency, moving `gain` x the finger (fit rms 0.3 pt on the tab bar).
+  _follow(x) {
+    const F = this.o.follow, now = performance.now();
+    (this._fq ||= []).push({ t: now + (F.delay ?? 0) * 1000, x });
+    if (this._fl) return;
+    this._fl = true; this._fp = this.pos; this._fv = 0;
+    const om = 2 * Math.PI / F.response;
+    let last = now;
+    const step = (t) => {
+      if (!this._fl || this._dead) { this._fq = []; return; }
+      while (this._fq.length && this._fq[0].t <= t) this._ftg = this._fq.shift().x;
+      let h = Math.min((t - last) / 1000, 0.05); last = t;
+      while (h > 0) { const q = Math.min(h, 1 / 480); this._fv += (om * om * (this._ftg - this._fp) - 2 * F.damping * om * this._fv) * q; this._fp += this._fv * q; h -= q; }
+      this._place(this._fp);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
   _go(i, dur = 320) {
+    this._fl = false;
     const from = this.pos;
     if (from === i) return;
     const start = performance.now();
@@ -500,7 +531,7 @@ export class GlassSegmented extends Selector {
     // x1.23 wide and x1.56 tall, with the labels under it at their normal size.
     // Its rim samples outward (a narrow ~8 pt band folding in what lies up to ~10 pt beyond the edge, darkened) and the
     // label rides ~2 pt up while held; the background inside shows ~3% wider and ~2 pt lower.
-    super(node, { magnify: 1, lift: 0, refractRow: true, ...o }, 'lg-seg', 'lg-pill', {
+    super(node, { magnify: 1, lift: 0, refractRow: true, follow: SEG_FOLLOW, ...o }, 'lg-seg', 'lg-pill', {
       variant: 'knob', opacity: 0, refraction: -70, lens: { aMax: -3, aK: 1, b0: 6, bK: 0, zoom: 0.03, dy: -2 },
       inner: [{ mode: 'multiply', color: [0.7, 0.7, 0.7], offset: [0, 0], blur: 10, spread: 0 }], lensDispersion: 0.6, ...o.glass
     });
@@ -522,7 +553,7 @@ export class GlassTabBar extends Selector {
     // overhangs the bar and shows the tab ~1.25x magnified; the bar itself grows ~3% with its content.
     // The lens shows the rendered bar under it unblurred and untoned (the bar's reflected rim text stays
     // sharp inside it, out/stop/tab2.mp4 held frame), with a narrow refracting rim.
-    super(node, { magnify: 1.161, refractRow: true, ...o }, 'lg-tabbar', 'lg-tabpill', {
+    super(node, { magnify: 1.161, refractRow: true, follow: TAB_FOLLOW, ...o }, 'lg-tabbar', 'lg-tabpill', {
       variant: 'small', opacity: 0, scheme: o.scheme ?? 'light', blur: 0, tone: { small: IDENTITY9, large: IDENTITY9, sat: 1 }, lensDispersion: 0.6,
       // iOS held lens rim shows what is just outside it squeezed in (bar bottom line loops into the bottom rim,
       // page red above the bar into the top rim): negative A samples outward. Fit to out/fx/nh-4.png (held Radio).
@@ -536,7 +567,13 @@ export class GlassTabBar extends Selector {
     // iOS 27 (out/stop/tab2.mp4): held lens 73.7 pt tall; ~0.28 s after the press it pops to 83 pt
     // (peak at 0.48 s, back by 0.85 s, no undershoot); a quick tap ends before the pop. After a drag
     // stops it pops again (~+7%, peak ~0.45 s after the stop).
-    this.jelly.configure({ pop: { delay: 0.28, rise: 0.2, fall: 0.37, amp: 0.126, stopDelay: 0.25, stopAmp: 0.067 }, pullMax: 10, pullShift: 1, pullStretch: 0 });
+    // iOS 27 layer dumps (t-tb-hold, t-tb-up): lens 98x54 -> 118.48x72.75; width resp .328 z .729 v0 1.4, height overdamped
+    // (.222, z 1.12) and ~55 ms later, no pop while held. Release: width .249 z 1.02, height .282 z .86 (~30 ms late).
+    // Bar 360x62 -> x1.039 both axes (.313, z .628), back with .361 z .609 (~27 ms late). Fit max err < 0.025.
+    // Motion strain is inertial (t-tb-r-fast/slow): ln(w/w_held) kicked by lens velocity changes, k .00266, period .905,
+    // z .57, ~0.1 s late, ln h = -1.68 ln w (fit rms .004). Steady motion barely stretches; stopping squashes.
+    this.jelly.configure({ press: TAB_PRESS, release: TAB_RELEASE, stretch: 0, inertia: { k: 0.00266, period: 0.9054, zeta: 0.5696, delay: 0.1, max: 0.12, log: true, ky: 1.68 }, pullMax: 10, pullShift: 1, pullStretch: 0 });
+    this.barJelly.configure({ press: TAB_BAR_PRESS, release: TAB_BAR_RELEASE });
   }
   _touch(e) {
     this.barJelly.touch(e.clientX, e.clientY);
@@ -546,17 +583,15 @@ export class GlassTabBar extends Selector {
   }
   // iOS 27 bar: items inset 10.7 pt from the ends (item pitch 84.65 pt from glyph centres), the selection capsule overhangs its item by 6 pt.
   get _pad() { return 10.7; }
-  get _pillOut() { return 6; }
+  get _pillOut() { return 6.675; }
   _press(v) {
     this._lift(v);
     this.pill.classList.toggle('lg-on', v);
     // held lens 113 x 73.7 pt (tab2/tab3.mp4: chord of the cap above the bar + bbox height), incl. the bar's own x1.03
     // iOS (out/fx/n-press.mp4): the lens is gone ~0.15 s after release, the capsule settles by ~0.23 s
     Object.assign(this.jelly.opacity, springFromResponse(v ? 0.3 : 0.12, v ? 0.7 : 1));
-    this.jelly.press(v ? 1.164 : 1, v ? 1 : 0, 1.1315);
-    this.barJelly?.press(v ? 1.042 : 1);
+    this.jelly.press(v ? 118.48 / 98 : 1, v ? 1 : 0, (72.75 / 54) / (118.48 / 98));
+    this.barJelly?.press(v ? 1.0393 : 1);
     if (!v) this.barJelly?.release();
-    // iOS: lens and bar are back to rest size ~0.15 s after release (no wobble)
-    if (!v) for (const k of [this.jelly, this.barJelly]) if (k) Object.assign(k.scale, springFromResponse(0.15, 1));
   }
 }

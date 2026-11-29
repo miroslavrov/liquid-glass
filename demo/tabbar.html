@@ -5,7 +5,7 @@
 <style>
   html, body { margin: 0; width: 402px; height: 874px; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
   #bg { position: fixed; inset: 0; width: 402px; height: 874px; background-size: 402px 874px; image-rendering: pixelated; }
-  #tabs { position: absolute; left: 20.7px; right: 21.3px; bottom: 21px; }
+  #tabs { position: absolute; left: 21px; right: 21px; bottom: 21px; }
 </style>
 <div id="bg"></div>
 <div id="tabs"></div>
@@ -26,7 +26,7 @@ const ICONS = {
   radio: svg('<circle cx="-.5" cy="-.8" r="1.9"/><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M-4.81 -4.68A5.8 5.8 0 0 0 -4.81 3.08M3.81 -4.68A5.8 5.8 0 0 1 3.81 3.08M-7.78 -7.36A9.8 9.8 0 0 0 -7.78 5.76M6.78 -7.36A9.8 9.8 0 0 1 6.78 5.76M-10.76 -10.03A13.8 13.8 0 0 0 -10.76 8.43M9.76 -10.03A13.8 13.8 0 0 1 9.76 8.43"/></g>', 0.85),
   search: svg('<circle cx="-4.2" cy="-2.5" r="8.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M1.6 3.3 7.9 8.9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>', 2.3),
 };
-new GlassTabBar(document.getElementById('tabs'), { barGlass: q.has('bar') ? JSON.parse(q.get('bar')) : q.has('blur') ? { blur: +q.get('blur') } : {}, glass: q.has('lens') ? JSON.parse(q.get('lens')) : {}, scheme: q.get('dark') ? 'dark' : 'light', items: [
+window.tabs = new GlassTabBar(document.getElementById('tabs'), { barGlass: q.has('bar') ? JSON.parse(q.get('bar')) : q.has('blur') ? { blur: +q.get('blur') } : {}, glass: q.has('lens') ? JSON.parse(q.get('lens')) : {}, scheme: q.get('dark') ? 'dark' : 'light', items: [
   { html: ICONS.home + 'Home' },
   { html: ICONS.grid + 'Browse' },
   { html: ICONS.radio + 'Radio' },

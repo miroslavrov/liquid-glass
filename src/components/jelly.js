@@ -21,6 +21,8 @@ export class Jelly {
     const firm = springFromResponse(0.3, 0.7);
     this.sx = new Spring(1, wobble);
     this.sy = new Spring(1, wobble);
+    // o.press.h: the lens height has its own spring (iOS tab lens: width underdamped, height overdamped and later)
+    this.hs = new Spring(1, springFromResponse(0.3, 1));
     this.x = new Spring(0, wobble);
     this.y = new Spring(0, wobble);
     this.scale = new Spring(1, firm);
@@ -114,6 +116,17 @@ export class Jelly {
   // `aspect` > 1 grows the pressed shape more vertically (iOS tab lens: x1.22 wide, x1.33 tall).
   press(scale = 1, opacity, aspect = 1) {
     this._aspect = scale > 1 ? aspect : 1;
+    const ps0 = this.o.press, now = performance.now();
+    this._hsOn = !!ps0?.h;
+    if (this._hsOn) {
+      const H = scale > 1 || !this.o.release?.h ? ps0.h : this.o.release.h, tgt = scale > 1 ? scale * aspect : 1;
+      this._aspect = 1;
+      Object.assign(this.hs, springFromResponse(H.response, H.damping));
+      this.hs.velocity = (H.v0 ?? 0) * (tgt - this.hs.value);
+      this.hs.target = tgt;
+      this._hsAt = now + (H.delay ?? 0) * 1000;
+    }
+    this._scAt = 0;
     // iOS: grows critically-ish (~0.3 s), springs back underdamped (~24% of the step undershoot)
     const ps = this.o.press;
     if (ps && scale > 1 && scale >= this.scale.target) {
@@ -128,6 +141,7 @@ export class Jelly {
       if (scale < this.scale.target && rl) {
         Object.assign(this.scale, springFromResponse(rl.response, rl.damping));
         this.scale.velocity = -(rl.v0 ?? 0) * (this.scale.value - scale);
+        this._scAt = now + (rl.delay ?? 0) * 1000;
       } else Object.assign(this.scale, scale >= this.scale.target ? springFromResponse(0.35, 0.85) : springFromResponse(0.4, 0.41));
     }
     this.scale.target = scale;
@@ -172,7 +186,11 @@ export class Jelly {
     const clampLag = (v) => Math.max(-o.maxLag, Math.min(o.maxLag, -v * o.lag));
     this.x.target = clampLag(this.vx) + this._pull.x * o.pullShift;
     this.y.target = clampLag(this.vy) + this._pull.y * o.pullShift;
-    for (const k of ['sx', 'sy', 'x', 'y', 'scale', 'opacity', 'glow']) this[k].step(dt);
+    const tn = performance.now();
+    for (const k of ['sx', 'sy', 'x', 'y', 'opacity', 'glow']) this[k].step(dt);
+    if (tn >= (this._scAt || 0)) this.scale.step(dt);
+    if (this._hsOn && tn >= (this._hsAt || 0)) this.hs.step(dt);
+    const hy = this._hsOn ? this.hs.value / Math.max(this.scale.value, 1e-3) : 1;
     // o.press.land: iOS lift overshoots once, then lands exactly on its size on the way back (no undershoot)
     if (this._land != null) {
       const e = this.scale.value - this.scale.target;
@@ -215,17 +233,17 @@ export class Jelly {
     this.glass.options.opacity = Math.max(0, Math.min(1, this.opacity.value));
     if (o.content) {
       const sc = this.scale.value;
-      el.style.transform = `translate(${this.x.value}px,${this.y.value}px) scale(${this.sx.value * sc},${this.sy.value * sc * py})`;
+      el.style.transform = `translate(${this.x.value}px,${this.y.value}px) scale(${this.sx.value * sc},${this.sy.value * sc * py * hy})`;
       this.glass.setDeform({ sx: 1, sy: 1, x: 0, y: 0, scale: 1 });
     } else {
       const w = el.offsetWidth * this.scale.value * this.sx.value;
       // In.log: strain is ln(w/w0) with the area kept (iOS lens: ln sy = -1.02 ln sx)
-      this.ssx = In?.log ? Math.exp(ss) : 1 + ss; this.ssy = In?.log ? Math.exp(-ss) : 1 - ss;
+      this.ssx = In?.log ? Math.exp(ss) : 1 + ss; this.ssy = In?.log ? Math.exp(-(In.ky ?? 1) * ss) : 1 - ss;
       this.ss = ss; this.sdx = -st.dir * (this.ssx - 1) * w / 2;
-      this.glass.setDeform({ sx: this.sx.value * this.ssx, sy: this.sy.value * this.ssy * py, x: this.x.value + this.sdx, y: this.y.value, scale: this.scale.value });
+      this.glass.setDeform({ sx: this.sx.value * this.ssx, sy: this.sy.value * this.ssy * py * hy, x: this.x.value + this.sdx, y: this.y.value, scale: this.scale.value });
     }
     this.onFrame?.(this);
-    const settled = sp < 0.5 && !this._pop && !this._fq?.length && (!In || (st.s === 0 && st.v === 0 && st.vel === 0)) && ['sx', 'sy', 'x', 'y', 'scale', 'opacity', 'glow'].every((k) => this[k].settled);
+    const settled = sp < 0.5 && !this._pop && tn >= (this._scAt || 0) && (!this._hsOn || (tn >= (this._hsAt || 0) && this.hs.settled)) && !this._fq?.length && (!In || (st.s === 0 && st.v === 0 && st.vel === 0)) && ['sx', 'sy', 'x', 'y', 'scale', 'opacity', 'glow'].every((k) => this[k].settled);
     if (settled) this._stop = null;
     return !settled;
   }
