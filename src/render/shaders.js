@@ -113,7 +113,7 @@ uniform float uGlare;
 uniform vec4 uShadow;
 uniform float uOpacity;
 uniform vec4 uLens;        // measured lens: A, b (screen px), exponent, enabled
-uniform float uLut[5];     // measured tone curve on luma
+uniform float uLut[9];     // measured tone curve on luma, inputs 0, 1/8 .. 1
 uniform float uLutSat;
 uniform vec3 uLensZ;       // measured lens interior: zoom - 1, shift x, shift y (screen px)
 uniform vec2 uRimBlur;     // measured lens: footprint along the normal at the edge (px), falloff exponent
@@ -270,8 +270,8 @@ void main() {
 
   if (uLens.w > 0.5) {
     float Y = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    float x = clamp(Y, 0.0, 1.0) * 4.0;
-    int i = int(min(floor(x), 3.0));
+    float x = clamp(Y, 0.0, 1.0) * 8.0;
+    int i = int(min(floor(x), 7.0));
     float Yo = mix(uLut[i], uLut[i + 1], x - float(i));
     c = clamp(Yo + (c - Y) * uLutSat, 0.0, 1.0);
   } else {
