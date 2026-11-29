@@ -26,6 +26,9 @@ window.menu = new GlassMenu(document.getElementById('m'), {
   scheme: dark ? 'dark' : 'light',
   glass: over.glass,
   dropBlur: over.dropBlur,
+  dx: over.dx,
+  dy: over.dy,
+  tune: over.tune,
   items: [
     { label: 'Copy', icon: I('<path d="M7 5V3.5A1.5 1.5 0 0 1 8.5 2h4l4 4v8.5a1.5 1.5 0 0 1-1.5 1.5H13"/><rect x="3" y="6" width="10" height="12.5" rx="1.5"/>') },
     { label: 'Duplicate', icon: I('<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M12 9.5v5M9.5 12h5"/>') },

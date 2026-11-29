@@ -1,4 +1,4 @@
-import { VERT, COPY, BLUR, GLASS, PLACE } from './shaders.js';
+import { VERT, COPY, BLUR, GLASS, PLACE, AP_DS, AP_K } from './shaders.js';
 
 function compile(gl, type, src) {
   const s = gl.createShader(type);
@@ -66,6 +66,8 @@ export class GLRenderer {
     this.blur = program(gl, BLUR);
     this.glass = program(gl, GLASS);
     this.place = program(gl, PLACE);
+    this.apds = program(gl, AP_DS);
+    this.apk = program(gl, AP_K);
     this.atlas = new Target(gl);
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -231,15 +233,68 @@ export class GLRenderer {
     }
   }
 
+  // iOS 27 glass source: a pyramid with 8/3 pt texels. Level 0 is a 4x4 px box per texel followed by
+  // the 13-tap kernel; each mip applies the same kernel to the level above it.
+  _apPyramid(e, region) {
+    const gl = this.gl, T = 8 / 3, N = 6;
+    const w0 = Math.max(1, Math.round(region.w / T)), h0 = Math.max(1, Math.round(region.h / T));
+    const P = (this.apP ||= { tex: gl.createTexture(), fbo: gl.createFramebuffer(), b: new Target(gl), w: 0, h: 0 });
+    const lw = (k) => Math.max(1, w0 >> k), lh = (k) => Math.max(1, h0 >> k);
+    gl.bindTexture(gl.TEXTURE_2D, P.tex);
+    if (P.w !== w0 || P.h !== h0) {
+      for (let k = 0; k < N; k++) gl.texImage2D(gl.TEXTURE_2D, k, gl.RGBA8, lw(k), lh(k), 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      P.w = w0;
+      P.h = h0;
+    }
+    P.b.ensure(w0, h0);
+    const px = 1 / (devicePixelRatio || 1);
+    gl.bindTexture(gl.TEXTURE_2D, e.t.tex);
+    this.draw(this.apds, P.b, w0, h0, (u) => {
+      gl.uniform1i(u.uTex, 0);
+      gl.uniform2f(u.uScale, e.fx, e.fy);
+      gl.uniform2f(u.uOff, (px * e.fx) / region.w, (px * e.fy) / region.h);
+    });
+    const level = (k) => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, P.fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, P.tex, k);
+      return { fbo: P.fbo, h: lh(k) };
+    };
+    gl.bindTexture(gl.TEXTURE_2D, P.b.tex);
+    this.draw(this.apk, level(0), w0, h0, (u) => {
+      gl.uniform1i(u.uTex, 0);
+      gl.uniform2f(u.uScale, w0 / P.b.w, h0 / P.b.h);
+      gl.uniform2f(u.uTexel, 1 / P.b.w, 1 / P.b.h);
+    });
+    for (let k = 1; k < N; k++) {
+      gl.bindTexture(gl.TEXTURE_2D, P.tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, k - 1);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, k);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      this.draw(this.apk, level(k), lw(k), lh(k), (u) => {
+        gl.uniform1i(u.uTex, 0);
+        gl.uniform2f(u.uScale, 1, 1);
+        gl.uniform2f(u.uTexel, 1 / lw(k - 1), 1 / lh(k - 1));
+      });
+    }
+    gl.bindTexture(gl.TEXTURE_2D, P.tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, 0);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, N - 1);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    return P;
+  }
+
   // Backdrop for a glass that sits on top of other glass: the backdrop plus every finished
   // glass below it (painted this frame), blurred with this glass's sigma.
   compose(j, below) {
     const gl = this.gl;
     const blur = j.blur;
     // overlays (the tab lens row) are shown magnified, so keep them at full device resolution
-    const dpr = j.overlay ? (devicePixelRatio || 1) * 1.5 : Math.min(devicePixelRatio || 1, 2);
+    const dpr = j.mips ? devicePixelRatio || 1 : j.overlay ? (devicePixelRatio || 1) * 1.5 : Math.min(devicePixelRatio || 1, 2);
     const scale = dpr * Math.max(0.2, Math.min(1, 2.5 / Math.max(blur, 1e-3)));
-    const m = 64 + blur * 3;
+    const m = j.mips ? 128 : 64 + blur * 3;
     const [ox, oy] = j.uniforms.uCanvasOrigin, [cw, ch] = j.uniforms.uCanvasSize;
     const region = { x: ox - m, y: oy - m, w: cw + m * 2, h: ch + m * 2 };
     const e = (this.comp ||= { t: new Target(gl), tmp: new Target(gl) });
@@ -282,7 +337,8 @@ export class GLRenderer {
     };
     if (ov?.layer.ready && !ov.afterBlur && !ov.post) drawOverlay();
     gl.disable(gl.BLEND);
-    this._blur(e, rw, rh, blur * (rw / region.w));
+    e.ap = j.mips ? this._apPyramid(e, region) : null;
+    if (!j.mips) this._blur(e, rw, rh, blur * (rw / region.w));
     if (ov?.layer.ready && ov.afterBlur && !ov.post) { gl.enable(gl.BLEND); drawOverlay(); gl.disable(gl.BLEND); }
     return e;
   }
@@ -325,7 +381,7 @@ export class GLRenderer {
     const done = [];
     for (const j of jobs) {
       const below = j.isolate ? [] : done.filter((i) => i.backdrop === j.backdrop && !(j.group && i.group === j.group) && over(i, j));
-      const e = below.length || (j.overlay?.layer.ready && !j.overlay.post) ? this.compose(j, below) : this.layer(j.backdrop, j.blur);
+      const e = below.length || j.mips || (j.overlay?.layer.ready && !j.overlay.post) ? this.compose(j, below) : this.layer(j.backdrop, j.blur);
       const ct = !below.length && j.backdrop.content?.ready ? j.backdrop.content : null;
       const ce = ct && this.contentLayer(ct, j.blur);
       const cr = ct && ct.rect();
@@ -355,7 +411,7 @@ export class GLRenderer {
         po.layer.used = true;
       }
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, e.t.tex);
+      gl.bindTexture(gl.TEXTURE_2D, e.ap ? e.ap.tex : e.t.tex);
       this.draw(this.glass, this.atlas, j.out.w, j.out.h, (u) => {
         gl.uniform1i(u.uTex, 0);
         gl.uniform1i(u.uPost, 4);
@@ -365,7 +421,7 @@ export class GLRenderer {
         if (ce) gl.uniform4f(u.uContRect, cr.x + ce.region.x, cr.y + ce.region.y, ce.region.w, ce.region.h);
         gl.uniform3f(u.uContF, ce ? ce.fx : 0, ce ? ce.fy : 0, ce ? 1 : 0);
         // region rect maps to [0,fx]x[1-fy,1] of the blur target
-        gl.uniform4f(u.uRegion, region.x, region.y, region.w / fx, region.h / fy);
+        gl.uniform4f(u.uRegion, region.x, region.y, e.ap ? region.w : region.w / fx, e.ap ? region.h : region.h / fy);
         gl.uniform1i(u.uTexS, es ? 2 : 0);
         gl.uniform1i(u.uContS, ces ? 3 : 1);
         if (es) gl.uniform4f(u.uRegionS, es.region.x, es.region.y, es.region.w / es.fx, es.region.h / es.fy);
@@ -383,6 +439,7 @@ export class GLRenderer {
           else gl.uniform4fv(loc, v);
         }
         if (!es && u.uSharp) gl.uniform4f(u.uSharp, 0, 0, 0, 0);
+        if (u.uApLod) gl.uniform1f(u.uApLod, 0);
       }, j.x, j.y);
     }
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.atlas.fbo);
