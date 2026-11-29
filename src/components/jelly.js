@@ -101,7 +101,13 @@ export class Jelly {
   press(scale = 1, opacity, aspect = 1) {
     this._aspect = scale > 1 ? aspect : 1;
     // iOS: grows critically-ish (~0.3 s), springs back underdamped (~24% of the step undershoot)
-    Object.assign(this.scale, scale >= this.scale.target ? springFromResponse(0.35, 0.85) : springFromResponse(0.4, 0.41));
+    const ps = this.o.press;
+    if (ps && scale > 1 && scale >= this.scale.target) {
+      // o.press: { response, damping, v0 (step fractions / s at touch-down), snap (opacity jumps) }
+      Object.assign(this.scale, springFromResponse(ps.response, ps.damping));
+      this.scale.velocity = ps.v0 * (scale - this.scale.value);
+      if (ps.snap && opacity != null) this.opacity.set(opacity);
+    } else Object.assign(this.scale, scale >= this.scale.target ? springFromResponse(0.35, 0.85) : springFromResponse(0.4, 0.41));
     this.scale.target = scale;
     if (opacity != null) this.opacity.target = opacity;
     this._pop = scale > 1 && this.o.pop ? { t0: performance.now() + this.o.pop.delay * 1000, amp: this.o.pop.amp } : null;
