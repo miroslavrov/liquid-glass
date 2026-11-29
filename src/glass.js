@@ -354,7 +354,7 @@ export class Glass {
       const tone = this.options.tone ?? ms.tone;
       const sm = lut9(tone.small), lg = lut9(tone.large);
       U.uLut = sm.map((v, i) => (v + (lg[i] - v) * t) / 255);
-      U.uLutSat = tone.sat;
+      U.uLutSat = this.options.toneSat ?? tone.sat;
       U.uDispersion = this.options.lensDispersion ?? 0;
     } else {
       U.uLens = [0, 1, 3, 0];
