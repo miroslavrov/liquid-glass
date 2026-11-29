@@ -382,7 +382,7 @@ export class Glass {
     }
 
     this._scr = [origin[0], origin[1], csize[0], csize[1]];
-    gl.render({ backdrop: bd, blur, sharp: shp ? shp[2] * k : 0, isolate: !!this.options.isolate, out: { w: pxW, h: pxH }, ctx: this.ctx, uniforms: U, el: this.el });
+    gl.render({ backdrop: bd, blur, sharp: shp ? shp[2] * k : 0, isolate: !!this.options.isolate, overlay: this.options.overlay, out: { w: pxW, h: pxH }, ctx: this.ctx, uniforms: U, el: this.el });
   }
 
   // SVG path for the current shape, handy for clip-path on content layers.

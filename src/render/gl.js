@@ -264,6 +264,20 @@ export class GLRenderer {
         gl.uniform2f(u.uAtlasSize, this.atlas.w, this.atlas.h);
       });
     }
+    // content that sits between the glass below and this glass (e.g. the selected-style tab row under the tab lens)
+    const ov = j.overlay;
+    if (ov?.layer.ready) {
+      const r = ov.rect();
+      gl.bindTexture(gl.TEXTURE_2D, this.texture(ov.layer));
+      this.draw(this.place, e.t, rw, rh, (u) => {
+        gl.uniform1i(u.uTex, 0);
+        gl.uniform4f(u.uRegion, region.x, region.y, region.w, region.h);
+        gl.uniform4f(u.uJob, r.x, r.y, r.w, r.h);
+        gl.uniform4f(u.uAtlas, 0, 1, 1, -1);
+        gl.uniform2f(u.uAtlasSize, 1, 1);
+      });
+      ov.layer.used = true;
+    }
     gl.disable(gl.BLEND);
     this._blur(e, rw, rh, blur * (rw / region.w));
     return e;
