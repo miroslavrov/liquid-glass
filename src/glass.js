@@ -318,7 +318,7 @@ export class Glass {
       const size = Math.min(lw, lh);
       const L = ms.lens;
       const t = Math.min(1, Math.max(0, (size - 60) / 90));
-      U.uLens = [Math.min(L.aMax, L.aK * size) * k * ms.gain, Math.min(L.bMax, L.b0 + L.bK * size) * k, 3, 1];
+      U.uLens = [Math.min(L.aMax, L.aK * size) * k * ms.gain, Math.min(L.bMax, L.b0 + L.bK * size) * k, L.pow ?? 3, 1];
       U.uLensZ = [L.zoom ?? 0, (L.dx ?? 0) * k, (L.dy ?? 0) * k];
       U.uLut = ms.tone.small.map((v, i) => (v + (ms.tone.large[i] - v) * t) / 255);
       U.uLutSat = ms.tone.sat;
