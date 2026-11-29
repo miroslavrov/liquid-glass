@@ -347,6 +347,7 @@ export class Glass {
       const t = Math.min(1, Math.max(0, (size - 60) / 60)); // probe flats: large curve reached by ~120 pt
       U.uLens = [Math.min(L.aMax, L.aK * size) * k * ms.gain, Math.min(L.bMax, L.b0 + L.bK * size) * k, L.pow ?? 3, 1];
       U.uLensZ = [L.zoom ?? 0, (L.dx ?? 0) * k, (L.dy ?? 0) * k];
+      U.uLensB = L.bottom ?? 1;
       U.uRimBlur = [(L.edgeBlur?.[0] ?? 0) * k, L.edgeBlur?.[1] ?? 2];
       const tone = this.options.tone ?? ms.tone;
       const sm = lut9(tone.small), lg = lut9(tone.large);
@@ -356,6 +357,7 @@ export class Glass {
     } else {
       U.uLens = [0, 1, 3, 0];
       U.uLensZ = [0, 0, 0];
+      U.uLensB = 1;
       U.uRimBlur = [0, 2];
     }
     let shp = this.options.sharp;
