@@ -102,7 +102,7 @@ export function iosMenuOpen(T, b, t, radius = IOS_RADIUS, press = 1) {
   const lr = Math.min(W / 2 + (radius - W / 2) * springStep(T - 0.0704, 0.35, 0.7496, -29.39), W / 2, lh / 2);
   // the vertical position also takes a kick (fit rms 1.1 pt)
   const ky = S + 17.44 * springImpulse(T - 0.0683, 0.39, 0.6326);
-  const panel = { cx: bc[0] + (pc[0] - bc[0]) * S, cy: bc[1] + (pc[1] - bc[1]) * ky, hw: (s * W) / 2, hh: (s * lh) / 2, radius: s * lr };
+  const panel = { cx: bc[0] + (pc[0] - bc[0]) * S, cy: bc[1] + (pc[1] - bc[1]) * ky, hw: (s * W) / 2, hh: (s * lh) / 2, radius: s * lr, lw: W, lh };
   // `b` is the pressed button; the pivot leaves it as a capsule, becomes a circle and shrinks to 0.25
   const ps = 1 + (0.248 / press - 1) * S, plw = bw + (bh - bw) * springStep(T - 0.0268, 0.2117, 1.2664, -7.03);
   const pivot = { cx: bc[0] + 0.243 * (pc[0] - bc[0]) * S, cy: bc[1] + 0.243 * (pc[1] - bc[1]) * S, hw: (ps * plw) / 2, hh: (ps * bh) / 2, radius: (ps * bh) / 2 };
@@ -252,7 +252,8 @@ export class GlassMenu {
 
   _apply() {
     const done = this._applyShape();
-    const p = this.panel, e = this.glass.options.elements?.[0], w = e ? 2 * e.hw : p.offsetWidth, h = e ? 2 * e.hh : p.offsetHeight;
+    // iOS sizes the depth-dependent inputs by the element's unscaled bounds while the field stays in screen points
+    const p = this.panel, e = this._ios && this._local, w = e ? e[0] : p.offsetWidth, h = e ? e[1] : p.offsetHeight;
     this.glass.set({ apple: appleMenu(w, h, !!this.panel.closest('.lg-dark')) });
     return done;
   }
@@ -312,6 +313,7 @@ export class GlassMenu {
     p.style.visibility = started ? '' : 'hidden';
     this.el.style.visibility = started ? 'hidden' : '';
     const m = iosMenuOpen(tt + MORPH_LEAD, this._pb, this._to, IOS_RADIUS, this._pb.ps), a = m.panel, q = m.pivot;
+    this._local = [a.lw, a.lh];
     // the DOM box covers both elements; the glass draws their union
     const l = Math.min(a.cx - a.hw, q.cx - q.hw), t = Math.min(a.cy - a.hh, q.cy - q.hh);
     const r = Math.max(a.cx + a.hw, q.cx + q.hw), btm = Math.max(a.cy + a.hh, q.cy + q.hh);
