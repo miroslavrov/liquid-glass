@@ -1,16 +1,17 @@
 import { Spring, springFromResponse } from '../core/spring.js';
 import { schedule } from '../core/scheduler.js';
 
-// Velocity-driven squash & stretch. Slow drags barely deform the shape; fast flicks
-// stretch it along the motion and the under-damped springs wobble it back on release.
-// pull() adds the iOS press-and-drag behaviour: the shape leans toward the finger with
-// rubber-band resistance, elongating along the pull and thinning across it.
+// Press / drag response tuned frame by frame against iOS 27 (reference/shots/button-press.mp4):
+// a held glass button grows ~1.2x in ~0.3 s together with its content, follows the finger
+// by only a couple of points, and on release springs back with ~5% undershoot.
+// Velocity stretch is kept tiny; pull() adds rubber-band lean when dragged past an edge.
+// content: true moves/scales the whole element (label, icons) instead of only the glass.
 export class Jelly {
   constructor(glass, o = {}) {
     this.glass = glass;
-    this.o = { response: 0.42, damping: 0.48, stretch: 0.0011, maxStretch: 0.32, lag: 0.012, maxLag: 10, pullMax: 14, pullShift: 0.75, pullStretch: 0.9, ...o };
+    this.o = { response: 0.3, damping: 0.7, stretch: 0.00012, maxStretch: 0.06, lag: 0.002, maxLag: 2, pullMax: 4, pullShift: 0.5, pullStretch: 0.3, content: false, ...o };
     const wobble = springFromResponse(this.o.response, this.o.damping);
-    const firm = springFromResponse(0.3, 0.72);
+    const firm = springFromResponse(0.3, 0.7);
     this.sx = new Spring(1, wobble);
     this.sy = new Spring(1, wobble);
     this.x = new Spring(0, wobble);
@@ -69,6 +70,8 @@ export class Jelly {
   }
 
   press(scale = 1, opacity) {
+    // iOS: grows critically-ish (~0.3 s), springs back underdamped (~24% of the step undershoot)
+    Object.assign(this.scale, scale >= this.scale.target ? springFromResponse(0.35, 0.85) : springFromResponse(0.4, 0.41));
     this.scale.target = scale;
     if (opacity != null) this.opacity.target = opacity;
     this.kick();
@@ -111,7 +114,13 @@ export class Jelly {
     for (const k of ['sx', 'sy', 'x', 'y', 'scale', 'opacity', 'glow']) this[k].step(dt);
     if (this._touch) this.glass.setTouch(this._touch.x, this._touch.y, Math.max(0, this.glow.value));
     this.glass.options.opacity = Math.max(0, Math.min(1, this.opacity.value));
-    this.glass.setDeform({ sx: this.sx.value, sy: this.sy.value, x: this.x.value, y: this.y.value, scale: this.scale.value });
+    if (o.content) {
+      const sc = this.scale.value;
+      el.style.transform = `translate(${this.x.value}px,${this.y.value}px) scale(${this.sx.value * sc},${this.sy.value * sc})`;
+      this.glass.setDeform({ sx: 1, sy: 1, x: 0, y: 0, scale: 1 });
+    } else {
+      this.glass.setDeform({ sx: this.sx.value, sy: this.sy.value, x: this.x.value, y: this.y.value, scale: this.scale.value });
+    }
     this.onFrame?.(this);
     const settled = sp < 0.5 && ['sx', 'sy', 'x', 'y', 'scale', 'opacity', 'glow'].every((k) => this[k].settled);
     if (settled) this._stop = null;
