@@ -78,6 +78,37 @@ const lensAt = (k) => { const c = MEASURED.clear.lens, r = MEASURED.regular.lens
 const roundness = (t) => (t < 0.095 ? Infinity : 34 + 57 * Math.exp(-(t - 0.095) / 0.045));
 const RADIUS = 34;
 
+// iOS 27 menu open, read per frame from the SDF element layers in the simulator (CASDFElementLayer bounds, scale,
+// corner radii): the glass is the plain min of two continuous-corner elements, the panel and a pivot at the button.
+// One spring (response 0.353 s, damping 0.75) drives both; every series fits it within 0.07 pt RMS.
+const springStep = (t, resp, z, v0) => {
+  if (t <= 0) return 0;
+  const w = (2 * Math.PI) / resp;
+  if (z < 1) { const wd = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + ((z * w - v0) / wd) * Math.sin(wd * t)); }
+  const wd = w * Math.sqrt(z * z - 1);
+  return 1 - Math.exp(-z * w * t) * (Math.cosh(wd * t) + ((z * w - v0) / wd) * Math.sinh(wd * t));
+};
+const springImpulse = (t, resp, z) => { if (t <= 0) return 0; const w = (2 * Math.PI) / resp, wd = w * Math.sqrt(1 - z * z); return (Math.exp(-z * w * t) * Math.sin(wd * t)) / wd; };
+const IOS_RADIUS = 32;
+const MORPH_LEAD = 0.03;
+// QuartzCore SDF bounds: a continuous corner turns circular along an axis as its half side drops below 1.528665 r
+export const cornerFlags = (hw, hh, r) => { const E = 1.528665 * Math.max(r, 0.01), f = (h) => Math.min(1, Math.max(0, (1 - h / E) / 0.345834)); return [f(hw), f(hh)]; };
+export function iosMenuOpen(T, b, t, radius = IOS_RADIUS) {
+  const W = t.right - t.left, H = t.bottom - t.top, bw = b.right - b.left, bh = b.bottom - b.top;
+  const bc = [(b.left + b.right) / 2, (b.top + b.bottom) / 2], pc = [(t.left + t.right) / 2, (t.top + t.bottom) / 2];
+  const S = springStep(T - 0.0273, 0.3532, 0.7495, -2.22);
+  // the panel starts as a W x W square at the button's half height and grows to W x H
+  const s0 = bh / 2 / W, s = s0 + (1 - s0) * S, lh = W + (H - W) * S;
+  const lr = Math.min(W / 2 + (radius - W / 2) * springStep(T - 0.0704, 0.35, 0.7496, -29.39), W / 2, lh / 2);
+  // the vertical position also takes a kick (fit rms 1.1 pt)
+  const ky = S + 17.44 * springImpulse(T - 0.0683, 0.39, 0.6326);
+  const panel = { cx: bc[0] + (pc[0] - bc[0]) * S, cy: bc[1] + (pc[1] - bc[1]) * ky, hw: (s * W) / 2, hh: (s * lh) / 2, radius: s * lr };
+  // the pivot leaves the pressed button (scale 1.044) as a capsule, becomes a circle and shrinks to 0.25
+  const ps = 1.044 + (0.25 - 1.044) * S, plw = bw + (bh - bw) * springStep(T - 0.0268, 0.2117, 1.2664, -7.03);
+  const pivot = { cx: bc[0] + 0.243 * (pc[0] - bc[0]) * S, cy: bc[1] + 0.243 * (pc[1] - bc[1]) * S, hw: (ps * plw) / 2, hh: (ps * bh) / 2, radius: (ps * bh) / 2 };
+  return { panel, pivot, done: T > 1.2 };
+}
+
 export class GlassMenu {
   constructor(node, o = {}) {
     style();
@@ -146,7 +177,7 @@ export class GlassMenu {
       this.s[k] = new Spring(immediate ? t[k] : from[k], OPEN[k]);
       this.s[k].target = t[k];
     }
-    this._from = from; this._to = t; this._track = !immediate;
+    this._from = from; this._to = t; this._track = !immediate; this._ios = !immediate && this.o.morph !== 'fitted';
     this._t = immediate ? 1 : -OPEN_DELAY;
     this._kick = OPEN;
     this._run();
@@ -156,6 +187,9 @@ export class GlassMenu {
     if (!this.isOpen) return;
     this.isOpen = false;
     this._track = false;
+    this._ios = false;
+    this.glass.set({ elements: null });
+    this.clip.style.cssText = '';
     const b = this._b, cx = (b.left + b.right) / 2;
     const to = { left: cx, right: cx, top: b.bottom, bottom: b.bottom };
     for (const k of ['left', 'top', 'right', 'bottom']) {
@@ -192,7 +226,7 @@ export class GlassMenu {
           for (let h = this._t - Math.max(before, d); h > 0; h -= 0.05) x.step(Math.min(h, 0.05));
         }
         if (this._kick && this._t > Math.max(...Object.values(this._kick).map((c) => c.delay))) this._kick = null;
-        if (this._track) {
+        if (this._track && !this._ios) {
           const T = this._t + OPEN_DELAY;
           for (const k of ['left', 'top', 'right', 'bottom']) {
             const x = this.s[k], a = this._from[k], b = this._to[k];
@@ -208,12 +242,14 @@ export class GlassMenu {
   }
 
   _apply() {
-    this._applyShape();
-    const p = this.panel, w = p.offsetWidth, h = p.offsetHeight;
+    const done = this._applyShape();
+    const p = this.panel, e = this.glass.options.elements?.[0], w = e ? 2 * e.hw : p.offsetWidth, h = e ? 2 * e.hh : p.offsetHeight;
     this.glass.set({ apple: appleMenu(w, h, !!this.panel.closest('.lg-dark')) });
+    return done;
   }
 
   _applyShape() {
+    if (this._ios) return this._applyIos();
     const s = this.s, p = this.panel;
     const l = s.left.value, t = s.top.value, w = Math.max(1, s.right.value - l), h = Math.max(1, s.bottom.value - t);
     const started = this._t >= 0;
@@ -260,6 +296,49 @@ export class GlassMenu {
       this.el.style.visibility = '';
     }
     return settled;
+  }
+
+  _applyIos() {
+    const p = this.panel, tt = Math.max(0, this._t), started = this._t >= 0;
+    p.style.visibility = started ? '' : 'hidden';
+    this.el.style.visibility = started ? 'hidden' : '';
+    const m = iosMenuOpen(tt + MORPH_LEAD, this._b, this._to), a = m.panel, q = m.pivot;
+    // the DOM box covers both elements; the glass draws their union
+    const l = Math.min(a.cx - a.hw, q.cx - q.hw), t = Math.min(a.cy - a.hh, q.cy - q.hh);
+    const r = Math.max(a.cx + a.hw, q.cx + q.hw), btm = Math.max(a.cy + a.hh, q.cy + q.hh);
+    Object.assign(p.style, { left: l + 'px', top: t + 'px', width: r - l + 'px', height: btm - t + 'px' });
+    const ox = (l + r) / 2, oy = (t + btm) / 2;
+    this.glass.set({
+      superellipse: 0,
+      continuousCorner: { radius: a.radius, flags: cornerFlags(a.hw, a.hh, a.radius) },
+      elements: [
+        { dx: a.cx - ox, dy: a.cy - oy, hw: a.hw, hh: a.hh },
+        { dx: q.cx - ox, dy: q.cy - oy, hw: q.hw, hh: q.hh, radius: q.radius, flags: cornerFlags(q.hw, q.hh, q.radius) },
+      ],
+    });
+    // keep the edge springs on the panel element so a close mid-open starts from here
+    const e = { left: a.cx - a.hw, right: a.cx + a.hw, top: a.cy - a.hh, bottom: a.cy + a.hh };
+    for (const k in e) { const x = this.s[k]; x.velocity = this._lastT != null && tt > this._lastT ? (e[k] - x.value) / (tt - this._lastT) : 0; x.value = e[k]; }
+    this._lastT = tt;
+    // content: clipped to the panel element, laid out at its settled place
+    Object.assign(this.clip.style, { inset: 'auto', left: e.left - l + 'px', top: e.top - t + 'px', width: 2 * a.hw + 'px', height: 2 * a.hh + 'px', borderRadius: a.radius + 'px' });
+    const target = this._to;
+    const zoom = 1 + Math.min(0.15, 0.1 * Math.exp(-(tt - 0.198) / 0.05));
+    this.inner.style.transformOrigin = `${ZOOM_AT[0] - (target.left - this._b.left)}px ${ZOOM_AT[1] - (target.top - this._b.top)}px`;
+    this.inner.style.transform = `translate(${target.left - e.left}px,${target.top - e.top}px) scale(${zoom})`;
+    const tu = this.o.tune || {};
+    const under = tt > (tu.uS ?? 0.11) && tt < (tu.uE ?? 0.19);
+    this.glass.options.overlay = under ? this._overlay : null;
+    this.glass.set({ blur: undefined, lens: undefined });
+    this.inner.style.opacity = Math.min(1, Math.max(0, (tt - (tu.oS ?? 0.18)) / (tu.oL ?? 0.05)));
+    const ink = (tu.iM ?? 1) * Math.min(1, Math.max(0, (tt - (tu.iS ?? 0.12)) / (tu.iL ?? 0.07))), soft = (tu.sA ?? 3) - (tu.sB ?? 1.5) * Math.min(1, Math.max(0, (tt - (tu.iS ?? 0.12)) / 0.06));
+    this.inner.style.filter = under ? `blur(${soft.toFixed(2)}px) opacity(${ink.toFixed(3)})` : '';
+    if (!m.done) return false;
+    this._ios = false;
+    for (const k in e) this.s[k].set(this._to[k]);
+    this.glass.set({ elements: null });
+    this.clip.style.cssText = '';
+    return this._applyShape();
   }
 
   destroy() {

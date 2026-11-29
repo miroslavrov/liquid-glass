@@ -310,16 +310,21 @@ export class Glass {
     const blur = (p.measured ? p.measured.blur ?? measuredBlur(p, Math.min(lw, lh)) : p.frost * p.frost * ENGINE.frostToSigma) * k;
     const a = ((p.light.angle - 90) * Math.PI) / 180;
 
+    // iOS morph: the shape is a min of SDF elements given relative to the element centre (css px); the first one drives the optics
+    const [el1, el2] = this.options.elements || [];
+    if (el1) { center[0] += el1.dx * k; center[1] += el1.dy * ky; }
     const U = {
       uCanvasOrigin: origin,
       uCanvasSize: csize,
       uCenter: center,
-      uHalf: [sw / 2, shh / 2],
+      uHalf: el1 ? [el1.hw * k, el1.hh * ky] : [sw / 2, shh / 2],
       uExtent: corner.extent,
       uN: corner.n,
       uSE: this.options.superellipse || 0,
       uAp: this.options.apple ? appleUniforms(this.options.apple) : new Array(76).fill(0),
       uSC: this.options.continuousCorner ? [this.options.continuousCorner.radius * k, ...(this.options.continuousCorner.flags || [0, 0]), 1] : [0, 0, 0, 0],
+      uEl2a: el2 ? [(el2.dx - el1.dx) * k, (el2.dy - el1.dy) * k, el2.hw * k, el2.hh * k] : [0, 0, 0, 0],
+      uEl2b: el2 ? [el2.radius * k, ...(el2.flags || [0, 0]), 1] : [0, 0, 0, 0],
       uDpr: dpr,
       uScale: k,
       uBezel: bezel,

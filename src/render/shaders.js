@@ -120,6 +120,8 @@ uniform vec2 uHalf;
 uniform float uExtent;
 uniform float uN;
 uniform vec4 uSC;          // w > 0: Apple continuous-corner SDF, x = corner radius, yz = circular-corner flags per axis
+uniform vec4 uEl2a;        // second SDF element (iOS morph pivot): offset from uCenter xy, half size zw
+uniform vec4 uEl2b;        // its corner radius, flags yz, w > 0 enables; joined by a plain min like iOS
 uniform float uSE;          // > 0: the whole outline is the superellipse |x/a|^n + |y/b|^n = 1 (menu droplet)
 uniform float uDpr;
 uniform float uScale;      // css px -> screen px
@@ -198,7 +200,10 @@ float scSdf(vec2 p, vec2 h, float r, vec2 f) {
   float off = mix(E, r, max(f.x, f.y));
   return min(max(a.x - h.x + off, a.y - h.y + off), 0.0) + E * (prof - 1.0);
 }
-float sdfSelf(vec2 p) { return uSC.w > 0.0 ? scSdf(p, uHalf, uSC.x, uSC.yz) : uSE > 0.0 ? seSdf(p, uHalf, uSE) : shapeSdf(p, uHalf, uExtent, uN); }
+float sdfSelf(vec2 p) {
+  float d = uSC.w > 0.0 ? scSdf(p, uHalf, uSC.x, uSC.yz) : uSE > 0.0 ? seSdf(p, uHalf, uSE) : shapeSdf(p, uHalf, uExtent, uN);
+  return uEl2b.w > 0.0 ? min(d, scSdf(p - uEl2a.xy, uEl2a.zw, uEl2b.x, uEl2b.yz)) : d;
+}
 float sdfNb(vec2 p, int i) { return shapeSdf(p - uNb[i].xy, uNb[i].zw, uNbC[i].x, uNbC[i].y); }
 // Grouped glass blends into one liquid body: polynomial smooth union with each neighbour.
 float sdf(vec2 p) {
