@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=402">
+<title>Liquid Glass — tab bar (matches reference/ios-app SCREEN=tabbar)</title>
+<style>
+  html, body { margin: 0; width: 402px; height: 874px; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
+  #bg { position: fixed; inset: 0; width: 402px; height: 874px; background-size: 402px 874px; image-rendering: pixelated; }
+  #tabs { position: absolute; left: 21px; right: 21px; bottom: 21px; }
+</style>
+<div id="bg"></div>
+<div id="tabs"></div>
+<script type="module">
+import { GlassTabBar, setBackdrop, refreshBackdrop } from '../src/index.js';
+const q = new URLSearchParams(location.search);
+const bg = document.getElementById('bg');
+bg.style.backgroundImage = `url("../reference/${q.get('bg')?.startsWith('probe') ? 'probe/bg' : 'backgrounds'}/${q.get('bg') || 'pattern'}.png")`;
+setBackdrop(bg);
+setTimeout(() => refreshBackdrop(bg), 200);
+if (q.get('dark')) document.body.classList.add('lg-dark');
+const icon = (d) => `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="${d}"/></svg>`;
+new GlassTabBar(document.getElementById('tabs'), { scheme: q.get('dark') ? 'dark' : 'light', items: [
+  { html: icon('M12 3 2 11h3v9h5v-6h4v6h5v-9h3z') + 'Home' },
+  { html: icon('M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z') + 'Browse' },
+  { html: icon('M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6.3 6.3l1.4 1.4a6 6 0 0 0 0 8.6l-1.4 1.4a8 8 0 0 1 0-11.4zm11.4 0a8 8 0 0 1 0 11.4l-1.4-1.4a6 6 0 0 0 0-8.6z') + 'Radio' },
+  { html: icon('M10 2a8 8 0 1 0 4.9 14.3l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0 0 10 2zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12z') + 'Search' },
+] });
+</script>

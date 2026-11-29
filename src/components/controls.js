@@ -338,7 +338,9 @@ export class GlassSegmented extends Selector {
 
 export class GlassTabBar extends Selector {
   constructor(node, o = {}) {
-    super(node, o, 'lg-tabbar', 'lg-tabpill', { variant: 'clear', opacity: 0, lensDispersion: 0.3, refraction: 40, ...o.glass });
+    // iOS 27: the pressed tab becomes a lens of the bar's own material (frosted, no rainbow) that
+    // overhangs the bar and shows the tab ~1.25x magnified; the bar itself grows ~3% with its content.
+    super(node, { magnify: 1.25, ...o }, 'lg-tabbar', 'lg-tabpill', { variant: 'small', opacity: 0, ...o.glass });
     this.bar = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 20, ...o.barGlass });
     this.barJelly = new Jelly(this.bar, { content: true, pullMax: 6 });
   }
@@ -353,7 +355,7 @@ export class GlassTabBar extends Selector {
     this._lift(v);
     this.pill.classList.toggle('lg-on', v);
     this.jelly.press(v ? 1.22 : 1, v ? 1 : 0);
-    this.barJelly?.press(v ? 1.02 : 1);
+    this.barJelly?.press(v ? 1.03 : 1);
     if (!v) this.barJelly?.release();
   }
 }

@@ -1,0 +1,34 @@
+// usage: CDP_PORT=9333 node tools/press-shots.mjs <url> <selector> <outPrefix> [moveX=0] [w=402] [h=874] [dpr=3]
+// Presses the centre of <selector>, optionally drags by moveX px over 0.5 s, and screenshots the
+// viewport every 50 ms (20 fps, same as the frame strips cut from simulator videos) until 0.8 s after release.
+const [url, sel, out, moveX = '0', W = '402', H = '874', D = '3'] = process.argv.slice(2);
+const P = process.env.CDP_PORT || 9333;
+const fs = await import('fs');
+const t = await (await fetch(`http://localhost:${P}/json/new?about:blank`, { method: 'PUT' })).json();
+const ws = new WebSocket(t.webSocketDebuggerUrl);
+let id = 0; const pend = new Map();
+ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } };
+await new Promise((r) => (ws.onopen = r));
+const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const ev = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result?.result?.value;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+await send('Page.bringToFront');
+await send('Emulation.setDeviceMetricsOverride', { width: +W, height: +H, deviceScaleFactor: +D, mobile: false });
+await send('Network.enable'); await send('Network.setCacheDisabled', { cacheDisabled: true });
+await send('Page.navigate', { url });
+await sleep(2500);
+const [x0, y0] = await ev(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+const m = (type, x) => send('Input.dispatchMouseEvent', { type, x, y: y0, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+let n = 0;
+const shot = async () => { const s = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(`${out}${String(n++).padStart(3, '0')}.png`, Buffer.from(s.result.data, 'base64')); };
+const t0 = Date.now();
+const until = async (ms) => { while (Date.now() - t0 < ms) { const a = Date.now(); await shot(); await sleep(Math.max(0, 50 - (Date.now() - a))); } };
+await shot();
+await m('mousePressed', x0); await until(600);
+const steps = 10;
+for (let i = 1; i <= steps; i++) { await m('mouseMoved', x0 + (+moveX * i) / steps); await until(600 + i * 50); }
+await until(1500);
+await m('mouseReleased', x0 + +moveX); await until(2300);
+console.log('frames', n);
+await fetch(`http://localhost:${P}/json/close/${t.id}`);
+process.exit(0);
