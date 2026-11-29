@@ -69,6 +69,12 @@ function drag(target, { down, move, up }) {
   target.addEventListener('pointercancel', end);
 }
 
+// Held knob lens measured on iOS 27: narrow strong rim, darkened edge; in dark mode the upper interior is dimmer too.
+const KNOB_EDGE = { mode: 'multiply', color: [0.7, 0.7, 0.7], offset: [0, 0], blur: 6, spread: 0 };
+const KNOB_GLASS = { lens: { aMax: 18, aK: 1, b0: 6, bK: 0, dy: 2 }, inner: [KNOB_EDGE] };
+const KNOB_INNER_DARK = [KNOB_EDGE, { mode: 'multiply', color: [0.88, 0.88, 0.88], offset: [0, 18], blur: 10, spread: 0 }];
+const knobLook = (o) => (o.glass?.inner ? {} : { innerBy: (dark) => (dark ? KNOB_INNER_DARK : KNOB_GLASS.inner) });
+
 // Glass knob used by sliders and toggles: white pill at rest, lens while held.
 function knob(parent, opts) {
   const k = el('div', 'lg-knob', parent);
@@ -84,7 +90,11 @@ function knob(parent, opts) {
     lens.style.opacity = j.opacity.value.toFixed(3);
     inner.style.transform = `scale(${mag / sx},${mag / sy})`;
   };
-  return { k, g, j, inner, on(v) { k.classList.toggle('lg-on', v); j.press(v ? opts.knobScale ?? 1.55 : 1, v ? 1 : 0, opts.knobAspect ?? 1); } };
+  return { k, g, j, inner, on(v) {
+    k.classList.toggle('lg-on', v);
+    const look = v && opts.innerBy?.(!!k.closest('.lg-dark'));
+    if (look && g.options.inner !== look) g.set({ inner: look });
+    j.press(v ? opts.knobScale ?? 1.55 : 1, v ? 1 : 0, opts.knobAspect ?? 1); } };
 }
 // Lay out lens content: rects are in parent coords, converted to knob-local ones.
 function lensLayer(kn, rects, kx, ky) {
@@ -131,8 +141,8 @@ export class GlassSlider {
     node.tabIndex = 0;
     const track = el('div', 'lg-track', node);
     this.fill = el('div', 'lg-fill', track);
-    // iOS 27 (slider.mp4): same narrow strong rim and darkened edge as the held toggle knob
-    this.knob = knob(node, { ...o, glass: { lens: { aMax: 18, aK: 1, b0: 6, bK: 0, dy: 2 }, inner: [{ mode: 'multiply', color: [0.7, 0.7, 0.7], offset: [0, 0], blur: 6, spread: 0 }], ...o.glass } });
+    // iOS 27 (slider.mp4, slider-dark.mp4): same narrow strong rim and darkened edge as the held toggle knob
+    this.knob = knob(node, { ...knobLook(o), ...o, glass: { ...KNOB_GLASS, ...o.glass } });
     this.value = this.o.value;
     let grab = 0;
     drag(node, {
@@ -200,10 +210,9 @@ export class GlassToggle {
     node.tabIndex = 0;
     this.knob = knob(node, {
       // iOS 27 (toggle-seg.mp4): held knob x1.55 both ways (settled pre-drag frame); narrow strong rim band + darkened edge, background ~2 pt up
-      knobAspect: 1, ...o,
-      glass: { lens: { aMax: 18, aK: 1, b0: 6, bK: 0, dy: 2 },
-        inner: [{ mode: 'multiply', color: [0.7, 0.7, 0.7], offset: [0, 0], blur: 6, spread: 0 }], ...o.glass }
-    });;
+      knobAspect: 1, ...knobLook(o), ...o,
+      glass: { ...KNOB_GLASS, ...o.glass }
+    });
     this.checked = !!o.checked;
     let x0 = 0, moved = false, start = false;
     drag(node, {
