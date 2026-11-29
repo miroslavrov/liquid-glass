@@ -66,6 +66,7 @@ function tick(dt, now) {
   const r = getRenderer();
   if (r) r.frame++;
   const dirty = globalDirty;
+  const todo = new Set();
   globalDirty = false;
   for (const g of instances) {
     if (g._animators.size) {
@@ -75,8 +76,20 @@ function tick(dt, now) {
     }
     const dyn = g._backdrop()?.dynamic;
     if (dyn) keepAlive = true;
-    if (dirty || g._dirty || dyn) g._render();
+    if (dirty || g._dirty || dyn) todo.add(g);
   }
+  // glass that overlaps a redrawn one is redrawn too: the upper one refracts the lower one
+  if (todo.size && todo.size < instances.size) {
+    const hit = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const g of instances) {
+        if (todo.has(g) || !g._scr) continue;
+        for (const h of todo) if (h._scr && hit(g._scr, h._scr)) { todo.add(g); grew = true; break; }
+      }
+    }
+  }
+  for (const g of todo) g._render();
   r?.flush();
   if (!keepAlive && !globalDirty) {
     running = false;
@@ -340,7 +353,8 @@ export class Glass {
       U[`uSC${i}`] = s ? [...toRGBA(s.color).slice(0, 3), BLEND_MODES.indexOf(s.mode)] : [0, 0, 0, -1];
     }
 
-    gl.render({ backdrop: bd, blur, out: { w: pxW, h: pxH }, ctx: this.ctx, uniforms: U });
+    this._scr = [origin[0], origin[1], csize[0], csize[1]];
+    gl.render({ backdrop: bd, blur, out: { w: pxW, h: pxH }, ctx: this.ctx, uniforms: U, el: this.el });
   }
 
   // SVG path for the current shape, handy for clip-path on content layers.

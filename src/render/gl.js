@@ -1,4 +1,4 @@
-import { VERT, COPY, BLUR, GLASS } from './shaders.js';
+import { VERT, COPY, BLUR, GLASS, PLACE } from './shaders.js';
 
 function compile(gl, type, src) {
   const s = gl.createShader(type);
@@ -65,6 +65,8 @@ export class GLRenderer {
     this.copy = program(gl, COPY);
     this.blur = program(gl, BLUR);
     this.glass = program(gl, GLASS);
+    this.place = program(gl, PLACE);
+    this.atlas = new Target(gl);
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
@@ -107,7 +109,7 @@ export class GLRenderer {
     gl.useProgram(prog.p);
     if (target) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
-      gl.viewport(0, target.h - h, w, h);
+      gl.viewport(x, target.h - y - h, w, h);
     } else {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(x, this.ch - y - h, w, h);
@@ -152,7 +154,13 @@ export class GLRenderer {
       gl.uniform4f(u.uImgRect, img.x, img.y, img.w, img.h);
       gl.uniform4fv(u.uFill, backdrop.fill);
     });
-    const sigma = blur * (rw / region.w);
+    this._blur(e, rw, rh, blur * (rw / region.w));
+    return e;
+  }
+
+  _blur(e, rw, rh, sigma) {
+    const gl = this.gl;
+    const fx = e.fx, fy = e.fy;
     if (sigma >= 0.35) {
       gl.bindTexture(gl.TEXTURE_2D, e.t.tex);
       this.draw(this.blur, e.tmp, rw, rh, (u) => {
@@ -169,6 +177,50 @@ export class GLRenderer {
         gl.uniform2f(u.uScale, fx, fy);
       });
     }
+  }
+
+  // Backdrop for a glass that sits on top of other glass: the backdrop plus every finished
+  // glass below it (painted this frame), blurred with this glass's sigma.
+  compose(j, below) {
+    const gl = this.gl;
+    const blur = j.blur;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const scale = dpr * Math.max(0.2, Math.min(1, 2.5 / Math.max(blur, 1e-3)));
+    const m = 64 + blur * 3;
+    const [ox, oy] = j.uniforms.uCanvasOrigin, [cw, ch] = j.uniforms.uCanvasSize;
+    const region = { x: ox - m, y: oy - m, w: cw + m * 2, h: ch + m * 2 };
+    const e = (this.comp ||= { t: new Target(gl), tmp: new Target(gl) });
+    const rw = Math.min(4096, Math.max(1, Math.ceil(region.w * scale)));
+    const rh = Math.min(4096, Math.max(1, Math.ceil(region.h * scale)));
+    e.t.ensure(rw, rh);
+    e.tmp.ensure(rw, rh);
+    e.region = region;
+    e.fx = rw / e.t.w;
+    e.fy = rh / e.t.h;
+    const img = j.backdrop.imageRect();
+    gl.disable(gl.BLEND);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.texture(j.backdrop));
+    this.draw(this.copy, e.t, rw, rh, (u) => {
+      gl.uniform1i(u.uImg, 0);
+      gl.uniform4f(u.uRegion, region.x, region.y, region.w, region.h);
+      gl.uniform4f(u.uImgRect, img.x, img.y, img.w, img.h);
+      gl.uniform4fv(u.uFill, j.backdrop.fill);
+    });
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindTexture(gl.TEXTURE_2D, this.atlas.tex);
+    for (const i of below) {
+      this.draw(this.place, e.t, rw, rh, (u) => {
+        gl.uniform1i(u.uTex, 0);
+        gl.uniform4f(u.uRegion, region.x, region.y, region.w, region.h);
+        gl.uniform4f(u.uJob, ...i.uniforms.uCanvasOrigin, ...i.uniforms.uCanvasSize);
+        gl.uniform4f(u.uAtlas, i.x, i.y, i.out.w, i.out.h);
+        gl.uniform2f(u.uAtlasSize, this.atlas.w, this.atlas.h);
+      });
+    }
+    gl.disable(gl.BLEND);
+    this._blur(e, rw, rh, blur * (rw / region.w));
     return e;
   }
 
@@ -187,6 +239,8 @@ export class GLRenderer {
     const gl = this.gl;
     const MAX = 4096;
     let x = 0, y = 0, row = 0, W = 0;
+    // paint order: later in the document = on top
+    jobs.sort((a, b) => (a.el && b.el && a.el !== b.el ? (a.el.compareDocumentPosition(b.el) & 4 ? -1 : 1) : 0));
     for (const j of jobs) {
       if (x + j.out.w > MAX) { x = 0; y += row; row = 0; }
       j.x = x; j.y = y;
@@ -199,13 +253,22 @@ export class GLRenderer {
       this.canvas.width = this.cw;
       this.canvas.height = this.ch;
     }
+    this.atlas.ensure(this.cw, this.ch);
+    const over = (a, b) => {
+      const [ax, ay] = a.uniforms.uCanvasOrigin, [aw, ah] = a.uniforms.uCanvasSize;
+      const [bx, by] = b.uniforms.uCanvasOrigin, [bw, bh] = b.uniforms.uCanvasSize;
+      return ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
+    };
+    const done = [];
     for (const j of jobs) {
-      const e = this.layer(j.backdrop, j.blur);
+      const below = done.filter((i) => i.backdrop === j.backdrop && over(i, j));
+      const e = below.length ? this.compose(j, below) : this.layer(j.backdrop, j.blur);
+      done.push(j);
       const { region, fx, fy } = e;
       gl.disable(gl.BLEND);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, e.t.tex);
-      this.draw(this.glass, null, j.out.w, j.out.h, (u) => {
+      this.draw(this.glass, this.atlas, j.out.w, j.out.h, (u) => {
         gl.uniform1i(u.uTex, 0);
         // region rect maps to [0,fx]x[1-fy,1] of the blur target
         gl.uniform4f(u.uRegion, region.x, region.y, region.w / fx, region.h / fy);
@@ -222,6 +285,10 @@ export class GLRenderer {
         }
       }, j.x, j.y);
     }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.atlas.fbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+    gl.blitFramebuffer(0, this.atlas.h - this.ch, this.cw, this.atlas.h, 0, 0, this.cw, this.ch, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     for (const j of jobs) {
       j.ctx.clearRect(0, 0, j.out.w, j.out.h);
       j.ctx.drawImage(this.canvas, j.x, j.y, j.out.w, j.out.h, 0, 0, j.out.w, j.out.h);
