@@ -175,7 +175,8 @@ export class Glass {
     const ky = rect.height / lh;
     const sw = lw * k * d.sx * d.scale;
     const shh = lh * ky * d.sy * d.scale;
-    const radius = resolveRadius(this.options.radius, lw, lh) * Math.min(k * d.sx, ky * d.sy) * d.scale;
+    // a capsule stays a capsule when stretched unevenly (iOS held knobs/segments)
+    const radius = this.options.radius === 'capsule' ? Math.min(sw, shh) / 2 : resolveRadius(this.options.radius, lw, lh) * Math.min(k * d.sx, ky * d.sy) * d.scale;
     const c = sdfCorner(radius, this.options.smoothing, sw, shh);
     return { cx: rect.left + rect.width / 2 + d.x * k, cy: rect.top + rect.height / 2 + d.y * ky, hw: sw / 2, hh: shh / 2, extent: c.extent, n: c.n, k };
   }
@@ -266,7 +267,8 @@ export class Glass {
     const sw = lw * k * d.sx * d.scale;
     const shh = lh * ky * d.sy * d.scale;
     const center = [rect.left + rect.width / 2 + d.x * k - origin[0], rect.top + rect.height / 2 + d.y * ky - origin[1]];
-    const radius = resolveRadius(this.options.radius, lw, lh) * Math.min(k * d.sx, ky * d.sy) * d.scale;
+    // a capsule stays a capsule when stretched unevenly (iOS held knobs/segments)
+    const radius = this.options.radius === 'capsule' ? Math.min(sw, shh) / 2 : resolveRadius(this.options.radius, lw, lh) * Math.min(k * d.sx, ky * d.sy) * d.scale;
     const corner = sdfCorner(radius, this.options.smoothing, sw, shh);
     const minHalf = Math.min(sw, shh) / 2;
     const depth = p.depth * k;
