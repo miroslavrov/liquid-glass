@@ -276,11 +276,14 @@ export class GlassToggle {
         if (Math.abs(dx) > 4) moved = true;
         if (!moved) return;
         const p = (start ? 1 : 0) + dx / 22;
+        // past an end the lens itself (and what it samples) leans toward the finger, ~8 pt max (tog.mp4)
+        const over = (p < 0 ? p : p > 1 ? p - 1 : 0) * 22;
+        this._lean = Math.sign(over) * 8 * (1 - Math.exp(-Math.abs(over) / 6));
         this._pos(clamp(p, 0, 1));
-        this.knob.j.pull((p < 0 ? p : p > 1 ? p - 1 : 0) * 22, 0);
       },
       up: (e) => {
         this.knob.j.release();
+        this._lean = 0;
         const p = moved ? parseFloat(node.dataset.p) > 0.5 : !this.checked;
         this.setChecked(p, true);
         setTimeout(() => this.knob.on(false), 140);
@@ -291,7 +294,7 @@ export class GlassToggle {
   }
   _pos(p) {
     this.el.dataset.p = p;
-    this.knob.k.style.left = `${21 + p * 22}px`;
+    this.knob.k.style.left = `${21 + p * 22 + (this._lean || 0)}px`;
     this.el.classList.toggle('lg-checked', p > 0.5);
     const rects = [{ x: 0, y: 0, w: 64, h: 28, r: 14, c: p > 0.5 ? '#34c759' : this.el.closest('.lg-dark') ? 'rgba(240,240,245,.27)' : 'rgba(0,0,0,.1)' }];
     lensLayer(this.knob, rects, 2 + p * 22, 2);
