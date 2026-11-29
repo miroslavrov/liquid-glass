@@ -17,6 +17,7 @@ const CSS = `
 .lg-ghost{position:absolute;display:flex;pointer-events:none}
 .lg-ghost>button{flex:1}
 .lg-toggle{position:relative;width:64px;height:28px;border-radius:14px;background:rgba(0,0,0,.22);touch-action:none;user-select:none;cursor:pointer;transition:background .25s}
+.lg-dark .lg-toggle{background:rgba(240,240,245,.27)}
 .lg-toggle.lg-checked{background:#34c759}
 .lg-toggle .lg-knob{left:21px}
 .lg-seg{position:relative;box-sizing:border-box;display:flex;height:32px;padding:2px;border-radius:16px;background:rgba(120,120,128,.12);touch-action:none;user-select:none;font:500 14px/1 -apple-system,system-ui,sans-serif}
@@ -24,7 +25,9 @@ const CSS = `
 .lg-seg .lg-pill{position:absolute;top:2px;bottom:2px;left:2px;isolation:isolate}
 .lg-seg .lg-pill::before{content:"";position:absolute;inset:0;border-radius:14px;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.12);transition:opacity .18s}
 .lg-seg .lg-pill.lg-on::before{opacity:0}
-.lg-dark .lg-seg .lg-pill::before{background:#636366}
+.lg-dark .lg-seg{background:rgba(120,120,128,.22)}
+.lg-dark .lg-seg .lg-pill::before{background:rgba(255,255,255,.25)}
+.lg-dark .lg-seg button{color:#fff}
 .lg-tabbar{position:relative;isolation:isolate;box-sizing:border-box;display:flex;height:62px;padding:4px 10px;touch-action:none;user-select:none;font:500 10px/1 -apple-system,system-ui,sans-serif}
 .lg-tabbar button{flex:1;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;font:inherit;color:#1c1c1e;cursor:pointer}
 .lg-dark .lg-tabbar button{color:#fff}
@@ -226,7 +229,7 @@ export class GlassToggle {
     this.el.dataset.p = p;
     this.knob.k.style.left = `${21 + p * 22}px`;
     this.el.classList.toggle('lg-checked', p > 0.5);
-    lensLayer(this.knob, [{ x: 0, y: 0, w: 64, h: 28, r: 14, c: p > 0.5 ? '#34c759' : 'rgba(0,0,0,.1)' }], 2 + p * 22, 2);
+    lensLayer(this.knob, [{ x: 0, y: 0, w: 64, h: 28, r: 14, c: p > 0.5 ? '#34c759' : this.el.closest('.lg-dark') ? 'rgba(240,240,245,.27)' : 'rgba(0,0,0,.1)' }], 2 + p * 22, 2);
     this.knob.g.invalidate();
   }
   setChecked(v, emit) {
