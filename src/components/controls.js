@@ -198,9 +198,10 @@ export class GlassToggle {
     node.setAttribute('role', 'switch');
     node.tabIndex = 0;
     this.knob = knob(node, {
-      // iOS 27 (toggle-seg.mp4): held knob x1.55 wide, x1.78 tall; a thin rim band, background ~2 pt up
-      knobAspect: 1.15, ...o,
-      glass: { lens: { aMax: 4, aK: 1, b0: 10, bK: 0, dy: 2 }, ...o.glass }
+      // iOS 27 (toggle-seg.mp4): held knob x1.55 both ways (settled pre-drag frame); narrow strong rim band + darkened edge, background ~2 pt up
+      knobAspect: 1, ...o,
+      glass: { lens: { aMax: 18, aK: 1, b0: 6, bK: 0, dy: 2 },
+        inner: [{ mode: 'multiply', color: [0.7, 0.7, 0.7], offset: [0, 0], blur: 6, spread: 0 }], ...o.glass }
     });;
     this.checked = !!o.checked;
     let x0 = 0, moved = false, start = false;

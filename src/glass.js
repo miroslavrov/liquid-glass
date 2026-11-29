@@ -335,7 +335,7 @@ export class Glass {
     }
     U.uFM = modes;
     for (let i = 0; i < 3; i++) {
-      const s = ms && !p.tint ? null : p.inner[i];
+      const s = ms && !p.tint && !p.innerOver ? null : p.inner[i];
       U[`uS${i}`] = s ? [s.offset[0], s.offset[1], s.blur, s.spread] : [0, 0, 0, 0];
       U[`uSC${i}`] = s ? [...toRGBA(s.color).slice(0, 3), BLEND_MODES.indexOf(s.mode)] : [0, 0, 0, -1];
     }
