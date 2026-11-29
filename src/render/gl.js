@@ -266,8 +266,9 @@ export class GLRenderer {
       });
     }
     // content that sits between the glass below and this glass (e.g. the selected-style tab row under the tab lens)
+    // afterBlur: the content is bent by the lens but keeps its own sharpness (the menu rows inside its droplet)
     const ov = j.overlay;
-    if (ov?.layer.ready) {
+    const drawOverlay = () => {
       const r = ov.rect();
       gl.bindTexture(gl.TEXTURE_2D, this.texture(ov.layer));
       this.draw(this.place, e.t, rw, rh, (u) => {
@@ -278,9 +279,11 @@ export class GLRenderer {
         gl.uniform2f(u.uAtlasSize, 1, 1);
       });
       ov.layer.used = true;
-    }
+    };
+    if (ov?.layer.ready && !ov.afterBlur) drawOverlay();
     gl.disable(gl.BLEND);
     this._blur(e, rw, rh, blur * (rw / region.w));
+    if (ov?.layer.ready && ov.afterBlur) { gl.enable(gl.BLEND); drawOverlay(); gl.disable(gl.BLEND); }
     return e;
   }
 

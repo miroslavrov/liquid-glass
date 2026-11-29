@@ -21,8 +21,11 @@ setTimeout(() => refreshBackdrop(bg), 200);
 const dark = q.get('dark') === '1';
 if (dark) document.body.classList.add('lg-dark');
 const I = (d, w = 20) => `<svg width="${w}" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`;
+const over = q.has('p') ? JSON.parse(q.get('p')) : {};
 window.menu = new GlassMenu(document.getElementById('m'), {
   scheme: dark ? 'dark' : 'light',
+  glass: over.glass,
+  dropBlur: over.dropBlur,
   items: [
     { label: 'Copy', icon: I('<path d="M7 5V3.5A1.5 1.5 0 0 1 8.5 2h4l4 4v8.5a1.5 1.5 0 0 1-1.5 1.5H13"/><rect x="3" y="6" width="10" height="12.5" rx="1.5"/>') },
     { label: 'Duplicate', icon: I('<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M12 9.5v5M9.5 12h5"/>') },
@@ -32,6 +35,8 @@ window.menu = new GlassMenu(document.getElementById('m'), {
   ],
 });
 if (q.get('open') === '1') menu.open({ immediate: true });
+// ?c=s freezes the closing s seconds after the touch-down outside (out/menu/close.mp4)
+if (q.has('c')) setTimeout(() => { menu.open({ immediate: true }); cancelAnimationFrame(menu._raf); menu._raf = 0; menu._advance(1); menu.close(); cancelAnimationFrame(menu._raf); menu._raf = 0; for (let i = 0; i < Math.round(+q.get('c') * 240); i++) menu._advance(1 / 240); menu._apply(); }, 300);
 // ?t=s renders the open animation frozen s seconds after touch-up (frame pairing with out/menu/open.mp4)
 if (q.has('t')) setTimeout(() => { menu.open(); cancelAnimationFrame(menu._raf); menu._raf = 0; for (let i = 0; i < Math.round(+q.get('t') * 240); i++) menu._advance(1 / 240); menu._apply(); }, 300);
 </script>

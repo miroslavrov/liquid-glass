@@ -1,6 +1,8 @@
 import { Glass } from '../glass.js';
 import { Spring } from '../core/spring.js';
 import { GlassButton } from './controls.js';
+import { DomLayer } from '../render/domlayer.js';
+import { MEASURED } from '../core/presets.js';
 
 // SCREEN=menu (out/menu/open.mp4, close.mp4; iOS 27 Menu from a .glass button, pt):
 // rest button 23.3..152.3 x 161.7..213; open panel 20.7..271.7 x 160.3..370.7, corner ~34.
@@ -36,10 +38,19 @@ function style() {
 // bottom 1.8, top 1.7 pt; close right 3.0, bottom 5.3 pt). v0 is in edge travels per second
 // (negative = outward bulge), delay is after the panel starts.
 const spring = (response, zeta, v0 = 0, delay = 0) => ({ stiffness: (2 * Math.PI / response) ** 2, damping: 4 * Math.PI * zeta / response, v0, delay });
-const OPEN = { left: spring(0.36, 0.95, 24), right: spring(0.32, 0.9, 24, 0.005), bottom: spring(0.24, 0.95, 48, 0.01), top: spring(0.1, 0.9, 24, 0.095) };
-const CLOSE = { right: spring(0.24, 0.85, 4), bottom: spring(0.44, 0.65, -10), left: spring(0.24, 0.85, 4), top: spring(0.24, 0.85, 4) };
+const OPEN = { left: spring(0.42, 1.15, 32, 0.01), right: spring(0.42, 1.15, 32, 0.01), bottom: spring(0.24, 1, 64, 0.02), top: spring(0.1, 0.9, 24, 0.095) };
+// close.mp4: the reverse droplet. The button is back after ~0.04 s, the top edge drops to the button's bottom,
+// left/right converge on the button centre and the bottom bulges (+23 pt) before it follows.
+const CLOSE = { left: spring(0.44, 1.2, -4, 0.01), right: spring(0.41, 1.1, 4, 0.04), bottom: spring(0.38, 0.9, -12, 0.03), top: spring(0.11, 0.6, -20, 0.02) };
 const OPEN_DELAY = 0.21; // after touch-up
-const CLOSE_DELAY = 0.035; // after touch-down outside
+// While it is a droplet the glass has a light frost (10 pt blur, Clear-strength rim) and the rows sit under it,
+// bent and blurred by it like the backdrop (open.mp4 0.245-0.312 s); it frosts to the settled Regular panel
+// between 0.1 and 0.16 s; the rows come out sharp on top from 0.095 s.
+const DROP_BLUR = 10;
+// relative to the button's top-left (page px 152,108 for the button at 23.3,161.7)
+const ZOOM_AT = [128.7, -53.7];
+const lerp = (a, b, k) => a + (b - a) * k;
+const lensAt = (k) => { const c = MEASURED.clear.lens, r = MEASURED.regular.lens; const o = {}; for (const n of ['aK', 'aMax', 'b0', 'bK', 'bMax']) o[n] = lerp(c[n], r[n], k); return o; };
 // Corner: a circle (min side / 2) while it grows, then from ~91 pt down to 34 pt (open.mp4: 72, 53, 42 pt at
 // 0.11, 0.145, 0.19 s after the start).
 const roundness = (t) => (t < 0.095 ? Infinity : 34 + 57 * Math.exp(-(t - 0.095) / 0.045));
@@ -85,6 +96,8 @@ export class GlassMenu {
     (this.el.offsetParent || document.body).append(p);
     this.panel = p; this.inner = inner; this.clip = clip;
     this.glass = new Glass(p, { variant: 'regular', radius: RADIUS, scheme: this.o.scheme, ...this.o.glass });
+    this.layer = new DomLayer(inner, () => this.glass?.invalidate(), 1);
+    this._overlay = { layer: this.layer, rect: () => { const r = this.inner.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }, afterBlur: true };
   }
 
   _rects() {
@@ -116,13 +129,14 @@ export class GlassMenu {
   close() {
     if (!this.isOpen) return;
     this.isOpen = false;
-    const b = this._b;
+    const b = this._b, cx = (b.left + b.right) / 2;
+    const to = { left: cx, right: cx, top: b.bottom, bottom: b.bottom };
     for (const k of ['left', 'top', 'right', 'bottom']) {
       const s = this.s[k];
       s.stiffness = CLOSE[k].stiffness; s.damping = CLOSE[k].damping;
-      s.target = b[k];
+      s.target = to[k];
     }
-    if (this._t < 0) { for (const k in this.s) this.s[k].set(b[k]); this._t = 0; } else { this._t = -CLOSE_DELAY; this._kick = CLOSE; }
+    if (this._t < 0) { for (const k in this.s) this.s[k].set(to[k]); this._t = 1; } else { this._t = 0; this._kick = CLOSE; }
     this._run();
   }
 
@@ -152,7 +166,7 @@ export class GlassMenu {
         }
         if (this._kick && this._t > Math.max(...Object.values(this._kick).map((c) => c.delay))) this._kick = null;
         // on close the panel hands over to the button: an edge that reaches the button stops there
-        if (!this.isOpen) for (const k in this.s) { const x = this.s[k], b = this._b[k], o = k === 'left' || k === 'top' ? 1 : -1; if ((x.value - b) * o >= 0) x.set(b); }
+        if (!this.isOpen) for (const k in this.s) { const x = this.s[k], o = k === 'left' || k === 'top' ? 1 : -1; if ((x.value - x.target) * o >= 0) x.set(x.target); }
       }
   }
 
@@ -161,8 +175,8 @@ export class GlassMenu {
     const l = s.left.value, t = s.top.value, w = Math.max(1, s.right.value - l), h = Math.max(1, s.bottom.value - t);
     const started = this._t >= 0;
     p.style.visibility = started ? '' : 'hidden';
-    // open.mp4: the button is gone in the first frame of the droplet
-    this.el.style.visibility = started ? 'hidden' : '';
+    // open.mp4: the button is gone in the first frame of the droplet; close.mp4: back after ~0.04 s
+    this.el.style.visibility = started && (this.isOpen || this._t < 0.04) ? 'hidden' : '';
     Object.assign(p.style, { left: l + 'px', top: t + 'px', width: w + 'px', height: h + 'px' });
     const tt = Math.max(0, this._t);
     const r = Math.min(w, h) / 2 > (this.isOpen ? roundness(tt) : RADIUS) ? (this.isOpen ? roundness(tt) : RADIUS + 57 * (1 - Math.exp(-tt / 0.045))) : Math.min(w, h) / 2;
@@ -170,11 +184,24 @@ export class GlassMenu {
     this.glass.set({ radius: Math.min(r, Math.min(w, h) / 2), smoothing: r >= Math.min(w, h) / 2 ? 0 : 0.6 });
     this.clip.style.borderRadius = Math.min(r, Math.min(w, h) / 2) + 'px';
     const target = this._rects().t;
-    this.inner.style.transform = `translate(${target.left - l}px,${target.top - t}px)`;
-    const op = this.isOpen ? Math.min(1, Math.max(0, (this._t - 0.02) / 0.08)) : Math.max(0, 1 - this._t / 0.1);
+    // open.mp4 0.328-0.45 s: the rows come in magnified 1.10 -> 1.0 about a point above the button's right end
+    const zoom = this.isOpen ? 1 + Math.min(0.15, 0.1 * Math.exp(-(tt - 0.118) / 0.05)) : 1;
+    this.inner.style.transformOrigin = `${ZOOM_AT[0] - (target.left - this._b.left)}px ${ZOOM_AT[1] - (target.top - this._b.top)}px`;
+    this.inner.style.transform = `translate(${target.left - l}px,${target.top - t}px) scale(${zoom})`;
+    // frost / rim: 0 = droplet, 1 = settled panel
+    const f = this.isOpen ? Math.min(1, Math.max(0, (tt - 0.1) / 0.06)) : 1 - Math.min(1, Math.max(0, (tt - 0.03) / 0.05));
+    const dark = this.glass.params.scheme === 'dark';
+    const law = (dark ? MEASURED.regular.blurDark : MEASURED.regular.blur);
+    const full = Math.min(law[3], Math.max(law[0], law[0] + (Math.min(w, h) - law[1]) * law[2]));
+    const under = this.isOpen && tt > 0.03 && tt < 0.1;
+    this.glass.options.overlay = under ? this._overlay : null;
+    this.glass.set({ blur: f >= 1 ? undefined : lerp(this.o.dropBlur ?? DROP_BLUR, full, f), lens: f >= 1 ? undefined : lensAt(f) });
+    const op = this.isOpen ? Math.min(1, Math.max(0, (tt - 0.095) / 0.04)) : Math.max(0, 1 - this._t / 0.05);
     this.inner.style.opacity = op;
-    const bl = this.isOpen ? 6 * (1 - Math.min(1, Math.max(0, this._t / 0.12))) : 6 * (1 - op);
-    this.inner.style.filter = bl > 0.05 ? `blur(${bl}px)` : '';
+    // under the droplet the rows fade in blurred (open.mp4 0.25-0.33 s); only the refracted copy sees this filter
+    const ink = Math.min(1, Math.max(0, (tt - 0.04) / 0.07)), soft = 3 * (1 - Math.min(1, Math.max(0, (tt - 0.05) / 0.07)));
+    this.inner.style.filter = under ? `blur(${soft.toFixed(2)}px) opacity(${ink.toFixed(3)})` : '';
+    if (!this.isOpen && w < 12) { this.s.left.set(this.s.left.target); this.s.right.set(this.s.right.target); this.s.top.set(this.s.top.target); this.s.bottom.set(this.s.bottom.target); }
     const settled = Object.values(s).every((x) => x.settled);
     if (settled && !this.isOpen) {
       p.style.visibility = 'hidden';
