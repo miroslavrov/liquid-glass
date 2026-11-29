@@ -93,7 +93,7 @@ const IOS_RADIUS = 32;
 const MORPH_LEAD = 0.03;
 // QuartzCore SDF bounds: a continuous corner turns circular along an axis as its half side drops below 1.528665 r
 export const cornerFlags = (hw, hh, r) => { const E = 1.528665 * Math.max(r, 0.01), f = (h) => Math.min(1, Math.max(0, (1 - h / E) / 0.345834)); return [f(hw), f(hh)]; };
-export function iosMenuOpen(T, b, t, radius = IOS_RADIUS) {
+export function iosMenuOpen(T, b, t, radius = IOS_RADIUS, press = 1) {
   const W = t.right - t.left, H = t.bottom - t.top, bw = b.right - b.left, bh = b.bottom - b.top;
   const bc = [(b.left + b.right) / 2, (b.top + b.bottom) / 2], pc = [(t.left + t.right) / 2, (t.top + t.bottom) / 2];
   const S = springStep(T - 0.0273, 0.3532, 0.7495, -2.22);
@@ -103,8 +103,8 @@ export function iosMenuOpen(T, b, t, radius = IOS_RADIUS) {
   // the vertical position also takes a kick (fit rms 1.1 pt)
   const ky = S + 17.44 * springImpulse(T - 0.0683, 0.39, 0.6326);
   const panel = { cx: bc[0] + (pc[0] - bc[0]) * S, cy: bc[1] + (pc[1] - bc[1]) * ky, hw: (s * W) / 2, hh: (s * lh) / 2, radius: s * lr };
-  // the pivot leaves the pressed button (scale 1.044) as a capsule, becomes a circle and shrinks to 0.25
-  const ps = 1.044 + (0.25 - 1.044) * S, plw = bw + (bh - bw) * springStep(T - 0.0268, 0.2117, 1.2664, -7.03);
+  // `b` is the pressed button; the pivot leaves it as a capsule, becomes a circle and shrinks to 0.25
+  const ps = 1 + (0.248 / press - 1) * S, plw = bw + (bh - bw) * springStep(T - 0.0268, 0.2117, 1.2664, -7.03);
   const pivot = { cx: bc[0] + 0.243 * (pc[0] - bc[0]) * S, cy: bc[1] + 0.243 * (pc[1] - bc[1]) * S, hw: (ps * plw) / 2, hh: (ps * bh) / 2, radius: (ps * bh) / 2 };
   return { panel, pivot, done: T > 1.2 };
 }
@@ -178,6 +178,15 @@ export class GlassMenu {
       this.s[k].target = t[k];
     }
     this._from = from; this._to = t; this._track = !immediate; this._ios = !immediate && this.o.morph !== 'fitted';
+    if (this._ios) {
+      // iOS lays the panel's top-left at the pressed button's top-left; the held button grows about its bottom-right
+      // corner (layer capture: x1.036 after a 60 ms tap, x1.09 after 300 ms)
+      const ps = this.o.pressScale ?? this.button?.jelly?.scale?.value ?? 1, bw = b.right - b.left, bh = b.bottom - b.top;
+      this._pb = { left: b.right - ps * bw, top: b.bottom - ps * bh, right: b.right, bottom: b.bottom, ps };
+      const w = t.right - t.left, h = t.bottom - t.top;
+      Object.assign(t, { left: this._pb.left, top: this._pb.top, right: this._pb.left + w, bottom: this._pb.top + h });
+      for (const k of ['left', 'top', 'right', 'bottom']) this.s[k].target = t[k];
+    }
     this._t = immediate ? 1 : -OPEN_DELAY;
     this._kick = OPEN;
     this._run();
@@ -270,7 +279,7 @@ export class GlassMenu {
       this.glass.set({ superellipse: 0, radius: Math.min(r, Math.min(w, h) / 2), smoothing: r >= Math.min(w, h) / 2 ? 0 : 0.6 });
       this.clip.style.borderRadius = Math.min(r, Math.min(w, h) / 2) + 'px';
     }
-    const target = this._rects().t;
+    const target = this._to ?? this._rects().t;
     // open.mp4 0.328-0.45 s: the rows come in magnified 1.10 -> 1.0 about a point above the button's right end
     const zoom = this.isOpen ? 1 + Math.min(0.15, 0.1 * Math.exp(-(tt - 0.198) / 0.05)) : 1;
     this.inner.style.transformOrigin = `${ZOOM_AT[0] - (target.left - this._b.left)}px ${ZOOM_AT[1] - (target.top - this._b.top)}px`;
@@ -302,7 +311,7 @@ export class GlassMenu {
     const p = this.panel, tt = Math.max(0, this._t), started = this._t >= 0;
     p.style.visibility = started ? '' : 'hidden';
     this.el.style.visibility = started ? 'hidden' : '';
-    const m = iosMenuOpen(tt + MORPH_LEAD, this._b, this._to), a = m.panel, q = m.pivot;
+    const m = iosMenuOpen(tt + MORPH_LEAD, this._pb, this._to, IOS_RADIUS, this._pb.ps), a = m.panel, q = m.pivot;
     // the DOM box covers both elements; the glass draws their union
     const l = Math.min(a.cx - a.hw, q.cx - q.hw), t = Math.min(a.cy - a.hh, q.cy - q.hh);
     const r = Math.max(a.cx + a.hw, q.cx + q.hw), btm = Math.max(a.cy + a.hh, q.cy + q.hh);
