@@ -20,7 +20,7 @@ setBackdrop(bg);
 setTimeout(() => refreshBackdrop(bg), 200);
 const dark = q.get('dark') === '1';
 if (dark) document.body.classList.add('lg-dark');
-const I = (d, w = 20) => `<svg width="${w}" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`;
+const I = (d, w = 20) => `<svg width="${w}" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`;
 window.menu = new GlassMenu(document.getElementById('m'), {
   scheme: dark ? 'dark' : 'light',
   items: [
@@ -32,4 +32,6 @@ window.menu = new GlassMenu(document.getElementById('m'), {
   ],
 });
 if (q.get('open') === '1') menu.open({ immediate: true });
+// ?t=s renders the open animation frozen s seconds after touch-up (frame pairing with out/menu/open.mp4)
+if (q.has('t')) setTimeout(() => { menu.open(); cancelAnimationFrame(menu._raf); menu._raf = 0; for (let i = 0; i < Math.round(+q.get('t') * 240); i++) menu._advance(1 / 240); menu._apply(); }, 300);
 </script>

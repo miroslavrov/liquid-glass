@@ -117,6 +117,13 @@ function selector(Ctor, name) {
   C.displayName = name;
   return C;
 }
+// items: [{ label, icon (svg/html string), role: 'destructive' }, '-', ...]; the button's children are its label.
+export const GlassMenu = forwardRef(function GlassMenu({ items, onSelect, scheme, glass, button, children, type = 'button', ...rest }, fwd) {
+  const ref = useRef(null);
+  useControl(core.GlassMenu, ref, { items, onSelect, ...defined({ scheme, glass, button }) }, [keyOf(items), scheme]);
+  return createElement('button', { type, 'aria-haspopup': 'menu', ...rest, ref: useMergedRef(ref, fwd) }, children);
+});
+
 export const GlassSegmented = selector(core.GlassSegmented, 'GlassSegmented');
 export const GlassTabBar = selector(core.GlassTabBar, 'GlassTabBar');
 
