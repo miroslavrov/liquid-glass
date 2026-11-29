@@ -33,7 +33,8 @@ const TONE = {
 // Regular (ambient probes: patch weight at the centre vs size): light ~12-13.5 pt, dark 10.5 (40 pt) .. 21 (180 pt)
 const BLUR_REGULAR = [12, 90, 0.025, 13.5];
 // probe-lv: 1 px lines stay visible under Regular glass up to ~60 pt as a sharp dip (light 4, dark 13 levels), gone by ~84 pt
-const SHARP_REGULAR = { sigma: 0.5, light: [60, 0.13, 84, 0], dark: [60, 0, 84, 0] };
+// dark keeps a ~10% sharp layer at every size (SCREEN=merge 80 pt circle: 1 px line dips 13 of 150 levels)
+const SHARP_REGULAR = { sigma: 0.5, light: [60, 0.13, 84, 0], dark: [60, 0.1, 84, 0.1] };
 const BLUR_REGULAR_DARK = [11, 60, 0.083, 21];
 const BLUR_CLEAR = [0.6, 0, 0, 0.6];
 export const MEASURED = {
