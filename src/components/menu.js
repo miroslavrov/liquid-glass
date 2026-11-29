@@ -102,7 +102,7 @@ export function iosMenuOpen(T, b, t, radius = IOS_RADIUS, press = 1) {
   const lr = Math.min(W / 2 + (radius - W / 2) * springStep(T - 0.0704, 0.35, 0.7496, -29.39), W / 2, lh / 2);
   // the vertical position also takes a kick (fit rms 1.1 pt)
   const ky = S + 17.44 * springImpulse(T - 0.0683, 0.39, 0.6326);
-  const panel = { cx: bc[0] + (pc[0] - bc[0]) * S, cy: bc[1] + (pc[1] - bc[1]) * ky, hw: (s * W) / 2, hh: (s * lh) / 2, radius: s * lr, lw: W, lh };
+  const panel = { cx: bc[0] + (pc[0] - bc[0]) * S, cy: bc[1] + (pc[1] - bc[1]) * ky, hw: (s * W) / 2, hh: (s * lh) / 2, radius: s * lr, lw: W, lh, s };
   // `b` is the pressed button; the pivot leaves it as a capsule, becomes a circle and shrinks to 0.25
   const ps = 1 + (0.248 / press - 1) * S, plw = bw + (bh - bw) * springStep(T - 0.0268, 0.2117, 1.2664, -7.03);
   const pivot = { cx: bc[0] + 0.243 * (pc[0] - bc[0]) * S, cy: bc[1] + 0.243 * (pc[1] - bc[1]) * S, hw: (ps * plw) / 2, hh: (ps * bh) / 2, radius: (ps * bh) / 2 };
@@ -254,7 +254,7 @@ export class GlassMenu {
     const done = this._applyShape();
     // iOS sizes the depth-dependent inputs by the element's unscaled bounds while the field stays in screen points
     const p = this.panel, e = this._ios && this._local, w = e ? e[0] : p.offsetWidth, h = e ? e[1] : p.offsetHeight;
-    this.glass.set({ apple: appleMenu(w, h, !!this.panel.closest('.lg-dark')) });
+    this.glass.set({ apple: { ...appleMenu(w, h, !!this.panel.closest('.lg-dark'), e ? e[2] : 1), ...this.o.appleOverride } });
     return done;
   }
 
@@ -313,7 +313,7 @@ export class GlassMenu {
     p.style.visibility = started ? '' : 'hidden';
     this.el.style.visibility = started ? 'hidden' : '';
     const m = iosMenuOpen(tt + MORPH_LEAD, this._pb, this._to, IOS_RADIUS, this._pb.ps), a = m.panel, q = m.pivot;
-    this._local = [a.lw, a.lh];
+    this._local = [a.lw, a.lh, a.s];
     // the DOM box covers both elements; the glass draws their union
     const l = Math.min(a.cx - a.hw, q.cx - q.hw), t = Math.min(a.cy - a.hh, q.cy - q.hh);
     const r = Math.max(a.cx + a.hw, q.cx + q.hw), btm = Math.max(a.cy + a.hh, q.cy + q.hh);
@@ -365,9 +365,11 @@ export class GlassMenu {
 
 // glass_background inputs of the light-mode menu, read from the GPU in the iOS 27 simulator.
 // The refraction, bleed and blur depths scale with the shorter side of the shape every frame.
-function appleMenu(w, h, dark) {
+// iOS renders the glass in the element's unscaled space and scales the result with the layer: every length
+// below (and the 8/3 pt source texel) shrinks by k, blur radii stay in texels
+function appleMenu(w, h, dark, k = 1) {
   const m = Math.min(w, h), outer = 0.25 * m, bleed = 0.35 * m;
-  return {
+  return scaleApple({
     preBlur: 0, innerAmount: -60, innerHeight: 20, outerAmount: outer, outerHeight: 0.8 * outer,
     refractionBand: [-1, 0], refractionOpacity: 0.6, blurRadius: 3,
     blurAlpha: [0.8, 0.4, -0.1, -0.5], blurDist: [-0.5 * m, -1, 0, 0],
@@ -378,5 +380,13 @@ function appleMenu(w, h, dark) {
     shadowOpacity: dark ? 0.6 : 0.4, shadowFaceOpacity: 0.3, shadowRadius: 24, shadowOffset: [0, -8],
     ringOffset: [0, -8], ringWidth: 4, ringRadius: 5, ringOpacity: 0.06, clamp: dark ? 1.1287 : 1.03078,
     rimDir: [1, 0], rimHeight: 0.5333, rimSpread: dark ? 0.2588 : -0.2756, rimAmount: 0.5, rimOffset: -0.5333, rimBias: -0.3, rimExtension: 1, rimBiasCorrection: 1,
-  };
+  }, k);
+}
+
+const APPLE_LENGTHS = ['innerAmount', 'innerHeight', 'outerAmount', 'outerHeight', 'refractionBand', 'blurDist', 'bleedAmount', 'bleedHeight', 'bleedBand', 'shadowRadius', 'shadowOffset', 'ringOffset', 'ringWidth', 'ringRadius'];
+function scaleApple(a, k) {
+  if (k === 1) return a;
+  for (const n of APPLE_LENGTHS) a[n] = Array.isArray(a[n]) ? a[n].map((v) => v * k) : a[n] * k;
+  a.texel = (8 / 3) * k;
+  return a;
 }

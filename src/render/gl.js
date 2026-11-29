@@ -235,8 +235,8 @@ export class GLRenderer {
 
   // iOS 27 glass source: a pyramid with 8/3 pt texels. Level 0 is a 4x4 px box per texel followed by
   // the 13-tap kernel; each mip applies the same kernel to the level above it.
-  _apPyramid(e, region) {
-    const gl = this.gl, T = 8 / 3, N = 6;
+  _apPyramid(e, region, texel = 8 / 3) {
+    const gl = this.gl, N = 6, T = Math.max(texel, region.w / 2048, region.h / 2048);
     const w0 = Math.max(1, Math.round(region.w / T)), h0 = Math.max(1, Math.round(region.h / T));
     const P = (this.apP ||= { tex: gl.createTexture(), fbo: gl.createFramebuffer(), b: new Target(gl), w: 0, h: 0 });
     const lw = (k) => Math.max(1, w0 >> k), lh = (k) => Math.max(1, h0 >> k);
@@ -294,7 +294,8 @@ export class GLRenderer {
     // overlays (the tab lens row) are shown magnified, so keep them at full device resolution
     const dpr = j.mips ? devicePixelRatio || 1 : j.overlay ? (devicePixelRatio || 1) * 1.5 : Math.min(devicePixelRatio || 1, 2);
     const scale = dpr * Math.max(0.2, Math.min(1, 2.5 / Math.max(blur, 1e-3)));
-    const m = j.mips ? 128 : 64 + blur * 3;
+    const apT = j.mips ? j.uniforms.uAp?.[72] || 8 / 3 : 0;
+    const m = j.mips ? Math.max(16, 48 * apT) : 64 + blur * 3;
     const [ox, oy] = j.uniforms.uCanvasOrigin, [cw, ch] = j.uniforms.uCanvasSize;
     const region = { x: ox - m, y: oy - m, w: cw + m * 2, h: ch + m * 2 };
     const e = (this.comp ||= { t: new Target(gl), tmp: new Target(gl) });
@@ -337,7 +338,7 @@ export class GLRenderer {
     };
     if (ov?.layer.ready && !ov.afterBlur && !ov.post) drawOverlay();
     gl.disable(gl.BLEND);
-    e.ap = j.mips ? this._apPyramid(e, region) : null;
+    e.ap = j.mips ? this._apPyramid(e, region, apT) : null;
     if (!j.mips) this._blur(e, rw, rh, blur * (rw / region.w));
     if (ov?.layer.ready && ov.afterBlur && !ov.post) { gl.enable(gl.BLEND); drawOverlay(); gl.disable(gl.BLEND); }
     return e;
