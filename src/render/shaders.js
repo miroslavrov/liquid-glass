@@ -115,6 +115,7 @@ uniform float uOpacity;
 uniform vec4 uLens;        // measured lens: A, b (screen px), exponent, enabled
 uniform float uLut[9];     // measured tone curve on luma, inputs 0, 1/8 .. 1
 uniform float uLutSat;
+uniform float uLensB;      // measured lens strength on the bottom rim (tab bar: ~0)
 uniform vec3 uLensZ;       // measured lens interior: zoom - 1, shift x, shift y (screen px)
 uniform vec2 uRimBlur;     // measured lens: footprint along the normal at the edge (px), falloff exponent
 uniform vec4 uTouch;       // interactive glow: local xy, radius, strength
@@ -264,7 +265,7 @@ void main() {
   vec3 N = normalize(vec3(n * slope, 1.0));
   vec3 R = refract(vec3(0.0, 0.0, -1.0), N, 1.0 / uIor);
   vec2 disp = R.xy / max(-R.z, 0.08) * uThickness * uRefract;
-  if (uLens.w > 0.5) disp = -n * uLens.x * pow(max(1.0 - e / max(uLens.y, 1e-3), 0.0), uLens.z);
+  if (uLens.w > 0.5) disp = -n * uLens.x * pow(max(1.0 - e / max(uLens.y, 1e-3), 0.0), uLens.z) * mix(1.0, uLensB, max(n.y, 0.0));
   vec2 rimD = disp;
   if (uLens.w > 0.5) disp += p * uLensZ.x + uLensZ.yz;
 
