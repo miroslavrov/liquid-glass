@@ -33,8 +33,8 @@ const CSS = `
 .lg-tabbar{position:relative;isolation:isolate;box-sizing:border-box;display:flex;height:62px;padding:4px 10.7px;touch-action:none;user-select:none;font:500 10px/1 -apple-system,system-ui,sans-serif}
 .lg-tabbar button{flex:1;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8px;padding:0 0 3.2px;border:0;background:none;font:inherit;color:#0d0d0d;mix-blend-mode:multiply;cursor:pointer}
 .lg-dark .lg-tabbar button{color:#fff;mix-blend-mode:normal}
-.lg-tabbar button.lg-sel{color:#0088ff;mix-blend-mode:normal}
-.lg-tabbar .lg-tabpill{position:absolute;top:4px;bottom:4px;left:10px;border-radius:27px;-webkit-backdrop-filter:brightness(.798) contrast(1.423);backdrop-filter:brightness(.798) contrast(1.423);isolation:isolate}\n.lg-dark .lg-tabbar .lg-tabpill{-webkit-backdrop-filter:brightness(.764) contrast(1.167);backdrop-filter:brightness(.764) contrast(1.167)}
+.lg-tabbar button.lg-sel{color:#0088ff;mix-blend-mode:normal}\n.lg-dark .lg-tabbar button.lg-sel{color:#18a5ff}
+.lg-tabbar .lg-tabpill{position:absolute;top:4px;bottom:4px;left:10px;border-radius:27px;-webkit-backdrop-filter:brightness(.798) contrast(1.423);backdrop-filter:brightness(.798) contrast(1.423);isolation:isolate}\n.lg-dark .lg-tabbar .lg-tabpill{-webkit-backdrop-filter:brightness(.764) contrast(1.167) saturate(1.3);backdrop-filter:brightness(.764) contrast(1.167) saturate(1.3)}
 `;
 let styled = false;
 function style() {
@@ -431,7 +431,7 @@ export class GlassTabBar extends Selector {
       lens: { aMax: 10, aK: 1, b0: 8, bK: 0, zoom: 0.03, dy: -2 }, ...o.glass,
     });
     // probe-lv: thin lines show through the iOS bar as a sharp dip (~0.5 pt wide, 13% of a 0.5 pt blur) over the wide blur
-    this.bar = new Glass(node, { scheme: o.scheme ?? 'light', variant: 'small', radius: 'capsule', overflow: 20, lens: { aMax: 23, aK: 1, b0: 18.5, bK: 0, bMax: 18.5, bottom: 0 }, sharp: [20, 2, 0.5, 0.13, 0.13], glow: 0, lift: 11, ...o.barGlass });
+    this.bar = new Glass(node, { scheme: o.scheme ?? 'light', variant: 'small', radius: 'capsule', overflow: 20, lens: { aMax: 23, aK: 1, b0: 18.5, bK: 0, bMax: 18.5, bottom: 0 }, sharp: [20, 2, 0.5, 0.13, 0.13], glow: 0, lift: 11, ...(o.scheme === 'dark' ? { toneSat: 1.25 } : {}), ...o.barGlass });
     // out/stop/tab2+tab3.mp4: while the lens is held the bar grows x1.042 about its centre with its items
     // (Browse-Search 506.6 -> 527.6 px), follows a finger outside it by ~3 pt and springs back on release.
     this.barJelly = new Jelly(this.bar, { content: true, pullMax: 6, pullShift: 1, pullStretch: 0.5 });
