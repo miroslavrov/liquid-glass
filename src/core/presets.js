@@ -57,7 +57,7 @@ export const MATERIALS = {
   },
   // Buttons, tab bars, toolbars ("Liquid Glass - Regular - Small").
   small: {
-    light: { angle: 0, intensity: 25 }, refraction: 70, depth: 30, dispersion: 20, frost: 6, splay: 20,
+    light: { angle: 0, intensity: 25 }, refraction: 70, depth: 30, dispersion: 20, frost: 6, splay: 20, glare: 0,
     light_: {
       fills: [['normal', '#000000', 0.25], ['normal', '#ffffff', 0.25], ['linear-dodge', '#444444', 0.6], ['luminosity', '#f8f8f8', 0.2]],
       inner: [BURN, ...HI(0.157)], rim: RIM(0.91, 0.816), shadow: [0.02, 15, 0, 8],
