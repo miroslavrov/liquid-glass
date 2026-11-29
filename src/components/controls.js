@@ -97,7 +97,13 @@ const knobLook = (o) => (o.glass?.inner ? {} : { innerBy: (dark) => (dark ? KNOB
 // tog.mp4 + slider.mp4 touch-down: white knob gone in one frame, lens 112 -> 176 px peaking ~184 px at ~0.1 s (fit rms 3.8 px)
 const KNOB_PRESS = { response: 0.3, damping: 0.75, v0: 25, snap: true };
 const SLIDER_LENS = { aK: 0.3, dy: 0, zoom: 0.02 };
-const SLIDER_INERTIA = { k: 0.003, period: 1.08, zeta: 0.6, max: 0.08 };
+// iOS 27 layer dump (SCREEN=controls, 100 pt drags in 150 ms both ways + release): strain = ln(w/w_lifted) of the
+// lens SDF element, area kept; fitted to the browser follow() model: rms 0.005, max 0.010 (was 0.029 / 0.069).
+const SLIDER_INERTIA = { k: 0.00412, period: 0.5949, zeta: 0.4672, delay: 0.0899, log: true, max: 0.15 };
+// Slider lens lift from the same dumps: 37x24 -> 57.33x37.0, one 11% overshoot at 0.135 s, lands exactly at 0.25 s.
+const SLIDER_PRESS = { response: 0.264, damping: 0.6463, v0: 17.7, snap: true, land: true };
+// Release (60 ms tap): shrink starts no earlier than 0.219 s after touch-down, then spring 0.488 s / 0.70, 4.8% undershoot.
+const SLIDER_RELEASE = { response: 0.488, damping: 0.701, v0: 3.1, minHold: 0.219 };
 
 // Glass knob used by sliders and toggles: white pill at rest, lens while held.
 function knob(parent, opts) {
@@ -109,7 +115,7 @@ function knob(parent, opts) {
   const inner = el('div', 'lg-lens-in', lens);
   const mag = opts.magnify ?? 1;
   j.onFrame = () => {
-    const sx = j.sx.value * j.scale.value * (1 + j.ss), sy = j.sy.value * j.scale.value * (1 - j.ss);
+    const sx = j.sx.value * j.scale.value * (j.ssx ?? 1), sy = j.sy.value * j.scale.value * (j.ssy ?? 1);
     lens.style.transform = `translate(${j.x.value + j.sdx}px,${j.y.value}px) scale(${sx},${sy})`;
     lens.style.opacity = j.opacity.value.toFixed(3);
     lens.style.visibility = g.options.overlay?.layer.used ? 'hidden' : '';
@@ -119,6 +125,10 @@ function knob(parent, opts) {
     k.classList.toggle('lg-on', v);
     const look = v && opts.innerBy?.(!!k.closest('.lg-dark'));
     if (look && g.options.inner !== look) g.set({ inner: look });
+    clearTimeout(this._rt);
+    const hold = j.o.release?.minHold, el = (performance.now() - (this._t0 ?? 0)) / 1000;
+    if (v) this._t0 = performance.now();
+    else if (hold && el < hold) { this._rt = setTimeout(() => j.press(1, 0, 1), (hold - el) * 1000); return; }
     j.press(v ? opts.knobScale ?? 1.55 : 1, v ? 1 : 0, opts.knobAspect ?? 1); } };
 }
 // Track and fill drawn straight into a canvas, so the knob lens refracts them like the backdrop (no DOM copy on top).
@@ -203,7 +213,7 @@ export class GlassSlider {
     // end (or when the finger stops) and stretches when it starts moving, see Jelly inertia.
     // Held lens refracts the track/fill layer (RectLayer); fitted on the settled hold of out/stop/slider.mp4.
     const look = o.glass?.inner ? {} : { innerBy: (dark) => (dark ? KNOB_INNER_DARK : []) };
-    this.knob = knob(node, { ...look, ...o, glass: { ...KNOB_GLASS, inner: [], lens: SLIDER_LENS, ...o.glass }, jelly: { stretch: 0, pullMax: 0, inertia: SLIDER_INERTIA, ...o.jelly } });
+    this.knob = knob(node, { ...look, ...o, glass: { ...KNOB_GLASS, inner: [], lens: SLIDER_LENS, ...o.glass }, jelly: { stretch: 0, pullMax: 0, inertia: SLIDER_INERTIA, press: SLIDER_PRESS, release: SLIDER_RELEASE, ...o.jelly }, knobScale: 57.33 / 37, knobAspect: (37 / 24) / (57.33 / 37) });
     this.layer = new RectLayer();
     this.knob.g.options.overlay = { layer: this.layer, rect: () => { const r = node.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; } };
     this.value = this.o.value;
@@ -369,7 +379,7 @@ class Selector {
     }
     const mag = o.magnify ?? 1.04;
     this.jelly.onFrame = (j) => {
-      const sx = j.sx.value * j.scale.value * (1 + j.ss), sy = j.sy.value * j.scale.value * j.popY * (1 - j.ss);
+      const sx = j.sx.value * j.scale.value * (j.ssx ?? 1), sy = j.sy.value * j.scale.value * j.popY * (j.ssy ?? 1);
       this.lens.style.transform = `translate(${j.x.value + j.sdx}px,${j.y.value}px) scale(${sx},${sy})`;
       this.lens.style.opacity = Math.max(0, Math.min(1, j.opacity.value)).toFixed(3);
       const lift = (o.lift ?? 0) * Math.max(0, Math.min(1, j.opacity.value));

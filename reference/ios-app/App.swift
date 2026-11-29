@@ -199,6 +199,25 @@ struct MergeDemo: View {
 
 // DUMP=1: every display frame from DUMP_START s after launch for DUMP_DUR s, write the presentation layer tree of
 // every window (geometry, filters and their inputs, running animations) to tmp/layers.txt in the app container.
+// Records the finger (window pt) from UIWindow.sendEvent, before any gesture handling, so dumps carry the input too.
+final class TouchProbe {
+  static var loc: CGPoint?; static var phase = "-"
+  static func install() {
+    guard let m1 = class_getInstanceMethod(UIWindow.self, #selector(UIWindow.sendEvent(_:))),
+          let m2 = class_getInstanceMethod(UIWindow.self, #selector(UIWindow.lg_sendEvent(_:))) else { return }
+    method_exchangeImplementations(m1, m2)
+  }
+}
+extension UIWindow {
+  @objc func lg_sendEvent(_ e: UIEvent) {
+    if let t = e.allTouches?.first {
+      TouchProbe.loc = t.location(in: self)
+      TouchProbe.phase = ["B", "M", "S", "E", "C"][min(Int(t.phase.rawValue), 4)]
+    }
+    lg_sendEvent(e)
+  }
+}
+
 final class LayerDumper: NSObject {
   static let shared = LayerDumper()
   static let inputKeys = "inputAberrationAmount inputAberrationAngle inputAberrationHeight inputAberrationOffset inputAdaptive inputAddColor inputAddWhite inputAmount inputAngle inputAspectRatio inputBias inputBleedAmount inputBleedBlurRadius inputBleedColorMatrixBlack inputBleedColorMatrixFillColor inputBleedColorMatrixSaturation inputBleedColorMatrixWhite inputBleedDarkenBlend inputBleedDistance0 inputBleedDistance1 inputBleedHeight inputBleedOffset inputBleedOpacity inputBleedSaturation inputBlurDistance0 inputBlurDistance1 inputBlurDistance2 inputBlurDistance3 inputBlurDistance4 inputBlurFillBlurRadius inputBlurFillDarkenOpacity inputBlurFillLightenOpacity inputBlurFillNormalOpacity inputBlurOpacity0 inputBlurOpacity1 inputBlurOpacity2 inputBlurOpacity3 inputBlurOpacity4 inputBlurRadius inputBounds inputClamp inputColor inputColorMatrix inputEdgeEnd inputEdgeOpacityEnd inputEdgeOpacityStart inputEdgeStart inputExtendEdges inputFaceColorMatrixBlack inputFaceColorMatrixFillColor inputFaceColorMatrixMaxLuma inputFaceColorMatrixMaxLumaSDR inputFaceColorMatrixSaturation inputFaceColorMatrixWhite inputFaceOpacity inputHardEdges inputInnerRefractionAmount inputInnerRefractionHeight inputKeyFillHighlightAmount inputKeyFillHighlightAngle inputKeyFillHighlightColorBias inputKeyFillHighlightEffectOffset inputKeyFillHighlightHeight inputKeyFillHighlightSpread inputKeyFillHighlightSpreadSDR inputLinear inputNormalizeEdges inputNormalizeEdgesTransparent inputOffset inputOuterRefractionAmount inputOuterRefractionHeight inputOverlayOpacity inputQuality inputRadius inputRefractionAmount inputRefractionAngle inputRefractionDistance0 inputRefractionDistance1 inputRefractionHeight inputRefractionOffset inputRefractionOpacity inputRingShadowBlurRadius inputRingShadowOffset inputRingShadowOpacity inputRingShadowStrokeWidth inputSDRGradientDistance0 inputSDRGradientDistance1 inputSDRShadowOpacity inputScale inputShadowAmount inputShadowBlurRadius inputShadowColor inputShadowColorMatrixBlack inputShadowColorMatrixFillColor inputShadowColorMatrixSaturation inputShadowColorMatrixWhite inputShadowDistanceOffset inputShadowHeight inputShadowOffset inputShadowOpacity inputShadowRadius inputShadowVibrancyContribution inputSourceSublayerName inputValues".split(separator: " ").map(String.init)
@@ -239,7 +258,7 @@ final class LayerDumper: NSObject {
     }
     try? acc.write(to: FileManager.default.temporaryDirectory.appendingPathComponent("settings.txt"), atomically: true, encoding: .utf8)
   }
-  func begin() { dumpSettings(); t0 = CACurrentMediaTime(); link = CADisplayLink(target: self, selector: #selector(tick)); link?.add(to: .main, forMode: .common) }
+  func begin() { TouchProbe.install(); dumpSettings(); t0 = CACurrentMediaTime(); link = CADisplayLink(target: self, selector: #selector(tick)); link?.add(to: .main, forMode: .common) }
   @objc func tick() {
     let t = CACurrentMediaTime() - t0
     if t < start { return }
@@ -254,6 +273,7 @@ final class LayerDumper: NSObject {
     }
     for (i, v) in bits.enumerated() { v.backgroundColor = (frame >> i) & 1 == 1 ? .white : .black; v.superview?.bringSubviewToFront(v) }
     out += "=== t=\(String(format: "%.4f", CACurrentMediaTime())) i=\(frame)\n"
+    if let p = TouchProbe.loc { out += "TOUCH \(String(format: "%.2f %.2f", p.x, p.y)) \(TouchProbe.phase)\n" }
     frame += 1
     for sc in UIApplication.shared.connectedScenes {
       guard let ws = sc as? UIWindowScene else { continue }

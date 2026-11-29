@@ -74,19 +74,26 @@ export class Jelly {
   }
 
   // Feed the knob's actual (clamped) position in css px; velocity changes kick the strain spring.
+  // inertia.delay (s): iOS strain answers the knob's motion ~90 ms late (layer dump, slider drag).
   follow(x, t = performance.now()) {
+    const d = (this.o.inertia?.delay ?? 0) * 1000;
+    if (d > 0) (this._fq ||= []).push({ x, t: t + d });
+    else this._feed(x, t);
+    this.kick();
+  }
+
+  _feed(x, t) {
     const st = this.strain;
     if (st.pos != null && t > st.t) {
       const dt = Math.max((t - st.t) / 1000, 1 / 240);
       const v = (x - st.pos) / dt;
-      const vs = st.vel + (v - st.vel) * Math.min(1, dt * 40);
+      const vs = st.vel + (v - st.vel) * Math.min(1, dt * (this.o.inertia?.smooth ?? 40));
       if (Math.abs(vs) > 20) st.dir = Math.sign(vs);
       st.v += (this.o.inertia?.k ?? 0) * (vs - st.vel) * st.dir;
       st.vel = vs;
     }
     st.pos = x;
     st.t = t;
-    this.kick();
   }
 
   // Offset of the finger from where the press started (css px).
@@ -114,7 +121,15 @@ export class Jelly {
       Object.assign(this.scale, springFromResponse(ps.response, ps.damping));
       this.scale.velocity = ps.v0 * (scale - this.scale.value);
       if (ps.snap && opacity != null) this.opacity.set(opacity);
-    } else Object.assign(this.scale, scale >= this.scale.target ? springFromResponse(0.35, 0.85) : springFromResponse(0.4, 0.41));
+      this._land = ps.land ? 0 : null;
+    } else {
+      this._land = null;
+      const rl = this.o.release;
+      if (scale < this.scale.target && rl) {
+        Object.assign(this.scale, springFromResponse(rl.response, rl.damping));
+        this.scale.velocity = -(rl.v0 ?? 0) * (this.scale.value - scale);
+      } else Object.assign(this.scale, scale >= this.scale.target ? springFromResponse(0.35, 0.85) : springFromResponse(0.4, 0.41));
+    }
     this.scale.target = scale;
     if (opacity != null) this.opacity.target = opacity;
     this._pop = scale > 1 && this.o.pop ? { t0: performance.now() + this.o.pop.delay * 1000, amp: this.o.pop.amp } : null;
@@ -158,10 +173,18 @@ export class Jelly {
     this.x.target = clampLag(this.vx) + this._pull.x * o.pullShift;
     this.y.target = clampLag(this.vy) + this._pull.y * o.pullShift;
     for (const k of ['sx', 'sy', 'x', 'y', 'scale', 'opacity', 'glow']) this[k].step(dt);
+    // o.press.land: iOS lift overshoots once, then lands exactly on its size on the way back (no undershoot)
+    if (this._land != null) {
+      const e = this.scale.value - this.scale.target;
+      if (e > 0) this._land = 1;
+      else if (this._land === 1) { this.scale.set(this.scale.target); this._land = null; }
+    }
     const st = this.strain, In = o.inertia;
+    const now = performance.now();
+    while (this._fq?.length && this._fq[0].t <= now) { const q = this._fq.shift(); this._feed(q.x, q.t); }
     if (In) {
       // knob stopped receiving positions: treat as standing still
-      if (performance.now() - st.t > 50 && st.vel !== 0) { st.v -= In.k * st.vel * st.dir; st.vel = 0; }
+      if (!this._fq?.length && now - st.t > 50 && st.vel !== 0) { st.v -= In.k * st.vel * st.dir; st.vel = 0; }
       const om = (2 * Math.PI) / In.period;
       let h = Math.min(dt, 0.064);
       while (h > 0) {
@@ -196,11 +219,13 @@ export class Jelly {
       this.glass.setDeform({ sx: 1, sy: 1, x: 0, y: 0, scale: 1 });
     } else {
       const w = el.offsetWidth * this.scale.value * this.sx.value;
-      this.ss = ss; this.sdx = -st.dir * ss * w / 2;
-      this.glass.setDeform({ sx: this.sx.value * (1 + ss), sy: this.sy.value * (1 - ss) * py, x: this.x.value - st.dir * ss * w / 2, y: this.y.value, scale: this.scale.value });
+      // In.log: strain is ln(w/w0) with the area kept (iOS lens: ln sy = -1.02 ln sx)
+      this.ssx = In?.log ? Math.exp(ss) : 1 + ss; this.ssy = In?.log ? Math.exp(-ss) : 1 - ss;
+      this.ss = ss; this.sdx = -st.dir * (this.ssx - 1) * w / 2;
+      this.glass.setDeform({ sx: this.sx.value * this.ssx, sy: this.sy.value * this.ssy * py, x: this.x.value + this.sdx, y: this.y.value, scale: this.scale.value });
     }
     this.onFrame?.(this);
-    const settled = sp < 0.5 && !this._pop && (!In || (st.s === 0 && st.v === 0 && st.vel === 0)) && ['sx', 'sy', 'x', 'y', 'scale', 'opacity', 'glow'].every((k) => this[k].settled);
+    const settled = sp < 0.5 && !this._pop && !this._fq?.length && (!In || (st.s === 0 && st.v === 0 && st.vel === 0)) && ['sx', 'sy', 'x', 'y', 'scale', 'opacity', 'glow'].every((k) => this[k].settled);
     if (settled) this._stop = null;
     return !settled;
   }

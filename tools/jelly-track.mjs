@@ -1,0 +1,33 @@
+// usage: node tools/jelly-track.mjs <url> <knob-owner-expr> x0off "dx dy ms|hold ms ..." [release=1]
+// Replays a native jcap gesture (device pt == css px) on a glass control and prints the knob lens per frame
+// in the format of research tools/jelly.py: t cx cy w h b (w,h = lens size incl. lift, strain and jelly).
+const [url, owner, gesture, rel = '1'] = process.argv.slice(2);
+const tabs = await (await fetch('http://127.0.0.1:9333/json/new?about:blank', { method: 'PUT' })).json();
+const ws = new WebSocket(tabs.webSocketDebuggerUrl); let id = 0; const P = {};
+const send = (m, p = {}) => new Promise((r) => { P[++id] = r; ws.send(JSON.stringify({ id, method: m, params: p })); });
+const fire = (m, p = {}) => ws.send(JSON.stringify({ id: ++id, method: m, params: p }));
+ws.onmessage = (e) => { const d = JSON.parse(e.data); if (d.id && P[d.id]) P[d.id](d.result); };
+await new Promise((r) => (ws.onopen = r));
+const ev = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.value;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+await send('Page.bringToFront'); await send('Network.enable'); await send('Network.setCacheDisabled', { cacheDisabled: true });
+await send('Page.navigate', { url }); await sleep(2500);
+const [x0, y0, bw, bh] = await ev(`(() => { const k = ${owner}.knob; const r = k.k.getBoundingClientRect(); window.__k = k; return [r.left + r.width / 2, r.top + r.height / 2, k.k.offsetWidth, k.k.offsetHeight]; })()`);
+await ev(`(() => { const k = __k, j = k.j; window.__tr = []; const t0 = performance.now(); const f = () => { const r = k.k.getBoundingClientRect(); const sx = j.sx.value * j.scale.value * (j.ssx ?? 1), sy = j.sy.value * j.scale.value * (j.ssy ?? 1);
+  __tr.push([(performance.now() - t0) / 1000, r.left + r.width / 2 + j.x.value + (j.sdx || 0), r.top + r.height / 2 + j.y.value, ${bw} * sx, ${bh} * sy, ${bw} * j.scale.value, ${bh} * j.scale.value * (j._aspect || 1)]); if (!window.__stop) requestAnimationFrame(f); }; requestAnimationFrame(f); })()`);
+const m = (type, x, y) => fire('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+await sleep(500);
+let x = x0, y = y0; m('mouseMoved', x, y); m('mousePressed', x, y);
+const g = gesture.split(/\s+/).filter(Boolean);
+for (let i = 0; i < g.length;) {
+  if (g[i] === 'hold') { await sleep(+g[i + 1]); i += 2; continue; }
+  const tx = x0 + +g[i], ty = y0 + +g[i + 1], ms = +g[i + 2], n = Math.max(1, Math.round(ms / 8.33));
+  const sx = x, sy = y, t0 = Date.now();
+  for (let k = 1; k <= n; k++) { while (Date.now() - t0 < k * 8.333) await sleep(1); m('mouseMoved', sx + (tx - sx) * k / n, sy + (ty - sy) * k / n); }
+  x = tx; y = ty; i += 3;
+}
+if (rel === '1') m('mouseReleased', x, y);
+await sleep(1600);
+const tr = await ev('window.__stop = 1, __tr');
+for (const [t, cx, cy, w, h, b1, b2] of tr) console.log(`${t.toFixed(4)} d=0 cx=${cx.toFixed(2)} cy=${cy.toFixed(2)} w=${w.toFixed(2)} h=${h.toFixed(2)} b=${b1.toFixed(1)}x${b2.toFixed(1)} r=0`);
+await send('Target.closeTarget', { targetId: tabs.id }); process.exit(0);
