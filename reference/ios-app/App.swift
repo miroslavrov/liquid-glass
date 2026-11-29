@@ -36,6 +36,7 @@ struct Root: View {
       case "buttons": buttons
       case "probe": probe
       case "merge": MergeDemo()
+      case "text": text
       default: glass
       }
     }
@@ -54,6 +55,30 @@ struct Root: View {
       Color.clear.frame(width: 354, height: 180).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 36)).offset(x: 24, y: 390)
       Color.clear.frame(width: 354, height: 180).glassEffect(.clear, in: RoundedRectangle(cornerRadius: 36)).offset(x: 24, y: 600)
     }
+  }
+
+  // glass over page content (text + icon tiles) — browser twin: demo/text.html
+  var text: some View {
+    let tiles: [Color] = [
+      Color(red: 1, green: 59 / 255, blue: 48 / 255), Color(red: 1, green: 149 / 255, blue: 0),
+      Color(red: 52 / 255, green: 199 / 255, blue: 89 / 255), Color(red: 0, green: 122 / 255, blue: 1),
+      Color(red: 175 / 255, green: 82 / 255, blue: 222 / 255), Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255),
+    ]
+    return ZStack(alignment: .topLeading) {
+      (dark ? Color.black : Color.white).frame(width: 402, height: 874)
+      ForEach(0..<8, id: \.self) { i in
+        Text("Liquid Glass \(i)").font(.system(size: 40, weight: .heavy)).foregroundStyle(dark ? Color.white : Color.black)
+          .fixedSize().offset(x: 20, y: CGFloat(40 + i * 100))
+        HStack(spacing: 12) {
+          ForEach(0..<6, id: \.self) { j in RoundedRectangle(cornerRadius: 10).fill(tiles[j]).frame(width: 44, height: 44) }
+        }.offset(x: 20, y: CGFloat(92 + i * 100))
+      }
+      Color.clear.frame(width: 120, height: 120).glassEffect(.clear, in: Circle()).offset(x: 30, y: 60)
+      Color.clear.frame(width: 354, height: 64).glassEffect(.regular, in: Capsule()).offset(x: 24, y: 250)
+      Color.clear.frame(width: 354, height: 64).glassEffect(.clear, in: Capsule()).offset(x: 24, y: 360)
+      Color.clear.frame(width: 354, height: 150).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 36)).offset(x: 24, y: 470)
+      Color.clear.frame(width: 354, height: 150).glassEffect(.clear, in: RoundedRectangle(cornerRadius: 36)).offset(x: 24, y: 660)
+    }.ignoresSafeArea()
   }
 
   var controls: some View {
