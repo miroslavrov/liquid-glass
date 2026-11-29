@@ -35,6 +35,7 @@ window.menu = new GlassMenu(document.getElementById('m'), {
   ],
 });
 if (q.get('open') === '1') menu.open({ immediate: true });
+if (q.has('held')) menu.inner.querySelectorAll('.lg-menu-item')[+q.get('held')].classList.add('lg-held');
 // ?c=s freezes the closing s seconds after the touch-down outside (out/menu/close.mp4)
 if (q.has('c')) setTimeout(() => { menu.open({ immediate: true }); cancelAnimationFrame(menu._raf); menu._raf = 0; menu._advance(1); menu.close(); cancelAnimationFrame(menu._raf); menu._raf = 0; for (let i = 0; i < Math.round(+q.get('c') * 240); i++) menu._advance(1 / 240); menu._apply(); }, 300);
 // ?t=s renders the open animation frozen s seconds after touch-up (frame pairing with out/menu/open.mp4)

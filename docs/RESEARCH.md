@@ -233,6 +233,7 @@ Reference scene `SCREEN=menu` (SwiftUI `Menu` with `.buttonStyle(.glass)`, `.con
 | Droplet glass | until ~0.11 s the rows are bent by the droplet's Clear-strength rim (the Copy and Delete glyphs are warped and squashed at the rim) but keep their full ink: iOS draws them over the glass tone, not under it. 10 pt frost; the rows fade in blurred from 0.04 s, the sharp rows take over from 0.1 s | measured frame by frame, frost swept 3 / 5 / 10 pt; drawn over vs under the tone compared on the Delete row |
 | Row zoom | the rows come in magnified 1.10 at 0.118 s, 1.065 at 0.153 s, 1.03 at 0.198 s, about a point above the button's right end | label positions in open.mp4 |
 | Closing | the button is back after ~0.04 s; the top edge drops to the button's bottom, left/right converge on its centre, the bottom bulges before it follows; the glass clears like the opening droplet | edge tracks of close.mp4 |
+| Row held | a capsule 42 pt high, 11 pt in from the panel sides, near-black at 11% over the glass (row colour 132,229,255 → 118,204,227); the label lightens to rgb(49,52,53) | row-held.png vs row-open.png; row MAE 9.7 held vs 9.4 for the open menu |
 | Closing | starts ~0.035 s after touch-down outside; bottom bulges +23 pt in ~0.06 s, all edges back to the button in ~0.2–0.25 s | measured, springs fitted (3.0 / 5.3 pt) |
 
 ![Open menu: iOS | browser, light above, dark below](img/research/menu-open.jpg)
@@ -245,4 +246,6 @@ Static MAE: open light full 1.70 / panel 8.72, dark full 2.03 / panel 10.44; res
 
 ![Bottom rim of the droplet at 0.312 s, Delete row bent by the rim: top iOS, bottom browser](img/research/menu-drop-rim.jpg)
 
-Not matched yet: the icons are drawn approximations, not SF Symbols; the droplet is a stadium/squircle, iOS is closer to an ellipse; the droplet rim error is still about twice the interior error (ring 17–24 vs core 8–12): iOS keeps a thin dark outline and its rim smears the Delete row more, the browser rim is lighter; inside the droplet iOS shows the backdrop text faintly, the browser hides it; row press highlight is not implemented yet.
+Not matched yet: the icons are drawn approximations, not SF Symbols; the droplet is a stadium/squircle, iOS is closer to an ellipse; the droplet rim error is still about twice the interior error (ring 17–24 vs core 8–12): iOS keeps a thin dark outline and its rim smears the Delete row more, the browser rim is lighter; inside the droplet iOS shows the backdrop text faintly, the browser hides it; the timing of the row highlight is not recorded yet.
+
+![Row held: top iOS, bottom browser](img/research/menu-row-held.jpg)
