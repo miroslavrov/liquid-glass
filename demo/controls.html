@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=402">
+<title>Liquid Glass — controls (matches reference/ios-app SCREEN=controls)</title>
+<style>
+  html, body { margin: 0; width: 402px; height: 874px; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
+  #bg { position: fixed; inset: 0; width: 402px; height: 874px; background-size: 402px 874px; image-rendering: pixelated; }
+  #s { position: absolute; left: 24px; width: 354px; top: 157.4px; }
+</style>
+<div id="bg"></div>
+<div id="s"></div>
+<script type="module">
+import { GlassSlider, setBackdrop, refreshBackdrop } from '../src/index.js';
+const q = new URLSearchParams(location.search);
+const bg = document.getElementById('bg');
+bg.style.backgroundImage = `url("../reference/${q.get('bg')?.startsWith('probe') ? 'probe/bg' : 'backgrounds'}/${q.get('bg') || 'pattern'}.png")`;
+setBackdrop(bg);
+setTimeout(() => refreshBackdrop(bg), 200);
+if (q.get('dark')) document.body.classList.add('lg-dark');
+window.slider = new GlassSlider(document.getElementById('s'), { value: +(q.get('v') ?? 0.4), glass: q.has('kg') ? JSON.parse(q.get('kg')) : {} });
+</script>

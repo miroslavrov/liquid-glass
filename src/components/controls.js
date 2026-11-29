@@ -74,11 +74,11 @@ function knob(parent, opts) {
   // Magnified copy of whatever sits under the knob (track, fill) shown through the lens.
   const lens = el('div', 'lg-lens', k);
   const inner = el('div', 'lg-lens-in', lens);
-  const mag = opts.magnify ?? 1.22;
+  const mag = opts.magnify ?? 1;
   j.onFrame = () => {
     const sx = j.sx.value * j.scale.value, sy = j.sy.value * j.scale.value;
     lens.style.transform = `translate(${j.x.value}px,${j.y.value}px) scale(${sx},${sy})`;
-    lens.style.opacity = (j.opacity.value * 0.9).toFixed(3);
+    lens.style.opacity = j.opacity.value.toFixed(3);
     inner.style.transform = `scale(${mag / sx},${mag / sy})`;
   };
   return { k, g, j, inner, on(v) { k.classList.toggle('lg-on', v); j.press(v ? 1.55 : 1, v ? 1 : 0); } };
