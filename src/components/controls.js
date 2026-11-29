@@ -7,6 +7,9 @@ const CSS = `
 .lg-btn{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:48px;padding:0 20px;border:0;background:none;font:600 17px/1 -apple-system,system-ui,sans-serif;color:#1c1c1e;cursor:pointer;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .lg-btn.lg-prominent{color:#fff}
 .lg-dark .lg-btn{color:#fff}
+.lg-level{position:relative;isolation:isolate;overflow:visible;touch-action:none;user-select:none;cursor:ns-resize}
+.lg-level-fill{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:inherit;pointer-events:none}
+.lg-level-icon{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;color:#8e8e93;pointer-events:none}
 /* btn.mp4: a held .glass button's label turns grey (~rgb 92 at .82 over the glass) within ~0.1 s */
 .lg-btn.lg-held{color:rgba(92,92,92,.82)}
 .lg-dark .lg-btn.lg-held{color:#fff}
@@ -623,4 +626,41 @@ export class GlassTabBar extends Selector {
     this.barJelly?.press(v ? 1.0393 : 1);
     if (!v) this.barJelly?.release();
   }
+}
+
+// iOS 27 Control Center-style level bar (reference/ios-app SCREEN=cc, t-cc-lum): 144x176 continuous rect r 40,
+// pressed 148.5x181.81 with separate width/height springs, value follows vertical drag.
+const LEVEL_PRESS = { response: 0.3018, damping: 0.6096, v0: -9.67, h: { response: 0.2691, damping: 0.6853, v0: -4.87, delay: 0.0188 } };
+const LEVEL_RELEASE = { response: 0.3507, damping: 0.6196, v0: -3.54, delay: 0.0059, h: { response: 0.3506, damping: 0.6192, v0: -3.54, delay: 0.0059 } };
+export class GlassLevel {
+  constructor(node, o = {}) {
+    style();
+    this.o = { value: 0.5, radius: 40, ...o };
+    this.el = node;
+    this._ac = new AbortController();
+    node.classList.add('lg-level');
+    node.setAttribute('role', 'slider');
+    node.tabIndex = 0;
+    this.fill = el('div', 'lg-level-fill', node);
+    if (o.icon) this.fill.insertAdjacentElement('afterend', Object.assign(document.createElement('div'), { className: 'lg-level-icon', innerHTML: o.icon }));
+    this.glass = new Glass(node, { variant: 'regular', radius: this.o.radius, overflow: 24, ...o.glass });
+    this.jelly = new Jelly(this.glass, { content: true, stretch: 0, pullMax: 0, press: LEVEL_PRESS, release: LEVEL_RELEASE, ...o.jelly });
+    const W = node.offsetWidth || 144, H = node.offsetHeight || 176;
+    let y0 = 0, v0 = 0;
+    drag(node, {
+      down: (e) => { y0 = e.clientY; v0 = this.value; this.jelly.press(148.5 / 144, undefined, (181.81 / 176) / (148.5 / 144)); },
+      move: (e) => this.setValue(v0 - (e.clientY - y0) / H, true),
+      up: () => this.jelly.press(1),
+    }, this._ac.signal);
+    void W;
+    this.setValue(this.o.value);
+  }
+  get value() { return this._v; }
+  setValue(v, emit) {
+    this._v = clamp(v, 0, 1);
+    this.fill.style.height = `${this._v * 100}%`;
+    this.el.setAttribute('aria-valuenow', this._v.toFixed(2));
+    if (emit) this.el.dispatchEvent(new CustomEvent('input', { detail: this._v }));
+  }
+  destroy() { teardown(this, { glasses: [this.glass], jellies: [this.jelly], classes: ['lg-level'] }); }
 }

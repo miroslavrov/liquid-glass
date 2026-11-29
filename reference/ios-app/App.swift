@@ -27,6 +27,10 @@ struct Root: View {
   @State var seg = 1
   @State var tab = 0
   @State var step = 3
+  @State var showSheet = screen == "sheet"
+  @State var vol: Double = 0.5
+  @State var lum: Double = 0.7
+  @State var query = ""
   var body: some View {
     ZStack(alignment: .topLeading) {
       BG()
@@ -39,6 +43,9 @@ struct Root: View {
       case "merge": MergeDemo()
       case "text": text
       case "menu": menu
+      case "sheet": sheet
+      case "cc": cc
+      case "search": search
       default: glass
       }
     }
@@ -119,6 +126,42 @@ struct Root: View {
       } label: { Label("Options", systemImage: "ellipsis.circle") }
       .buttonStyle(.glass).controlSize(.large)
     }.padding(.leading, 24).padding(.top, 100)
+  }
+
+  var sheet: some View {
+    Color.clear.sheet(isPresented: $showSheet) {
+      VStack(alignment: .leading, spacing: 12) {
+        Text("Sheet").font(.title2.bold())
+        Text("Drag the grabber between detents.").foregroundStyle(.secondary)
+      }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+    }
+  }
+
+  // Control Center-style module: four round actions and two tall level sliders in one glass container.
+  var cc: some View {
+    GlassEffectContainer(spacing: 16) {
+      VStack(spacing: 16) {
+        HStack(spacing: 16) {
+          ForEach(["airplane", "wifi", "antenna.radiowaves.left.and.right", "flashlight.off.fill"], id: \.self) { n in
+            Button {} label: { Image(systemName: n).font(.title2).frame(width: 64, height: 64) }
+              .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
+          }
+        }
+        HStack(spacing: 16) {
+          LevelBar(value: $lum, icon: "sun.max.fill")
+          LevelBar(value: $vol, icon: "speaker.wave.2.fill")
+        }
+      }
+    }.padding(.leading, 41).padding(.top, 120)
+  }
+
+  var search: some View {
+    NavigationStack {
+      List(["Alpha", "Bravo", "Charlie", "Delta", "Echo"], id: \.self) { Text($0) }
+        .scrollContentBackground(.hidden).background(BG())
+        .navigationTitle("Search")
+    }.searchable(text: $query)
   }
 
   var tabbar: some View {
@@ -379,4 +422,21 @@ func dumpAtoms() {
   var o = ""
   for i in UInt32(0)..<UInt32(700) { if let s = g(i) { o += "ATOM \(i) \(s.takeUnretainedValue())\n" } }
   try? o.write(toFile: NSTemporaryDirectory() + "atoms.txt", atomically: true, encoding: .utf8)
+}
+
+struct LevelBar: View {
+  @Binding var value: Double
+  let icon: String
+  var body: some View {
+    GeometryReader { g in
+      ZStack(alignment: .bottom) {
+        Rectangle().fill(.white).frame(height: g.size.height * value).frame(maxHeight: .infinity, alignment: .bottom)
+        Image(systemName: icon).font(.title2).foregroundStyle(.gray).padding(.bottom, 18)
+      }
+    }
+    .frame(width: 144, height: 176)
+    .clipShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
+    .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 40, style: .continuous))
+    .gesture(DragGesture(minimumDistance: 0).onChanged { d in value = min(1, max(0, value - d.translation.height / 176 / 8)) })
+  }
 }
