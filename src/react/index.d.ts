@@ -49,3 +49,10 @@ export interface GlassSelectorProps extends Div {
 }
 export const GlassSegmented: ForwardRefExoticComponent<GlassSelectorProps & RefAttributes<HTMLDivElement>>;
 export const GlassTabBar: ForwardRefExoticComponent<GlassSelectorProps & RefAttributes<HTMLDivElement>>;
+
+export interface GlassMenuProps extends Omit<ComponentPropsWithoutRef<'button'>, 'onSelect'> {
+  items: (import('../index.js').GlassMenuItem | '-')[];
+  onSelect?: (index: number, item: import('../index.js').GlassMenuItem) => void;
+  scheme?: Scheme; glass?: GlassOptions; button?: GlassOptions;
+}
+export const GlassMenu: ForwardRefExoticComponent<GlassMenuProps & RefAttributes<HTMLButtonElement>>;

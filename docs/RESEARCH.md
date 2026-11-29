@@ -216,3 +216,25 @@ python3 tools/probe/analyze.py A clear 0 out/probe/A-clear-0.json
 ```
 
 Gesture capture and pairing: section 3; tool usage is in the header of each script.
+
+## Menu from a glass button
+
+Reference scene `SCREEN=menu` (SwiftUI `Menu` with `.buttonStyle(.glass)`, `.controlSize(.large)`), browser twin `demo/menu.html` (`?open=1` opens at once, `?t=s` freezes the opening `s` seconds after touch-up). Captures: `reference/shots/menu-{rest,open}-d{0,1}.png`, `menu-open.mp4`, `menu-close.mp4`.
+
+| Quantity | Value | Provenance |
+|---|---|---|
+| Rest button | 23.3..152.3 × 161.7..213 pt | measured |
+| Open panel | 20.7..271.7 × 160.3..370.7 pt, independent of the touch point | measured |
+| Corner | ~34 pt | measured |
+| Rows | 42 pt from a 10.7 pt top inset; icon centre +40.8, label +65.8; divider block 21.5 pt, line inset 24.6 | measured |
+| Ink | label rgb(5,8,10) / rgb(246,250,252); destructive rgb(243,40,52) / rgb(255,156,171) | measured |
+| Opening | starts 0.21 s after touch-up; the button disappears and a round droplet grows from the button centre downwards; the top edge rises only ~0.1 s later; corner = half side until 0.095 s, then 34 + 57·e^(−(t−0.095)/0.045) | measured edge tracks, springs fitted (mean error 0.9–2.5 pt per edge) |
+| Closing | starts ~0.035 s after touch-down outside; bottom bulges +23 pt in ~0.06 s, all edges back to the button in ~0.2–0.25 s | measured, springs fitted (3.0 / 5.3 pt) |
+
+![Open menu: iOS | browser, light above, dark below](img/research/menu-open.jpg)
+
+![Opening, paired at 0.245–0.45 s after touch-up: iOS above, browser below](img/research/menu-open-frames.jpg)
+
+Static MAE: open light full 1.70 / panel 8.72, dark full 2.03 / panel 10.44; rest 0.23 / 0.26. Opening, panel region at 0.245 / 0.312 / 0.363 / 0.45 s: 8.3 / 13.4 / 15.2 / 9.3.
+
+Not matched yet: the icons are drawn approximations, not SF Symbols; the droplet is a stadium/squircle, iOS is closer to an ellipse; during the first ~0.1 s iOS glass is clearer than the settled Regular panel; row press highlight and close frames are not paired yet.
