@@ -14,12 +14,14 @@ await send('Page.bringToFront'); await send('Network.enable'); await send('Netwo
 await send('Emulation.setDeviceMetricsOverride', { width: 402, height: 874, deviceScaleFactor: 1, mobile: false });
 await send('Page.navigate', { url }); await sleep(2500);
 const [x0, y0, bw, bh] = await ev(`(() => { const k = ${owner}.knob; const r = k.k.getBoundingClientRect(); window.__k = k; return [r.left + r.width / 2, r.top + r.height / 2, k.k.offsetWidth, k.k.offsetHeight]; })()`);
-await ev(`(() => { const k = __k, j = k.j; window.__tr = []; const t0 = performance.now(); const f = () => { const r = k.k.getBoundingClientRect(); const sx = j.sx.value * j.scale.value * (j.ssx ?? 1), sy = j.sy.value * j.scale.value * (j.ssy ?? 1) * (j.popY ?? 1) * (j._hsOn ? j.hs.value / j.scale.value : 1);
+await ev(`(() => { const k = __k, j = k.j; window.__tr = []; const t0 = window.__t0 = performance.now(); addEventListener('pointerdown', (e) => { window.__tp ??= (e.timeStamp - t0) / 1000; }, true); const f = () => { const r = k.k.getBoundingClientRect(); const sx = j.sx.value * j.scale.value * (j.ssx ?? 1) * (j.gx ?? 1), sy = j.sy.value * j.scale.value * (j.ssy ?? 1) * (j.popY ?? 1) * (j._hsOn ? j.hs.value / j.scale.value : 1);
   __tr.push([(performance.now() - t0) / 1000, r.left + r.width / 2 + j.x.value + (j.sdx || 0), r.top + r.height / 2 + j.y.value, ${bw} * sx, ${bh} * sy, ${bw} * j.scale.value, ${bh} * j.scale.value * (j._aspect || 1)]); if (!window.__stop) requestAnimationFrame(f); }; requestAnimationFrame(f); })()`);
 const m = (type, x, y) => fire('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
 await sleep(500); console.error("hit", await ev(`(() => { const e = document.elementFromPoint(${x0}, ${y0}); return e && (e.id + "." + e.className); })()`));
-let x = x0, y = y0; m('mouseMoved', x, y); m('mousePressed', x, y);
 const g = gesture.split(/\s+/).filter(Boolean);
+// "at dx dy" first: press at an offset from the tracked element's centre (replayed native touches)
+const at = g[0] === 'at' ? g.splice(0, 3).slice(1).map(Number) : [0, 0];
+let x = x0 + at[0], y = y0 + at[1]; m('mouseMoved', x, y); m('mousePressed', x, y);
 for (let i = 0; i < g.length;) {
   if (g[i] === 'hold') { await sleep(+g[i + 1]); i += 2; continue; }
   const tx = x0 + +g[i], ty = y0 + +g[i + 1], ms = +g[i + 2], n = Math.max(1, Math.round(ms / 8.33));
@@ -29,6 +31,6 @@ for (let i = 0; i < g.length;) {
 }
 if (rel === '1') m('mouseReleased', x, y);
 await sleep(1600);
-const tr = await ev('window.__stop = 1, __tr'); console.error('value', await ev(`${owner}.value`), 'left', await ev(`${owner}.knob.k.style.left`), await ev(`(() => { const k = ${owner}.knob, r = k.k.getBoundingClientRect(); return JSON.stringify([r.left, r.width, k.j.x.value, k.j.sdx, k.j.x.target]); })()`));
+const tr = await ev('window.__stop = 1, __tr'); console.log(`# press ${await ev('window.__tp')}`); console.error('value', await ev(`${owner}.value`), 'left', await ev(`${owner}.knob.k.style.left`), await ev(`(() => { const k = ${owner}.knob, r = k.k.getBoundingClientRect(); return JSON.stringify([r.left, r.width, k.j.x.value, k.j.sdx, k.j.x.target]); })()`));
 for (const [t, cx, cy, w, h, b1, b2] of tr) console.log(`${t.toFixed(4)} d=0 cx=${cx.toFixed(2)} cy=${cy.toFixed(2)} w=${w.toFixed(2)} h=${h.toFixed(2)} b=${b1.toFixed(1)}x${b2.toFixed(1)} r=0`);
 await send('Target.closeTarget', { targetId: tabs.id }); process.exit(0);

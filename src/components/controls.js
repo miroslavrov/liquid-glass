@@ -113,6 +113,9 @@ const TAB_BAR_RELEASE = { response: 0.3612, damping: 0.6086, v0: -1.14, delay: 0
 // Drag follow: tab lens resp .123 z 1.49, 29 ms latency, x1.0585 the finger on screen (incl. the bar's own x1.039);
 // segmented pill resp .121 z 1.76, x1.065.
 const TAB_FOLLOW = { response: 0.1232, damping: 1.4865, delay: 0.0292, gain: 1.0585 / 1.0393 };
+// Tap glide (t-tb-tap): centre resp .350 z .792 ~8 ms after the first touch-down frame; width x exp(.000655 |v|), v smoothed 184 ms
+// (with the inertial strain: rms 1.4% of w).
+const TAB_GLIDE = { response: 0.3495, damping: 0.7919, delay: 0.008, stretch: 0.000655, tau: 0.1841 };
 const SEG_FOLLOW = { response: 0.1206, damping: 1.7576, delay: 0, gain: 1.065 };
 const SEG_RELEASE = { response: 0.2768, damping: 0.9411, v0: -5.3 };
 const SLIDER_PRESS = { response: 0.264, damping: 0.6463, v0: 17.7, snap: true, land: true };
@@ -423,6 +426,7 @@ class Selector {
         const i = this._at(e.clientX);
         dragging = true; moved = false; x0 = e.clientX; hit = i;
         // iOS: the lens reaches a pressed item ~70 ms after touch-down (out/fx/n-press.mp4)
+        this.jelly.kyScale = 1;
         if (i !== Math.round(this.pos)) this._go(i, 75);
         this._f0 = this._float(e.clientX); this._f0p = i; this._ftg = i;
         this._press(true);
@@ -506,13 +510,34 @@ class Selector {
     };
     requestAnimationFrame(step);
   }
+  // o.glide (iOS 27 t-tb-tap): a tapped selection glides on a spring that starts ~60 ms after touch-down, and the
+  // lens widens with its smoothed speed, w x exp(stretch |v|) (h unchanged), on top of the inertial strain.
+  _glide(i, w) {
+    const G = this.o.glide;
+    if (this._gl && this._gto === i) return;
+    const tok = ++this._tok, om = 2 * Math.PI / G.response, t0 = performance.now() + (G.delay ?? 0) * 1000;
+    this._gl = true; this._gto = i; this.jelly.kyScale = 0; // t-tb-tap: the glide strain leaves h alone
+    let p = this.pos, v = this._gl2v ?? 0, f = 0, last = performance.now();
+    const step = (t) => {
+      if (tok !== this._tok || this._dead) { this._gl = false; this.jelly.gx = 1; return; }
+      const dt = Math.min((t - last) / 1000, 0.05); last = t;
+      if (t >= t0) for (let h = dt; h > 0; h -= 1 / 480) { const q = Math.min(h, 1 / 480); v += (om * om * (i - p) - 2 * G.damping * om * v) * q; p += v * q; }
+      f += (v * w - f) * Math.min(1, dt / G.tau);
+      this.jelly.gx = Math.exp(G.stretch * Math.abs(f));
+      if (t >= t0 && Math.abs(i - p) < 1e-3 && Math.abs(v) < 1e-2 && Math.abs(f) < 0.5) { this._gl = false; this.jelly.gx = 1; this._place(i); return; }
+      this._place(p);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
   _go(i, dur = 320) {
     this._fl = false;
     const from = this.pos;
-    if (from === i) return;
+    if (from === i && !this._gl) return;
+    const w = (this.el.clientWidth - this._pad * 2) / this.buttons.length;
+    if (this.o.glide) return this._glide(i, w);
     const start = performance.now();
     const tok = ++this._tok;
-    const w = (this.el.clientWidth - this._pad * 2) / this.buttons.length;
     this.jelly.impulse((i - from) * w * 6);
     const step = (t) => {
       const k = Math.min((t - start) / dur, 1);
@@ -553,7 +578,7 @@ export class GlassTabBar extends Selector {
     // overhangs the bar and shows the tab ~1.25x magnified; the bar itself grows ~3% with its content.
     // The lens shows the rendered bar under it unblurred and untoned (the bar's reflected rim text stays
     // sharp inside it, out/stop/tab2.mp4 held frame), with a narrow refracting rim.
-    super(node, { magnify: 1.161, refractRow: true, follow: TAB_FOLLOW, ...o }, 'lg-tabbar', 'lg-tabpill', {
+    super(node, { magnify: 1.161, refractRow: true, follow: TAB_FOLLOW, glide: TAB_GLIDE, ...o }, 'lg-tabbar', 'lg-tabpill', {
       variant: 'small', opacity: 0, scheme: o.scheme ?? 'light', blur: 0, tone: { small: IDENTITY9, large: IDENTITY9, sat: 1 }, lensDispersion: 0.6,
       // iOS held lens rim shows what is just outside it squeezed in (bar bottom line loops into the bottom rim,
       // page red above the bar into the top rim): negative A samples outward. Fit to out/fx/nh-4.png (held Radio).
@@ -572,7 +597,7 @@ export class GlassTabBar extends Selector {
     // Bar 360x62 -> x1.039 both axes (.313, z .628), back with .361 z .609 (~27 ms late). Fit max err < 0.025.
     // Motion strain is inertial (t-tb-r-fast/slow): ln(w/w_held) kicked by lens velocity changes, k .00266, period .905,
     // z .57, ~0.1 s late, ln h = -1.68 ln w (fit rms .004). Steady motion barely stretches; stopping squashes.
-    this.jelly.configure({ press: TAB_PRESS, release: TAB_RELEASE, stretch: 0, inertia: { k: 0.00266, period: 0.9054, zeta: 0.5696, delay: 0.1, max: 0.12, log: true, ky: 1.68 }, pullMax: 10, pullShift: 1, pullStretch: 0 });
+    this.jelly.configure({ press: TAB_PRESS, release: TAB_RELEASE, stretch: 0, inertia: { k: 0.00266, period: 0.9054, zeta: 0.5696, delay: 0.1, max: 0.12, log: true, ky: 1.68 }, pullMax: 6.4, pullShift: 1, pullStretch: 0 });
     this.barJelly.configure({ press: TAB_BAR_PRESS, release: TAB_BAR_RELEASE });
   }
   _touch(e) {
