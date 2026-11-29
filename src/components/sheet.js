@@ -8,7 +8,7 @@ import { Spring, springFromResponse } from '../core/spring.js';
 //   w = W - 16 + 12.44 (1 - e^(-l / 154.7))   (rms 1.0 pt, w also has drag dynamics not modelled yet)
 //   r = 54 + 10.52 (1 - e^(-l / 216.9))       (rms 0.12 pt)
 //   bottom inset = 8 - 4.02 (1 - e^(-l / 40.8))
-// The pan ignores the first ~10 pt, then the top follows the finger 1:1. Released short of .large it springs back
+// The pan waits for ~8 pt of travel; the ~7.5 pt lost then is given back over the first ~165 pt of drag. Released short of .large it springs back
 // (response 0.345 s, damping 0.975, rms 0.05 pt). At .large the glass element is removed: the sheet turns opaque.
 const CSS = `
 .lg-sheet{position:fixed;z-index:20;box-sizing:border-box;touch-action:none;user-select:none;font:400 17px/1.3 -apple-system,system-ui,sans-serif;color:#000}
@@ -26,7 +26,9 @@ function style() {
   s.textContent = CSS;
   document.head.append(s);
 }
-const SLOP = 10;
+const SLOP = 8;
+// slop lost at recognition, restored as the drag goes on (grab offset at rest frames: D 40 -> 7.0, 127 -> 3.4, 160 -> 0.2)
+const lost = (d) => Math.sign(d) * 7.5 * Math.max(0, 1 - (d / 165) ** 2);
 const SETTLE = { response: 0.345, damping: 0.975 };
 
 export class GlassSheet {
@@ -46,8 +48,10 @@ export class GlassSheet {
     this._layout(this.top.value);
     let y0 = 0, t0 = 0, armed = false, id = null;
     const sig = { signal: this._ac.signal };
-    node.addEventListener('pointerdown', (e) => {
-      if (id != null || e.clientY - node.getBoundingClientRect().top > (o.handle ?? 40)) return;
+    // the grabber's hit area reaches above the sheet (t-sh-half grabs at top - 4)
+    window.addEventListener('pointerdown', (e) => {
+      const r = node.getBoundingClientRect(), dy = e.clientY - r.top;
+      if (id != null || node.style.display === 'none' || dy < -(o.reach ?? 16) || dy > (o.handle ?? 40) || e.clientX < r.left || e.clientX > r.right) return;
       id = e.pointerId;
       try { node.setPointerCapture(id); } catch {}
       y0 = e.clientY; t0 = this.top.value; armed = false; this._drag = true;
@@ -56,8 +60,8 @@ export class GlassSheet {
     node.addEventListener('pointermove', (e) => {
       if (e.pointerId !== id) return;
       const dy = e.clientY - y0;
-      if (!armed) { if (Math.abs(dy) < SLOP) return; armed = true; y0 += Math.sign(dy) * SLOP; }
-      const t = Math.max(this.o.largeTop, t0 + (e.clientY - y0));
+      if (!armed) { if (Math.abs(dy) < SLOP) return; armed = true; }
+      const t = Math.max(this.o.largeTop, t0 + dy - lost(dy));
       this.top.value = this.top.target = t; this.top.velocity = 0;
       this._layout(t);
     }, sig);
