@@ -27,13 +27,15 @@ const shot = async () => { const at = Date.now() - t0; const s = await send('Pag
 const t0 = Date.now();
 const until = async (ms) => { while (Date.now() - t0 < ms) { const a = Date.now(); await shot(); await sleep(Math.max(0, 50 - (Date.now() - a))); } };
 await shot();
-await m('mousePressed', x0); await until(600);
-const steps = 10;
+// HOLD=ms releases after that long (default 1500; e.g. HOLD=100 for a short tap, no drag)
+const HOLD = +(process.env.HOLD || 1500);
+await m('mousePressed', x0); await until(Math.min(600, HOLD));
+const steps = +moveX ? 10 : 0;
 for (let i = 1; i <= steps; i++) { await m('mouseMoved', x0 + (+moveX * i) / steps); await until(600 + i * 50); }
-await until(1500);
+await until(HOLD);
 { const s = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(`${out}hold.png`, Buffer.from(s.result.data, 'base64')); }
 if (process.env.EVAL) console.log(await ev(process.env.EVAL));
-await m('mouseReleased', x0 + +moveX); await until(2300);
+await m('mouseReleased', x0 + +moveX); await until(HOLD + 800);
 console.log('frames', n);
 fs.writeFileSync(`${out}times.json`, JSON.stringify(times));
 await fetch(`http://localhost:${P}/json/close/${t.id}`);
