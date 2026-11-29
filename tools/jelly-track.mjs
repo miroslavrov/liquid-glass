@@ -28,6 +28,6 @@ for (let i = 0; i < g.length;) {
 }
 if (rel === '1') m('mouseReleased', x, y);
 await sleep(1600);
-const tr = await ev('window.__stop = 1, __tr');
+const tr = await ev('window.__stop = 1, __tr'); console.error('value', await ev(`${owner}.value`), 'left', await ev(`${owner}.knob.k.style.left`), await ev(`(() => { const k = ${owner}.knob, r = k.k.getBoundingClientRect(); return JSON.stringify([r.left, r.width, k.j.x.value, k.j.sdx, k.j.x.target]); })()`));
 for (const [t, cx, cy, w, h, b1, b2] of tr) console.log(`${t.toFixed(4)} d=0 cx=${cx.toFixed(2)} cy=${cy.toFixed(2)} w=${w.toFixed(2)} h=${h.toFixed(2)} b=${b1.toFixed(1)}x${b2.toFixed(1)} r=0`);
 await send('Target.closeTarget', { targetId: tabs.id }); process.exit(0);

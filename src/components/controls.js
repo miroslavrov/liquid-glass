@@ -221,25 +221,31 @@ export class GlassSlider {
     this.layer = new RectLayer();
     this.knob.g.options.overlay = { layer: this.layer, rect: () => { const r = node.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; } };
     this.value = this.o.value;
-    let grab = 0;
+    // iOS 27 (t-sl-slop, t-sl-throw*): only a touch on the knob grabs it; the knob stays put until the finger is
+    // ~10 pt away, then the value moves by dx / trackWidth, so the knob (travel W - 37) trails at ~0.9x the finger.
+    let x0 = 0, r0 = 0, live = false, held = false;
+    const SLOP = 10;
     drag(node, {
       down: (e) => {
-        const r = this._ratioAt(e.clientX);
-        const cur = this._ratio();
-        grab = Math.abs(r - cur) * node.clientWidth < 24 ? r - cur : 0;
+        held = Math.abs(this._ratioAt(e.clientX) - this._ratio()) * (node.clientWidth - 37) < 57.33 / 2;
+        if (!held) return;
+        x0 = e.clientX; r0 = this._ratio(); live = false;
         this.knob.on(true);
-        this._setRatio(r - grab, true);
         this.knob.j.track(e.clientX, e.clientY);
       },
       move: (e) => {
+        if (!held) return;
         this.knob.j.track(e.clientX, e.clientY);
-        const r = this._ratioAt(e.clientX) - grab;
+        const d = e.clientX - x0;
+        if (!live && Math.abs(d) < SLOP) return;
+        live = true;
+        const r = r0 + (d - Math.sign(d) * SLOP) / Math.max(node.clientWidth, 1);
         // Past an end the held lens leans toward the finger, saturating at ~7.3 pt (native travel centre 36.4..366.3 pt).
         const over = (r < 0 ? r : r > 1 ? r - 1 : 0) * (node.clientWidth - 37);
         this._lean = Math.sign(over) * 7.3 * (1 - Math.exp(-Math.abs(over) / 6));
         this._setRatio(r, true);
       },
-      up: () => { this._lean = 0; this._layout(); this.knob.j.release(); this.knob.on(false); },
+      up: () => { if (!held) return; held = false; this._lean = 0; this._layout(); this.knob.j.release(); this.knob.on(false); },
     }, this._ac.signal);
     node.addEventListener('keydown', (e) => {
       const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
@@ -267,7 +273,7 @@ export class GlassSlider {
   destroy() { teardown(this, { glasses: [this.knob.g], jellies: [this.knob.j], nodes: [this.track, this.knob.k], classes: ['lg-slider'] }); }
   _layout() {
     const w = this.el.clientWidth - 37;
-    const x = 19 + this._ratio() * w;
+    const x = 18.5 + this._ratio() * w;
     this.knob.k.style.left = `${x + (this._lean || 0)}px`;
     this.fill.style.width = `${x}px`;
     this.knob.j.follow(x);
