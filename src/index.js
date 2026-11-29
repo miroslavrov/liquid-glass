@@ -5,3 +5,4 @@ export { MATERIALS, ENGINE, resolveMaterial } from './core/presets.js';
 export { Jelly } from './components/jelly.js';
 export { GlassButton, GlassSlider, GlassToggle, GlassSegmented, GlassTabBar, GlassLevel } from './components/controls.js';
 export { GlassMenu } from './components/menu.js';
+export { GlassSheet } from './components/sheet.js';

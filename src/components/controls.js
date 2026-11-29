@@ -8,7 +8,7 @@ const CSS = `
 .lg-btn.lg-prominent{color:#fff}
 .lg-dark .lg-btn{color:#fff}
 .lg-level{position:relative;isolation:isolate;overflow:visible;touch-action:none;user-select:none;cursor:ns-resize}
-.lg-level-fill{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:inherit;pointer-events:none}
+.lg-level-fill{position:absolute;left:0;right:0;bottom:0;background:#fff;pointer-events:none}
 .lg-level-icon{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;color:#8e8e93;pointer-events:none}
 /* btn.mp4: a held .glass button's label turns grey (~rgb 92 at .82 over the glass) within ~0.1 s */
 .lg-btn.lg-held{color:rgba(92,92,92,.82)}

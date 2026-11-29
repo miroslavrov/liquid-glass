@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=402">
+<title>Liquid Glass — sheet with grabber (matches reference/ios-app SCREEN=sheet)</title>
+<style>
+  html, body { margin: 0; width: 402px; height: 874px; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
+  #bg { position: fixed; inset: 0; width: 402px; height: 874px; background-size: 402px 874px; image-rendering: pixelated; }
+  #sheet h2 { margin: 0; font: 700 22px/1.2 -apple-system, system-ui, sans-serif; }
+  #sheet p { margin: 12px 0 0; color: rgba(60,60,67,.6); }
+  #sheet .in { padding: 24px; }
+</style>
+<div id="bg"></div>
+<div id="sheet"><div class="in"><h2>Sheet</h2><p>Drag the grabber between detents.</p></div></div>
+<script type="module">
+import { GlassSheet, setBackdrop, refreshBackdrop } from '../src/index.js';
+const q = new URLSearchParams(location.search);
+const bg = document.getElementById('bg');
+bg.style.backgroundImage = `url("../reference/backgrounds/${q.get('bg') || 'pattern'}.png")`;
+setBackdrop(bg);
+setTimeout(() => refreshBackdrop(bg), 200);
+if (q.get('dark')) document.body.classList.add('lg-dark');
+window.sheet = new GlassSheet(document.getElementById('sheet'));
+</script>
