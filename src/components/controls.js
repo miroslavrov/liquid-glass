@@ -31,9 +31,9 @@ const CSS = `
 .lg-dark .lg-seg .lg-pill::before{background:rgba(255,255,255,.25)}
 .lg-dark .lg-seg button{color:#fff}
 .lg-tabbar{position:relative;isolation:isolate;box-sizing:border-box;display:flex;height:62px;padding:4px 10.7px;touch-action:none;user-select:none;font:500 10px/1 -apple-system,system-ui,sans-serif}
-.lg-tabbar button{flex:1;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8px;padding:0 0 3.2px;border:0;background:none;font:inherit;color:#1c1c1e;cursor:pointer}
-.lg-dark .lg-tabbar button{color:#fff}
-.lg-tabbar button.lg-sel{color:#0088ff}
+.lg-tabbar button{flex:1;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8px;padding:0 0 3.2px;border:0;background:none;font:inherit;color:#0d0d0d;mix-blend-mode:multiply;cursor:pointer}
+.lg-dark .lg-tabbar button{color:#fff;mix-blend-mode:normal}
+.lg-tabbar button.lg-sel{color:#0088ff;mix-blend-mode:normal}
 .lg-tabbar .lg-tabpill{position:absolute;top:4px;bottom:4px;left:10px;border-radius:27px;-webkit-backdrop-filter:brightness(.798) contrast(1.423);backdrop-filter:brightness(.798) contrast(1.423);isolation:isolate}\n.lg-dark .lg-tabbar .lg-tabpill{-webkit-backdrop-filter:brightness(.764) contrast(1.167);backdrop-filter:brightness(.764) contrast(1.167)}
 `;
 let styled = false;
