@@ -41,11 +41,13 @@ function style() {
 // bottom 1.8, top 1.7 pt; close right 3.0, bottom 5.3 pt). v0 is in edge travels per second
 // (negative = outward bulge), delay is after the panel starts.
 const spring = (response, zeta, v0 = 0, delay = 0) => ({ stiffness: (2 * Math.PI / response) ** 2, damping: 4 * Math.PI * zeta / response, v0, delay });
-const OPEN = { left: spring(0.42, 1.15, 32, 0.01), right: spring(0.42, 1.15, 32, 0.01), bottom: spring(0.24, 1, 64, 0.02), top: spring(0.1, 0.9, 24, 0.095) };
+// Refitted to three dense light recordings (rep/l0a-c, 60 fps, touch-up = first press frame + 0.19 s): RMS left 1.1,
+// right 3.5, top 0.8, bottom 5.4 pt. open.mp4 had a ~0.1 s recorder stall before the droplet and put it late.
+const OPEN = { left: spring(0.453, 1.377, 38.8, 0.014), right: spring(0.513, 0.887, 14.9, 0.012), bottom: spring(0.356, 0.870, 29.5, 0.019), top: spring(0.058, 0.894, 19.7, 0.146) };
 // close.mp4: the reverse droplet. The button is back after ~0.04 s, the top edge drops to the button's bottom,
 // left/right converge on the button centre and the bottom bulges (+23 pt) before it follows.
 const CLOSE = { left: spring(0.44, 1.2, -4, 0.01), right: spring(0.41, 1.1, 4, 0.04), bottom: spring(0.38, 0.9, -12, 0.03), top: spring(0.11, 0.6, -20, 0.02) };
-const OPEN_DELAY = 0.21; // after touch-up
+const OPEN_DELAY = 0.071; // after touch-up (rep/l0a-c; 0.21 from open.mp4 was the recorder stall)
 // While it is a droplet the glass has a light frost (10 pt blur, Clear-strength rim) and the rows sit under it,
 // bent and blurred by it like the backdrop (open.mp4 0.245-0.312 s); it frosts to the settled Regular panel
 // between 0.1 and 0.16 s; the rows come out sharp on top from 0.095 s.
