@@ -1,7 +1,7 @@
 // usage: CDP_PORT=9333 node tools/gesture.mjs <url> <css-selector> '<steps json>'
 // Replays a native-style gesture with real mouse events (same step format as tools/simdrag.swift:
 // [x0,y0, "hold",ms, x,y,ms, ...] in css px relative to the element's left/top) and logs, per frame,
-// the deform of every Glass inside the selector: t(ms since press) sx sy x y scale.
+// (VIEW=402x874 emulates the iPhone viewport of the demo twins) the deform of every Glass inside the selector: t(ms since press) sx sy x y scale.
 const [url, sel, stepsJson] = process.argv.slice(2);
 const steps = JSON.parse(stepsJson);
 const P = process.env.CDP_PORT || 9333;
@@ -13,6 +13,7 @@ await new Promise((r) => (ws.onopen = r));
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const ev = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result?.result?.value;
 await send('Page.bringToFront');
+if (process.env.VIEW) { const [w, h] = process.env.VIEW.split('x').map(Number); await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 3, mobile: true }); }
 await send('Page.navigate', { url });
 await new Promise((r) => setTimeout(r, 2500));
 const box = await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); const r = e.getBoundingClientRect(); return [r.left, r.top]; })()`);

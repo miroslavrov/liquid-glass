@@ -292,10 +292,14 @@ class Selector {
     };
     this.index = o.index ?? 0;
     this.pos = this.index;
-    let dragging = false;
+    let dragging = false, moved = false, x0 = 0, hit = 0;
+    this._tok = 0;
     drag(node, {
       down: (e) => {
-        dragging = this._at(e.clientX) === Math.round(this.pos);
+        // iOS 27 (out/stop/tab3.mp4): pressing any item glides the lens to it, and it can be dragged from there
+        const i = this._at(e.clientX);
+        dragging = true; moved = false; x0 = e.clientX; hit = i;
+        if (i !== Math.round(this.pos)) this._go(i);
         this._press(true);
         this._touch?.(e);
         this.jelly.track(e.clientX, e.clientY);
@@ -304,6 +308,9 @@ class Selector {
         this.jelly.track(e.clientX, e.clientY);
         this._touch?.(e);
         if (!dragging) return;
+        if (!moved && Math.abs(e.clientX - x0) < 4) return;
+        moved = true;
+        this._tok++;
         const f = this._float(e.clientX), n = this.buttons.length - 1;
         this._place(clamp(f, 0, n));
         const w = (this.el.clientWidth - this._pad * 2) / this.buttons.length;
@@ -311,7 +318,7 @@ class Selector {
       },
       up: (e) => {
         this.jelly.release();
-        this.select(dragging ? Math.round(this.pos) : this._at(e.clientX), true);
+        this.select(moved ? Math.round(this.pos) : hit, true);
         this._press(false);
       },
     });
@@ -340,20 +347,26 @@ class Selector {
     this.pg.invalidate();
   }
   select(i, emit) {
+    this.index = i;
+    this._go(i);
+    if (emit) this.o.onChange?.(i);
+  }
+  _go(i) {
     const from = this.pos;
+    if (from === i) return;
     const start = performance.now();
     const dur = 320;
-    this.index = i;
+    const tok = ++this._tok;
     const w = (this.el.clientWidth - this._pad * 2) / this.buttons.length;
     this.jelly.impulse((i - from) * w * 6);
     const step = (t) => {
       const k = Math.min((t - start) / dur, 1);
       const e = 1 - Math.pow(1 - k, 3) * (1 - 1.6 * k * (1 - k));
+      if (tok !== this._tok) return;
       this._place(from + (i - from) * e);
       if (k < 1) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
-    if (emit) this.o.onChange?.(i);
   }
 }
 
@@ -387,7 +400,7 @@ export class GlassTabBar extends Selector {
     // iOS 27 (out/stop/tab2.mp4): held lens 73.7 pt tall; ~0.28 s after the press it pops to 83 pt
     // (peak at 0.48 s, back by 0.85 s, no undershoot); a quick tap ends before the pop. After a drag
     // stops it pops again (~+7%, peak ~0.45 s after the stop).
-    this.jelly.configure({ pop: { delay: 0.28, rise: 0.2, fall: 0.37, amp: 0.126, stopDelay: 0.25, stopAmp: 0.067 } });
+    this.jelly.configure({ pop: { delay: 0.28, rise: 0.2, fall: 0.37, amp: 0.126, stopDelay: 0.25, stopAmp: 0.067 }, pullMax: 10, pullShift: 1, pullStretch: 0 });
   }
   _touch(e) {
     this.barJelly.touch(e.clientX, e.clientY);
@@ -401,7 +414,8 @@ export class GlassTabBar extends Selector {
   _press(v) {
     this._lift(v);
     this.pill.classList.toggle('lg-on', v);
-    this.jelly.press(v ? 1.22 : 1, v ? 1 : 0, 1.09);
+    // held lens 113 x 73.7 pt (tab2/tab3.mp4: chord of the cap above the bar + bbox height), incl. the bar's own x1.03
+    this.jelly.press(v ? 1.131 : 1, v ? 1 : 0, 1.171);
     this.barJelly?.press(v ? 1.03 : 1);
     if (!v) this.barJelly?.release();
   }
