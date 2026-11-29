@@ -29,7 +29,29 @@ const until = async (ms) => { while (Date.now() - t0 < ms) { const a = Date.now(
 await shot();
 // HOLD=ms releases after that long (default 1500; e.g. HOLD=100 for a short tap, no drag)
 const HOLD = +(process.env.HOLD || 1500);
-await m('mousePressed', x0); await until(Math.min(600, HOLD));
+await m('mousePressed', x0);
+// STEPS="hold:690;move:240:380;hold:1620" replays a multi-segment drag (move:dx css px:ms, relative to the press point); release afterwards
+if (process.env.STEPS) {
+  let x = x0, at = 0;
+  for (const st of process.env.STEPS.split(';')) {
+    const [k, a1, a2] = st.split(':');
+    if (k === 'hold') { at += +a1; await until(at); continue; }
+    // position follows wall time (screenshots must not slow the finger down)
+    const tx = x0 + +a1, ms = +a2, sx = x, s0 = Date.now() - t0;
+    for (let el = 0; el < ms; el = Date.now() - t0 - s0) {
+      x = sx + (tx - sx) * el / ms; await m('mouseMoved', x);
+      if (Date.now() - t0 - times[times.length - 1] >= 45) await shot(); else await sleep(8);
+    }
+    x = tx; await m('mouseMoved', x);
+    at += ms;
+  }
+  await m('mouseReleased', x); await until(at + 800);
+  console.log('frames', n);
+  fs.writeFileSync(`${out}times.json`, JSON.stringify(times));
+  await fetch(`http://localhost:${P}/json/close/${t.id}`);
+  process.exit(0);
+}
+await until(Math.min(600, HOLD));
 const steps = +moveX ? 10 : 0;
 for (let i = 1; i <= steps; i++) { await m('mouseMoved', x0 + (+moveX * i) / steps); await until(600 + i * 50); }
 await until(HOLD);
