@@ -91,6 +91,8 @@ const springStep = (t, resp, z, v0) => {
 const springImpulse = (t, resp, z) => { if (t <= 0) return 0; const w = (2 * Math.PI) / resp, wd = w * Math.sqrt(1 - z * z); return (Math.exp(-z * w * t) * Math.sin(wd * t)) / wd; };
 const IOS_RADIUS = 32;
 const MORPH_LEAD = 0.03;
+// the row cross-fades start this far into the shape spring's time (same capture: shape rms 1.3 pt at this offset)
+const ROWS_AT = 0.034;
 // QuartzCore SDF bounds: a continuous corner turns circular along an axis as its half side drops below 1.528665 r
 export const cornerFlags = (hw, hh, r) => { const E = 1.528665 * Math.max(r, 0.01), f = (h) => Math.min(1, Math.max(0, (1 - h / E) / 0.345834)); return [f(hw), f(hh)]; };
 export function iosMenuOpen(T, b, t, radius = IOS_RADIUS, press = 1) {
@@ -337,8 +339,8 @@ export class GlassMenu {
     this.inner.style.transform = `translate(${target.left - e.left}px,${target.top - e.top}px)`;
     // iOS shows the settled rows clipped by the droplet, fading in critically damped (0.4 s), over a gaussianBlur 4
     // copy carried by the morph (opacity 1 - p, p = the shape spring) that the lens refracts
-    const pm = Math.min(1, Math.max(0, springStep(tt + MORPH_LEAD, 0.35, 0.75, 0)));
-    const rows = Math.min(1, Math.max(0, springStep(tt + MORPH_LEAD, 0.4, 1, 0)));
+    const pm = Math.min(1, Math.max(0, springStep(tt + MORPH_LEAD - ROWS_AT, 0.35, 0.75, 0)));
+    const rows = Math.min(1, Math.max(0, springStep(tt + MORPH_LEAD - ROWS_AT, 0.4, 1, 0)));
     const under = pm < 0.995;
     this.glass.options.overlay = under ? this._overlay : null;
     this.glass.set({ blur: undefined, lens: undefined });
