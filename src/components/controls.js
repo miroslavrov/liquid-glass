@@ -32,7 +32,7 @@ const CSS = `
 .lg-tabbar button{flex:1;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;font:inherit;color:#1c1c1e;cursor:pointer}
 .lg-dark .lg-tabbar button{color:#fff}
 .lg-tabbar button.lg-sel{color:#0088ff}
-.lg-tabbar .lg-tabpill{position:absolute;top:4px;bottom:4px;left:10px;border-radius:27px;background:rgba(120,120,128,.16);isolation:isolate}
+.lg-tabbar .lg-tabpill{position:absolute;top:4px;bottom:4px;left:10px;border-radius:27px;-webkit-backdrop-filter:brightness(.798) contrast(1.423);backdrop-filter:brightness(.798) contrast(1.423);isolation:isolate}\n.lg-dark .lg-tabbar .lg-tabpill{background:rgba(120,120,128,.16);-webkit-backdrop-filter:none;backdrop-filter:none}
 `;
 let styled = false;
 function style() {
