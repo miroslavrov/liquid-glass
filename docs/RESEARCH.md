@@ -228,8 +228,8 @@ Reference scene `SCREEN=menu` (SwiftUI `Menu` with `.buttonStyle(.glass)`, `.con
 | Corner | ~34 pt | measured |
 | Rows | 42 pt from a 10.7 pt top inset; icon centre +40.8, label +65.8; divider block 21.5 pt, line inset 24.6 | measured |
 | Ink | label rgb(5,8,10) / rgb(246,250,252); destructive rgb(243,40,52) / rgb(255,156,171) | measured |
-| Opening | starts 0.21 s after touch-up; the button disappears and a round droplet grows from the button centre downwards; the top edge rises only ~0.1 s later; corner = half side until 0.095 s, then 34 + 57·e^(−(t−0.095)/0.045) | measured edge tracks, springs fitted (mean error 0.9–2.5 pt per edge) |
-| Droplet edges | from the button-centre mask of every frame: left/right response 0.42 s, ζ 1.15; bottom 0.24 s, ζ 1.0, overshoots the settled edge by ~17 pt at 0.1 s | fitted to the glass mask bbox of open.mp4, rms 1.9 / 3.6 / 2.4 pt |
+| Opening | starts 0.071 s after touch-up (0.21 s from `menu-open.mp4` was a ~0.1 s recorder stall; six dense recordings, three per theme, agree within 0.02 s); the button disappears and a round droplet grows from the button centre downwards; the top edge rises only ~0.1 s later; corner = half side until 0.095 s, then 34 + 57·e^(−(t−0.095)/0.045) | measured edge tracks, springs fitted (mean error 0.9–2.5 pt per edge) |
+| Droplet edges | from the button-centre glass bbox of every frame: left response 0.45 s, ζ 1.38; right 0.51 s, ζ 0.89; bottom 0.36 s, ζ 0.87, overshoots the settled edge by ~18 pt at 0.14 s; top 0.058 s from 0.146 s | fitted to three light recordings (`tools/bbox-track.py`), rms left 1.1 / right 3.5 / top 0.8 / bottom 5.4 pt; the earlier fit to open.mp4 is off by 47 / 51 pt (right / bottom) against them |
 | Droplet glass | until ~0.11 s the rows are bent by the droplet's Clear-strength rim (the Copy and Delete glyphs are warped and squashed at the rim) but keep their full ink: iOS draws them over the glass tone, not under it. 10 pt frost; the rows fade in blurred from 0.04 s, the sharp rows take over from 0.1 s | measured frame by frame, frost swept 3 / 5 / 10 pt; drawn over vs under the tone compared on the Delete row |
 | Row zoom | the rows come in magnified 1.10 at 0.118 s, 1.065 at 0.153 s, 1.03 at 0.198 s, about a point above the button's right end | label positions in open.mp4 |
 | Closing | the button is back after ~0.04 s; the top edge drops to the button's bottom, left/right converge on its centre, the bottom bulges before it follows; the glass clears like the opening droplet | edge tracks of close.mp4 |
@@ -240,7 +240,11 @@ Reference scene `SCREEN=menu` (SwiftUI `Menu` with `.buttonStyle(.glass)`, `.con
 
 ![Opening, paired at 0.245–0.45 s after touch-up: iOS above, browser below](img/research/menu-open-frames.jpg)
 
-Static MAE: open light full 1.70 / panel 8.72, dark full 2.03 / panel 10.44; rest 0.23 / 0.26. Opening, panel region at 0.245 / 0.267 / 0.283 / 0.312 / 0.328 / 0.363 / 0.408 / 0.45 s: 7.9 / 9.7 / 10.7 / 11.9 / 10.5 / 11.1 / 10.2 / 11.2 (sum 90.1 → 83.2 with the droplet glass, rows over the tone and the edge fit). Closing at 0.047 / 0.078 / 0.107 / 0.123 / 0.15 / 0.213 s: 21.1 → 17.5, 24.1 → 18.1, 20.1 → 16.2, 14.8 → 10.6, 12.3 → 9.0, 9.7 → 7.8. Video frames carry an encoding floor: the settled native video frame differs from the native screenshot by 7.7 in the same region.
+Static MAE: open light full 1.70 / panel 8.72, dark full 2.03 / panel 10.44; rest 0.23 / 0.26. Opening, panel region at 0.245 / 0.267 / 0.283 / 0.312 / 0.328 / 0.363 / 0.408 / 0.45 s: 7.9 / 9.7 / 10.7 / 11.9 / 10.5 / 11.1 / 10.2 / 11.2 (sum 90.1 → 83.2 with the droplet glass, rows over the tone and the edge fit). Closing at 0.047 / 0.078 / 0.107 / 0.123 / 0.15 / 0.213 s: 21.1 → 17.5, 24.1 → 18.1, 20.1 → 16.2, 14.8 → 10.6, 12.3 → 9.0, 9.7 → 7.8. Against the six dense recordings (menu region, mean over 23 times 0.06–0.6 s after touch-up, each time scored against all three runs of the theme): light 24.6 → 17.5, dark 16.5 → 13.3 after the refit; up to 0.3 s light 27.9 → 16.8, dark 17.9 → 13.1.
+
+![Opening, light: rows iOS / previous timing / refit, columns 0.12, 0.16, 0.20, 0.24, 0.30, 0.40 s after touch-up](img/research/menu-open-timing.jpg)
+
+Video frames carry an encoding floor: the settled native video frame differs from the native screenshot by 7.7 in the same region.
 
 ![Opening droplet: top iOS, bottom browser, at 0.267 / 0.312 / 0.328 s](img/research/menu-drop-pair.jpg)
 
