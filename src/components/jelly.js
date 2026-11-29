@@ -69,7 +69,9 @@ export class Jelly {
     this.kick();
   }
 
-  press(scale = 1, opacity) {
+  // `aspect` > 1 grows the pressed shape more vertically (iOS tab lens: x1.22 wide, x1.33 tall).
+  press(scale = 1, opacity, aspect = 1) {
+    this._aspect = scale > 1 ? aspect : 1;
     // iOS: grows critically-ish (~0.3 s), springs back underdamped (~24% of the step undershoot)
     Object.assign(this.scale, scale >= this.scale.target ? springFromResponse(0.35, 0.85) : springFromResponse(0.4, 0.41));
     this.scale.target = scale;
@@ -107,7 +109,7 @@ export class Jelly {
     const pw = Math.abs(this._pull.x) / Math.max(el.offsetWidth, 1) * o.pullStretch;
     const ph = Math.abs(this._pull.y) / Math.max(el.offsetHeight, 1) * o.pullStretch;
     this.sx.target = 1 + s * ax - s * 0.5 * ay + pw - ph * 0.5;
-    this.sy.target = 1 + s * ay - s * 0.5 * ax + ph - pw * 0.5;
+    this.sy.target = (1 + s * ay - s * 0.5 * ax + ph - pw * 0.5) * (this._aspect || 1);
     const clampLag = (v) => Math.max(-o.maxLag, Math.min(o.maxLag, -v * o.lag));
     this.x.target = clampLag(this.vx) + this._pull.x * o.pullShift;
     this.y.target = clampLag(this.vy) + this._pull.y * o.pullShift;

@@ -17,8 +17,8 @@ bg.style.backgroundImage = `url("../reference/${q.get('bg')?.startsWith('probe')
 setBackdrop(bg);
 setTimeout(() => refreshBackdrop(bg), 200);
 if (q.get('dark')) document.body.classList.add('lg-dark');
-const icon = (d) => `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="${d}"/></svg>`;
-new GlassTabBar(document.getElementById('tabs'), { scheme: q.get('dark') ? 'dark' : 'light', items: [
+const icon = (d) => `<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="${d}"/></svg>`;
+new GlassTabBar(document.getElementById('tabs'), { barGlass: q.has('blur') ? { blur: +q.get('blur') } : {}, scheme: q.get('dark') ? 'dark' : 'light', items: [
   { html: icon('M12 3 2 11h3v9h5v-6h4v6h5v-9h3z') + 'Home' },
   { html: icon('M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z') + 'Browse' },
   { html: icon('M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6.3 6.3l1.4 1.4a6 6 0 0 0 0 8.6l-1.4 1.4a8 8 0 0 1 0-11.4zm11.4 0a8 8 0 0 1 0 11.4l-1.4-1.4a6 6 0 0 0 0-8.6z') + 'Radio' },
