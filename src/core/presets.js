@@ -111,7 +111,7 @@ export function resolveMaterial(variant = 'regular', scheme = 'light', over = {}
   return {
     variant, scheme,
     refraction: q.refraction, depth: q.depth, dispersion: q.dispersion, frost: q.frost, splay: q.splay, light,
-    fills, inner: over.inner || look.inner, rim: { ...look.rim, ...(over.rim || {}) },
+    fills, inner: over.inner || look.inner, innerOver: !!over.inner, rim: { ...look.rim, ...(over.rim || {}) },
     shadow: over.shadow || look.shadow, fillStrength: over.fillStrength ?? (over.tint ? 1 : q.fillStrength ?? look.fillStrength), stroke: over.stroke || look.stroke || null,
     saturation: q.saturation ?? (variant === "clear" ? 1.2 : variant === "knob" ? 1 : 1.5), brightness: q.brightness ?? 1, contrast: q.contrast ?? 1,
     ior: q.ior ?? ENGINE.ior, glare: q.glare ?? ENGINE.glare, rimWidth: q.rimWidth ?? ENGINE.rim,
