@@ -5,7 +5,7 @@
 <style>
   html, body { margin: 0; width: 402px; height: 874px; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
   #bg { position: fixed; inset: 0; width: 402px; height: 874px; background-size: 402px 874px; image-rendering: pixelated; }
-  #tabs { position: absolute; left: 19.5px; right: 19.5px; bottom: 21px; }
+  #tabs { position: absolute; left: 20.7px; right: 21.3px; bottom: 21px; }
 </style>
 <div id="bg"></div>
 <div id="tabs"></div>
@@ -18,12 +18,13 @@ setBackdrop(bg);
 setTimeout(() => refreshBackdrop(bg), 200);
 if (q.get('dark')) document.body.classList.add('lg-dark');
 // SF Symbols geometry measured on the iOS frame (pt, relative to the 30 pt icon box centre)
-const svg = (b) => `<svg width="30" height="30" viewBox="-15 -16 30 30" style="overflow:visible" fill="currentColor">${b}</svg>`;
+// dx: glyph offset inside its item, pt (iOS rest frame, items at the measured 84.65 pt pitch)
+const svg = (b, dx = 0) => `<svg width="30" height="30" viewBox="${-15 - dx} -16 30 30" style="overflow:visible" fill="currentColor">${b}</svg>`;
 const ICONS = {
-  home: svg('<path d="M-10.5-1.5 1.6-11.6 13.7-1.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path fill-rule="evenodd" d="M-6.7 9.3V-2.3L1.6-9.2 9.9-2.3V9.3Q9.9 10.8 8.4 10.8H-5.2Q-6.7 10.8-6.7 9.3ZM-1 10.8V5.3Q-1 4.5-.2 4.5H3.4Q4.2 4.5 4.2 5.3V10.8Z"/><rect x="8" y="-10.6" width="2.7" height="6" rx=".6"/>'),
+  home: svg('<path d="M-10.5-1.5 1.6-11.6 13.7-1.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path fill-rule="evenodd" d="M-6.7 9.3V-2.3L1.6-9.2 9.9-2.3V9.3Q9.9 10.8 8.4 10.8H-5.2Q-6.7 10.8-6.7 9.3ZM-1 10.8V5.3Q-1 4.5-.2 4.5H3.4Q4.2 4.5 4.2 5.3V10.8Z"/><rect x="8" y="-10.6" width="2.7" height="6" rx=".6"/>', -1.7),
   grid: svg('<rect x="-9.6" y="-11.5" width="9.6" height="9.6" rx="2.3"/><rect x="1.4" y="-11.5" width="9.6" height="9.6" rx="2.3"/><rect x="-9.6" y="-.4" width="9.6" height="9.6" rx="2.3"/><rect x="1.4" y="-.4" width="9.6" height="9.6" rx="2.3"/>'),
-  radio: svg('<circle cx="-.5" cy="-.8" r="2.2"/><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M-6.86-6.14A8.3 8.3 0 0 0-6.86 4.54M5.86-6.14A8.3 8.3 0 0 1 5.86 4.54M-10.57-9.87A13.55 13.55 0 0 0-10.57 8.27M9.57-9.87A13.55 13.55 0 0 1 9.57 8.27"/></g>'),
-  search: svg('<circle cx="-4.2" cy="-3.5" r="7.1" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M1.3 2.3 7.9 8.9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>'),
+  radio: svg('<circle cx="-.5" cy="-.8" r="2.2"/><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M-6.86-6.14A8.3 8.3 0 0 0-6.86 4.54M5.86-6.14A8.3 8.3 0 0 1 5.86 4.54M-10.57-9.87A13.55 13.55 0 0 0-10.57 8.27M9.57-9.87A13.55 13.55 0 0 1 9.57 8.27"/></g>', 0.85),
+  search: svg('<circle cx="-4.2" cy="-3.5" r="7.1" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M1.3 2.3 7.9 8.9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>', 2.3),
 };
 new GlassTabBar(document.getElementById('tabs'), { barGlass: q.has('bar') ? JSON.parse(q.get('bar')) : q.has('blur') ? { blur: +q.get('blur') } : {}, glass: q.has('lens') ? JSON.parse(q.get('lens')) : {}, scheme: q.get('dark') ? 'dark' : 'light', items: [
   { html: ICONS.home + 'Home' },
