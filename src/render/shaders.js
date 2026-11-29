@@ -410,7 +410,6 @@ void main() {
       float e = (((0.002954 * u - 0.03445) * u + 0.1682) * u - 0.5605) * x + 0.5;
       g.a += uAp[16].x * clamp(e, 0.0, 1.0) * (1.0 - a) * uOpacity;
     }
-    g += outside * (1.0 - g.a);
     float rim = apRim(d, cover(d), apN(p));
     if (rim > 1e-6) {
       float A = g.a;
