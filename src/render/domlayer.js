@@ -66,7 +66,9 @@ function copy(src) {
 }
 
 export class DomLayer {
-  constructor(el, onChange) {
+  // scale: extra raster resolution for layers shown magnified (e.g. the tab bar lens row)
+  constructor(el, onChange, scale = 0) {
+    this.scale = scale;
     this.el = el;
     this.onChange = onChange;
     this.source = document.createElement('canvas');
@@ -114,7 +116,7 @@ export class DomLayer {
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
     const t1 = performance.now();
     await img.decode();
-    const k = Math.min(Math.min(devicePixelRatio || 1, 2), 4096 / Math.max(w, h));
+    const k = Math.min(this.scale ? (devicePixelRatio || 1) * this.scale : Math.min(devicePixelRatio || 1, 2), 4096 / Math.max(w, h));
     const c = this.source;
     c.width = Math.ceil(w * k);
     c.height = Math.ceil(h * k);
