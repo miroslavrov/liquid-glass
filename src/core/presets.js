@@ -95,9 +95,9 @@ export const MATERIALS = {
     dark_: { fills: [], inner: [], rim: RIM(1, 1), shadow: [0.12, 13, 0, 6] },
   },
 };
-// Prominent / tinted glass: white backing at 94% with the tint linear-burned on top.
+// Prominent / tinted glass: opaque white backing with the tint linear-burned on top (btn2.mp4 interior 12,138,251 for #0088ff).
 export function tintedFills(tint) {
-  return [['normal', '#ffffff', 0.94], ['linear-burn', tint, 1]];
+  return [['normal', '#ffffff', 1], ['linear-burn', tint, 1]];
 }
 
 export const BLEND_MODES = ['normal', 'lighten', 'darken', 'luminosity', 'linear-dodge', 'linear-burn', 'multiply', 'screen'];
