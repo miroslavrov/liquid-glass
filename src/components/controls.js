@@ -402,19 +402,17 @@ export class GlassTabBar extends Selector {
   constructor(node, o = {}) {
     // iOS 27: the pressed tab becomes a lens of the bar's own material (frosted, no rainbow) that
     // overhangs the bar and shows the tab ~1.25x magnified; the bar itself grows ~3% with its content.
-    super(node, { magnify: 1.25, ...o }, 'lg-tabbar', 'lg-tabpill', { variant: 'small', opacity: 0, ...o.glass });
+    // The lens samples the page itself, not the bar under it (isolate): iOS shows the backdrop lines
+    // through it nearly sharp, with the bar's tint and a narrow refracting rim (out/stop/tab3.mp4).
+    super(node, { magnify: 1.25, ...o }, 'lg-tabbar', 'lg-tabpill', {
+      variant: 'small', opacity: 0, isolate: true, blur: 1.5, lensDispersion: 0.6,
+      lens: { aMax: 10, aK: 1, b0: 8, bK: 0, zoom: 0.03, dy: -2 }, ...o.glass,
+    });
     this.bar = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 20, ...o.barGlass });
-    this.barJelly = new Jelly(this.bar, { content: true, pullMax: 6 });
     // iOS 27 (out/stop/tab2.mp4): held lens 73.7 pt tall; ~0.28 s after the press it pops to 83 pt
     // (peak at 0.48 s, back by 0.85 s, no undershoot); a quick tap ends before the pop. After a drag
     // stops it pops again (~+7%, peak ~0.45 s after the stop).
     this.jelly.configure({ pop: { delay: 0.28, rise: 0.2, fall: 0.37, amp: 0.126, stopDelay: 0.25, stopAmp: 0.067 }, pullMax: 10, pullShift: 1, pullStretch: 0 });
-  }
-  _touch(e) {
-    this.barJelly.touch(e.clientX, e.clientY);
-    const r = this.el.getBoundingClientRect();
-    const out = (v, a, b) => (v < a ? v - a : v > b ? v - b : 0);
-    this.barJelly.pull(out(e.clientX, r.left, r.right), out(e.clientY, r.top, r.bottom));
   }
   // iOS 27 bar: items inset 10 pt from the ends, the selection capsule overhangs its item by 6 pt.
   get _pad() { return 10; }
@@ -424,7 +422,5 @@ export class GlassTabBar extends Selector {
     this.pill.classList.toggle('lg-on', v);
     // held lens 113 x 73.7 pt (tab2/tab3.mp4: chord of the cap above the bar + bbox height), incl. the bar's own x1.03
     this.jelly.press(v ? 1.131 : 1, v ? 1 : 0, 1.171);
-    this.barJelly?.press(v ? 1.03 : 1);
-    if (!v) this.barJelly?.release();
   }
 }
