@@ -16,7 +16,7 @@ await send('Page.bringToFront');
 await send('Page.navigate', { url });
 await new Promise((r) => setTimeout(r, 2500));
 const box = await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); const r = e.getBoundingClientRect(); return [r.left, r.top]; })()`);
-await ev(`import('/src/glass.js').then(({ Glass }) => { const root = document.querySelector(${JSON.stringify(sel)}); window.__log = []; const f = () => { for (const g of Glass.all || []) { if (!root.contains(g.el)) continue; const r = g.el.getBoundingClientRect(), d = g.deform; __log.push([performance.now() - (window.__t0 || 0), r.left + r.width / 2, d.sx, d.sy, d.x, d.y, d.scale, g.options.opacity ?? 1]); } if (!window.__stop) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })`);
+await ev(`import('/src/glass.js').then(({ Glass }) => { const root = document.querySelector(${JSON.stringify(sel)}); window.__log = []; const f = () => { for (const g of Glass.all || []) { if (!root.contains(g.el)) continue; const r = g.el.getBoundingClientRect(), d = g.deform; __log.push([performance.now() - (window.__t0 || 0), r.left + r.width / 2, r.width, r.height, d.sx, d.sy, d.x, d.y, d.scale, g.options.opacity ?? 1]); } if (!window.__stop) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })`);
 const M = (type, x, y) => send('Input.dispatchMouseEvent', { type, x: box[0] + x, y: box[1] + y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
 let x = steps[0], y = steps[1];
 await M('mouseMoved', x, y);

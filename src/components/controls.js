@@ -214,8 +214,11 @@ export class GlassToggle {
     node.tabIndex = 0;
     this.knob = knob(node, {
       // iOS 27 (toggle-seg.mp4): held knob x1.55 both ways (settled pre-drag frame); narrow strong rim band + darkened edge, background ~2 pt up
+      // out/stop/tog.mp4: dragged ~43 pt past an end, the lens follows the finger ~7 pt beyond the track
+      // end without stretching (slider lenses stay pinned instead)
       knobAspect: 1, ...knobLook(o), ...o,
-      glass: { ...KNOB_GLASS, ...o.glass }
+      glass: { ...KNOB_GLASS, ...o.glass },
+      jelly: { pullMax: 10, pullShift: 1, pullStretch: 0, ...o.jelly }
     });
     this.checked = !!o.checked;
     let x0 = 0, moved = false, start = false;
