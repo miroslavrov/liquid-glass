@@ -32,11 +32,13 @@ const TONE = {
 // blur: backdrop sigma (pt) = clamp(min + (size - start) * slope, min, max)
 // Regular (ambient probes: patch weight at the centre vs size): light ~12-13.5 pt, dark 10.5 (40 pt) .. 21 (180 pt)
 const BLUR_REGULAR = [12, 90, 0.025, 13.5];
+// probe-lv: 1 px lines stay visible under Regular glass up to ~60 pt as a sharp dip (light 4, dark 13 levels), gone by ~84 pt
+const SHARP_REGULAR = { sigma: 0.5, light: [60, 0.13, 84, 0], dark: [60, 0, 84, 0] };
 const BLUR_REGULAR_DARK = [11, 60, 0.083, 21];
 const BLUR_CLEAR = [0.6, 0, 0, 0.6];
 export const MEASURED = {
-  regular: { lens: LENS_REGULAR, tone: TONE.regular, blur: BLUR_REGULAR, blurDark: BLUR_REGULAR_DARK },
-  small: { lens: LENS_REGULAR, tone: TONE.regular, blur: BLUR_REGULAR, blurDark: BLUR_REGULAR_DARK },
+  regular: { lens: LENS_REGULAR, tone: TONE.regular, blur: BLUR_REGULAR, blurDark: BLUR_REGULAR_DARK, sharp: SHARP_REGULAR },
+  small: { lens: LENS_REGULAR, tone: TONE.regular, blur: BLUR_REGULAR, blurDark: BLUR_REGULAR_DARK, sharp: SHARP_REGULAR },
   clear: { lens: { ...LENS_CLEAR, edgeBlur: [4, 2] }, tone: TONE.clear, blur: BLUR_CLEAR },
   // iOS 27 held knob (slider.mp4): a Clear lens, the backdrop bends hard along its lower edge.
   // Tone and blur fitted on the same frames: no tone curve, no frost; the lift inside comes from the lens alone.
@@ -119,7 +121,7 @@ export function resolveMaterial(variant = 'regular', scheme = 'light', over = {}
     shadow: over.shadow || look.shadow, fillStrength: over.fillStrength ?? (over.tint ? 1 : q.fillStrength ?? look.fillStrength), stroke: over.stroke || look.stroke || null,
     saturation: q.saturation ?? (variant === "clear" ? 1.2 : variant === "knob" ? 1 : 1.5), brightness: q.brightness ?? 1, contrast: q.contrast ?? 1,
     ior: q.ior ?? ENGINE.ior, glare: q.glare ?? ENGINE.glare, rimWidth: q.rimWidth ?? ENGINE.rim,
-    measured: over.measured === false || over.tint ? null : MEASURED[variant] ? { lens: { ...MEASURED[variant].lens, ...(over.lens || {}) }, tone: { ...MEASURED[variant].tone[scheme], ...(over.tone || {}) }, blur: over.blur, blurLaw: over.blurLaw || (scheme === 'dark' && MEASURED[variant].blurDark) || MEASURED[variant].blur, gain: (over.refraction ?? 70) / 70 } : null,
+    measured: over.measured === false || over.tint ? null : MEASURED[variant] ? { lens: { ...MEASURED[variant].lens, ...(over.lens || {}) }, tone: { ...MEASURED[variant].tone[scheme], ...(over.tone || {}) }, blur: over.blur, blurLaw: over.blurLaw || (scheme === 'dark' && MEASURED[variant].blurDark) || MEASURED[variant].blur, gain: (over.refraction ?? 70) / 70, sharp: MEASURED[variant].sharp && { sigma: MEASURED[variant].sharp.sigma, at: MEASURED[variant].sharp[scheme === 'dark' ? 'dark' : 'light'] } } : null,
   };
 }
 
