@@ -210,7 +210,7 @@ export class GlassMenu {
   _apply() {
     this._applyShape();
     const p = this.panel, w = p.offsetWidth, h = p.offsetHeight;
-    this.glass.set({ apple: this.panel.closest('.lg-dark') ? null : appleMenu(w, h) });
+    this.glass.set({ apple: appleMenu(w, h, !!this.panel.closest('.lg-dark')) });
   }
 
   _applyShape() {
@@ -275,17 +275,17 @@ export class GlassMenu {
 
 // glass_background inputs of the light-mode menu, read from the GPU in the iOS 27 simulator.
 // The refraction, bleed and blur depths scale with the shorter side of the shape every frame.
-function appleMenu(w, h) {
+function appleMenu(w, h, dark) {
   const m = Math.min(w, h), outer = 0.25 * m, bleed = 0.35 * m;
   return {
     preBlur: 0, innerAmount: -60, innerHeight: 20, outerAmount: outer, outerHeight: 0.8 * outer,
     refractionBand: [-1, 0], refractionOpacity: 0.6, blurRadius: 3,
     blurAlpha: [0.8, 0.4, -0.1, -0.5], blurDist: [-0.5 * m, -1, 0, 0],
-    bleedAmount: bleed, bleedHeight: bleed, bleedBlur: 0.3 * bleed, bleedOpacity: 0.5, bleedBand: [1, 0], bleedDarken: [1, 0],
-    faceMatrix: [0.8633, -0.3262, -0.03284, 0.52, -0.09692, 0.6338, -0.03296, 0.52, -0.09698, -0.3262, 0.9272, 0.52],
-    bleedMatrix: [0.9663, -0.7866, -0.07935, 0.8999, -0.2339, 0.4133, -0.07947, 0.8999, -0.2339, -0.7866, 1.12, 0.8999],
-    maxLumaComplement: 0.06, faceOpacity: 1, blurFill: [4.8, 0.9, 0, 0.5],
-    ringOffset: [0, -8], ringWidth: 4, ringRadius: 5, ringOpacity: 0.06, clamp: 1.03078,
-    rimDir: [1, 0], rimHeight: 0.5333, rimSpread: -0.2756, rimAmount: 0.5, rimOffset: -0.5333, rimBias: -0.3, rimExtension: 1, rimBiasCorrection: 1,
+    bleedAmount: bleed, bleedHeight: bleed, bleedBlur: 0.3 * bleed, bleedOpacity: dark ? 0.8 : 0.5, bleedBand: [1, 0], bleedDarken: dark ? [-1, 1] : [1, 0],
+    faceMatrix: dark ? [1.236, -0.2146, -0.02156, 0.125, -0.06378, 1.086, -0.02168, 0.125, -0.06384, -0.2145, 1.278, 0.125] : [0.8633, -0.3262, -0.03284, 0.52, -0.09692, 0.6338, -0.03296, 0.52, -0.09698, -0.3262, 0.9272, 0.52],
+    bleedMatrix: dark ? [0.8672, -0.447, -0.04504, 0.125, -0.1328, 0.5532, -0.04514, 0.125, -0.1329, -0.447, 0.9551, 0.125] : [0.9663, -0.7866, -0.07935, 0.8999, -0.2339, 0.4133, -0.07947, 0.8999, -0.2339, -0.7866, 1.12, 0.8999],
+    maxLumaComplement: dark ? 0.65 : 0.06, faceOpacity: 1, blurFill: dark ? [4.8, 0, 0.9, 0.5] : [4.8, 0.9, 0, 0.5],
+    ringOffset: [0, -8], ringWidth: 4, ringRadius: 5, ringOpacity: 0.06, clamp: dark ? 1.1287 : 1.03078,
+    rimDir: [1, 0], rimHeight: 0.5333, rimSpread: dark ? 0.2588 : -0.2756, rimAmount: 0.5, rimOffset: -0.5333, rimBias: -0.3, rimExtension: 1, rimBiasCorrection: 1,
   };
 }
