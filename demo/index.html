@@ -58,6 +58,18 @@
     </div>
   </section>
   <section>
+    <h2>Merge — GlassEffectContainer(spacing: 40), drag the drops together · <a href="merge.html">animated vs iOS</a></h2>
+    <div class="row" id="mergeAnim" style="gap:60px">
+      <div class="shape g drag mg" data-v="regular" data-r="capsule" data-grp="a" style="width:80px;height:80px"></div>
+      <div class="shape g drag mg" data-v="regular" data-r="capsule" data-grp="a" style="width:80px;height:80px"></div>
+    </div>
+    <div class="row" style="gap:90px;margin-top:24px">
+      <div class="shape g drag mg" data-v="clear" data-r="capsule" data-grp="b" style="width:80px;height:80px"></div>
+      <div class="shape g drag mg" data-v="clear" data-r="capsule" data-grp="b" style="width:120px;height:56px"></div>
+      <div class="shape g drag mg" data-v="regular" data-r="capsule" data-grp="b" style="width:56px;height:56px"></div>
+    </div>
+  </section>
+  <section>
     <h2>Buttons</h2>
     <div class="row">
       <button id="b1">Glass</button>
@@ -101,7 +113,7 @@
   <img src="../reference/shots/controls-pattern-d0.png" alt="iOS 27 controls">
 </aside>
 <script type="module">
-import { Glass, setBackdrop, refreshBackdrop, GlassButton, GlassSlider, GlassToggle, GlassSegmented, GlassTabBar, Jelly } from '../src/index.js';
+import { Glass, setBackdrop, refreshBackdrop, GlassButton, GlassSlider, GlassToggle, GlassSegmented, GlassTabBar, Jelly, GlassGroup } from '../src/index.js';
 
 const bg = document.getElementById('bg');
 const stage = document.getElementById('stage');
@@ -127,6 +139,10 @@ document.querySelectorAll('.g').forEach((n) => {
     n.addEventListener('pointerup', () => { j.release(); j.press(1); });
   }
 });
+const groups = {};
+surfaces.filter((g) => g.el.dataset.grp).forEach((g) => (groups[g.el.dataset.grp] ||= new GlassGroup({ spacing: 40 })).add(g));
+// same motion as reference/ios-app SCREEN=merge: spacing = 60 + 50·sin(0.8 t)
+window.__groups = groups;
 const btns = [
   new GlassButton(document.getElementById('b1')),
   new GlassButton(document.getElementById('b2'), { tint: '#0088ff' }),

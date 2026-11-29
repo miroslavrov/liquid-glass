@@ -88,6 +88,9 @@ uniform vec4 uLens;        // measured lens: A, b (screen px), exponent, enabled
 uniform float uLut[5];     // measured tone curve on luma
 uniform float uLutSat;
 uniform vec4 uTouch;       // interactive glow: local xy, radius, strength
+uniform vec4 uNb[3];       // grouped neighbours: offset from uCenter xy, half size
+uniform vec4 uNbC[3];      // neighbour corner extent, n, active, smooth-union radius
+uniform float uNbK;        // smooth-union radius (GlassEffectContainer spacing)
 
 float lenN(vec2 v, float n) {
   v = max(v, 0.0);
@@ -96,9 +99,25 @@ float lenN(vec2 v, float n) {
   v /= m;
   return m * pow(pow(v.x, n) + pow(v.y, n), 1.0 / n);
 }
+float shapeSdf(vec2 p, vec2 h, float ex, float n) {
+  vec2 q = abs(p) - (h - vec2(ex));
+  return lenN(q, n) + min(max(q.x, q.y), 0.0) - ex;
+}
+float sdfSelf(vec2 p) { return shapeSdf(p, uHalf, uExtent, uN); }
+float sdfNb(vec2 p, int i) { return shapeSdf(p - uNb[i].xy, uNb[i].zw, uNbC[i].x, uNbC[i].y); }
+// Grouped glass blends into one liquid body: polynomial smooth union with each neighbour.
 float sdf(vec2 p) {
-  vec2 q = abs(p) - (uHalf - vec2(uExtent));
-  return lenN(q, uN) + min(max(q.x, q.y), 0.0) - uExtent;
+  float d = sdfSelf(p);
+  if (uNbK > 0.0) {
+    for (int i = 0; i < 3; i++) {
+      if (uNbC[i].z < 0.5) continue;
+      float b = sdfNb(p, i);
+      float k = uNbC[i].w;
+      float h = max(k - abs(d - b), 0.0) / k;
+      d = min(d, b) - h * h * k * 0.25;
+    }
+  }
+  return d;
 }
 vec4 sampleAt(vec2 s) {
   vec2 uv = (s - uRegion.xy) / uRegion.zw;
@@ -141,6 +160,13 @@ void main() {
   vec2 local = vPos * uCanvasSize;
   vec2 p = local - uCenter;
   vec2 screen = uCanvasOrigin + local;
+  // each member draws only the part of the merged body closest to its own shape
+  if (uNbK > 0.0) {
+    float own = sdfSelf(p);
+    for (int i = 0; i < 3; i++) {
+      if (uNbC[i].z > 0.5 && sdfNb(p, i) < own) { o = vec4(0.0); return; }
+    }
+  }
   float d = sdf(p);
   float px = 1.0 / uDpr;
   float a = cover(d) * uOpacity;

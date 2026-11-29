@@ -129,7 +129,7 @@ struct MergeDemo: View {
   var body: some View {
     TimelineView(.animation) { tl in
       let t = tl.date.timeIntervalSinceReferenceDate
-      let d = 60 + 50 * sin(t * 0.8)
+      let d = Double(env["GAP"] ?? "") ?? (60 + 50 * sin(t * 0.8))
       VStack(spacing: 70) {
         GlassEffectContainer(spacing: 40) {
           HStack(spacing: d) {
