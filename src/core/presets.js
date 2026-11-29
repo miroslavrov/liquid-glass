@@ -33,7 +33,7 @@ const BLUR_CLEAR = [0.6, 0, 0, 0.6];
 export const MEASURED = {
   regular: { lens: LENS_REGULAR, tone: TONE.regular, blur: BLUR_REGULAR, blurDark: BLUR_REGULAR_DARK },
   small: { lens: LENS_REGULAR, tone: TONE.regular, blur: BLUR_REGULAR, blurDark: BLUR_REGULAR_DARK },
-  clear: { lens: LENS_CLEAR, tone: TONE.clear, blur: BLUR_CLEAR },
+  clear: { lens: { ...LENS_CLEAR, edgeBlur: [4, 2] }, tone: TONE.clear, blur: BLUR_CLEAR },
   // iOS 27 held knob (slider.mp4): a Clear lens, the backdrop bends hard along its lower edge.
   // Tone and blur fitted on the same frames: no tone curve, no frost; the lift inside comes from the lens alone.
   knob: { lens: LENS_CLEAR, tone: { light: { small: [0, 64, 128, 192, 255], large: [0, 64, 128, 192, 255], sat: 1 }, dark: { small: [0, 64, 128, 192, 255], large: [0, 64, 128, 192, 255], sat: 1 } }, blur: [0, 0, 0, 0] },

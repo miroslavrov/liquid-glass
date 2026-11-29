@@ -116,6 +116,7 @@ uniform vec4 uLens;        // measured lens: A, b (screen px), exponent, enabled
 uniform float uLut[5];     // measured tone curve on luma
 uniform float uLutSat;
 uniform vec3 uLensZ;       // measured lens interior: zoom - 1, shift x, shift y (screen px)
+uniform vec2 uRimBlur;     // measured lens: footprint along the normal at the edge (px), falloff exponent
 uniform vec4 uTouch;       // interactive glow: local xy, radius, strength
 uniform vec4 uNb[3];       // grouped neighbours: offset from uCenter xy, half size
 uniform vec4 uNbC[3];      // neighbour corner extent, n, active, smooth-union radius
@@ -151,6 +152,12 @@ float sdf(vec2 p) {
 uniform sampler2D uCont;   // blurred page content (DomLayer), scrolls with the page
 uniform vec4 uContRect;    // its region, screen css px
 uniform vec3 uContF;       // used fraction of its target, enabled
+vec4 sampleAt(vec2 s);
+// the lens compresses the backdrop at the rim: average its footprint along the normal
+vec4 sampleRim(vec2 s, vec2 dir, float w) {
+  if (w < 0.25) return sampleAt(s);
+  return (sampleAt(s - dir * w) + sampleAt(s - dir * w * 0.5) + sampleAt(s) + sampleAt(s + dir * w * 0.5) + sampleAt(s + dir * w)) * 0.2;
+}
 vec4 sampleAt(vec2 s) {
   vec2 uv = (s - uRegion.xy) / uRegion.zw;
   vec4 c = texture(uTex, vec2(uv.x, 1.0 - uv.y));
@@ -247,16 +254,17 @@ void main() {
   vec2 rimD = disp;
   if (uLens.w > 0.5) disp += p * uLensZ.x + uLensZ.yz;
 
+  float rw = uLens.w > 0.5 ? uRimBlur.x * pow(max(1.0 - e / max(uLens.y, 1e-3), 0.0), uRimBlur.y) : 0.0;
   vec4 col;
   if (uDispersion > 0.001) {
     // measured lens: fringes only from the rim term, and only on top/bottom rims
     vec2 dk = uDispersion * (uLens.w > 0.5 ? rimD * n.y * n.y : disp);
-    vec4 cr = sampleAt(screen + disp - dk);
-    vec4 cg = sampleAt(screen + disp);
-    vec4 cb = sampleAt(screen + disp + dk);
+    vec4 cr = sampleRim(screen + disp - dk, n, rw);
+    vec4 cg = sampleRim(screen + disp, n, rw);
+    vec4 cb = sampleRim(screen + disp + dk, n, rw);
     col = vec4(cr.r, cg.g, cb.b, (cr.a + cg.a + cb.a) / 3.0);
   } else {
-    col = sampleAt(screen + disp);
+    col = sampleRim(screen + disp, n, rw);
   }
   vec3 c = col.a > 0.0 ? col.rgb / col.a : vec3(0.0);
 

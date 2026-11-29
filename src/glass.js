@@ -341,12 +341,14 @@ export class Glass {
       const t = Math.min(1, Math.max(0, (size - 60) / 90));
       U.uLens = [Math.min(L.aMax, L.aK * size) * k * ms.gain, Math.min(L.bMax, L.b0 + L.bK * size) * k, L.pow ?? 3, 1];
       U.uLensZ = [L.zoom ?? 0, (L.dx ?? 0) * k, (L.dy ?? 0) * k];
+      U.uRimBlur = [(L.edgeBlur?.[0] ?? 0) * k, L.edgeBlur?.[1] ?? 2];
       U.uLut = ms.tone.small.map((v, i) => (v + (ms.tone.large[i] - v) * t) / 255);
       U.uLutSat = ms.tone.sat;
       U.uDispersion = this.options.lensDispersion ?? 0;
     } else {
       U.uLens = [0, 1, 3, 0];
       U.uLensZ = [0, 0, 0];
+      U.uRimBlur = [0, 2];
     }
     const modes = [-1, -1, -1, -1];
     for (let i = 0; i < 4; i++) {
