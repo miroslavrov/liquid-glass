@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=402">
+<title>Liquid Glass — merge (matches reference/ios-app SCREEN=merge)</title>
+<style>
+  html, body { margin: 0; width: 402px; height: 874px; overflow: hidden; }
+  #bg { position: fixed; inset: 0; width: 402px; height: 874px; background-size: 402px 874px; image-rendering: pixelated; }
+  #c { position: relative; width: 402px; height: 874px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 70px; }
+  .h, .v { display: flex; align-items: center; justify-content: center; }
+  .v { flex-direction: column; }
+</style>
+<div id="bg"></div>
+<div id="c">
+  <div class="h" id="r1"><div class="g" data-v="regular" style="width:80px;height:80px"></div><div class="g" data-v="regular" style="width:80px;height:80px"></div></div>
+  <div class="h" id="r2"><div class="g" data-v="clear" style="width:80px;height:80px"></div><div class="g" data-v="clear" style="width:120px;height:56px"></div></div>
+  <div class="v" id="r3"><div class="g" data-v="regular" style="width:200px;height:56px"></div><div class="g" data-v="regular" style="width:56px;height:56px"></div></div>
+</div>
+<script type="module">
+import { Glass, GlassGroup, setBackdrop, refreshBackdrop } from '../src/index.js';
+const q = new URLSearchParams(location.search);
+const bg = document.getElementById('bg');
+bg.style.backgroundImage = `url("../reference/${q.get('bg')?.startsWith('probe') ? 'probe/bg' : 'backgrounds'}/${q.get('bg') || 'pattern'}.png")`;
+setBackdrop(bg);
+setTimeout(() => refreshBackdrop(bg), 200);
+const rows = ['r1', 'r2', 'r3'].map((id) => {
+  const r = document.getElementById(id);
+  const grp = new GlassGroup({ spacing: 40 });
+  r.querySelectorAll('.g').forEach((n) => grp.add(new Glass(n, { variant: n.dataset.v, radius: 'capsule', scheme: q.get('dark') ? 'dark' : 'light' })));
+  return [r, grp];
+});
+const fixed = q.has('gap') ? +q.get('gap') : null;
+const tick = (t) => {
+  const d = fixed ?? 60 + 50 * Math.sin((t / 1000) * 0.8);
+  rows[0][0].style.gap = rows[1][0].style.gap = `${d}px`;
+  rows[2][0].style.gap = `${d * 0.6}px`;
+  rows.forEach(([, g]) => g.invalidate());
+  if (fixed == null) requestAnimationFrame(tick);
+};
+requestAnimationFrame(tick);
+</script>

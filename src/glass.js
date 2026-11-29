@@ -102,6 +102,7 @@ export class Glass {
     this.el = el;
     this.options = { variant: 'regular', radius: 'capsule', smoothing: 0.6, scheme: 'light', ...options };
     this.deform = { sx: 1, sy: 1, x: 0, y: 0, scale: 1 };
+    this.group = null;
     this.touch = { x: 0, y: 0, a: 0 };
     this._animators = new Set();
     this._dirty = true;
@@ -160,8 +161,23 @@ export class Glass {
   }
 
   invalidate() {
+    if (this.group) this.group.invalidate();
     this._dirty = true;
     ensureLoop();
+  }
+
+  // Current deformed shape in screen css px.
+  _shape(rect = this.el.getBoundingClientRect()) {
+    const lw = this.el.offsetWidth;
+    const lh = this.el.offsetHeight;
+    const d = this.deform;
+    const k = rect.width / lw;
+    const ky = rect.height / lh;
+    const sw = lw * k * d.sx * d.scale;
+    const shh = lh * ky * d.sy * d.scale;
+    const radius = resolveRadius(this.options.radius, lw, lh) * Math.min(k * d.sx, ky * d.sy) * d.scale;
+    const c = sdfCorner(radius, this.options.smoothing, sw, shh);
+    return { cx: rect.left + rect.width / 2 + d.x * k, cy: rect.top + rect.height / 2 + d.y * ky, hw: sw / 2, hh: shh / 2, extent: c.extent, n: c.n, k };
   }
 
   destroy() {
@@ -218,7 +234,9 @@ export class Glass {
     // Canvas only needs to cover the deformed shape plus the 1-2px outer rim.
     const needX = Math.max(0, (lw * (d.sx * d.scale - 1)) / 2) + Math.abs(d.x);
     const needY = Math.max(0, (lh * (d.sy * d.scale - 1)) / 2) + Math.abs(d.y);
-    const pad = Math.ceil((Math.max(needX, needY) + 4) / 8) * 8;
+    const nbs = this.group ? this.group.neighbors(this, this._shape(rect)) : [];
+    const mergeK = nbs.length ? 1 : 0;
+    const pad = Math.ceil((Math.max(needX, needY) + 4 + Math.max(0, ...nbs.map((s) => s.gap / 2 / k + 4))) / 8) * 8;
     const radiusPx = resolveRadius(this.options.radius, lw, lh);
     const sh = `${shadow[2]}px ${shadow[3]}px ${shadow[1]}px rgba(0,0,0,${shadow[0] * (this.options.opacity ?? 1)})|${radiusPx}px|translate(${d.x}px,${d.y}px) scale(${d.sx * d.scale},${d.sy * d.scale})`;
     if (this._sh !== sh) {
@@ -286,6 +304,13 @@ export class Glass {
       uOpacity: this.options.opacity ?? 1,
       uTouch: [this.touch.x - origin[0], this.touch.y - origin[1], Math.max(Math.min(sw, shh) * 0.9, 36 * k), this.touch.a * (this.options.glow ?? 1)],
     };
+    U.uNbK = mergeK;
+    U.uNb = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    U.uNbC = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    nbs.forEach((s, i) => {
+      U.uNb.splice(i * 4, 4, s.cx - origin[0] - center[0], s.cy - origin[1] - center[1], s.hw, s.hh);
+      U.uNbC.splice(i * 4, 4, s.extent, s.n, 1, s.blend);
+    });
     const ms = p.measured;
     if (ms) {
       const size = Math.min(lw, lh);
@@ -319,6 +344,60 @@ export class Glass {
     const lw = this.el.offsetWidth;
     const lh = this.el.offsetHeight;
     return squirclePath(lw, lh, resolveRadius(this.options.radius, lw, lh), this.options.smoothing);
+  }
+}
+
+// Like SwiftUI GlassEffectContainer: members closer than `spacing` blend into one liquid body.
+export class GlassGroup {
+  constructor({ spacing = 40 } = {}) {
+    this.spacing = spacing;
+    this.members = new Set();
+  }
+
+  add(...gs) {
+    for (const g of gs) {
+      g.group = this;
+      this.members.add(g);
+      // one stacking context for the whole group so no member's shadow lands on a neighbour's glass
+      g.el.style.isolation = 'auto';
+      g.shadow.style.zIndex = '-2';
+      if (g.el.parentElement) g.el.parentElement.style.isolation = 'isolate';
+    }
+    this.invalidate();
+    return this;
+  }
+
+  remove(g) {
+    this.members.delete(g);
+    if (g.group === this) g.group = null;
+    g.el.style.isolation = 'isolate';
+    g.shadow.style.zIndex = '-1';
+    g.invalidate();
+    this.invalidate();
+  }
+
+  invalidate() {
+    for (const g of this.members) g._dirty = true;
+    ensureLoop();
+  }
+
+  // Up to 3 nearest members within blending range of `me`.
+  // Fitted to iOS 27 (tools/probe/merge_neck.py): the merged body's surface sits where both shapes are
+  // 0.179·spacing + 0.14·gap away, so two shapes connect below gap ≈ spacing / 2 and bulge up to ≈ 1.6·spacing.
+  neighbors(self, me) {
+    const out = [];
+    const S = this.spacing * me.k;
+    const range = 1.65 * S;
+    for (const g of this.members) {
+      if (g === self || !g.el.isConnected || !g.el.offsetWidth) continue;
+      const s = g._shape();
+      const gx = Math.max(0, Math.abs(s.cx - me.cx) - s.hw - me.hw);
+      const gy = Math.max(0, Math.abs(s.cy - me.cy) - s.hh - me.hh);
+      s.gap = Math.hypot(gx, gy);
+      s.blend = 4 * (0.179 * S + 0.14 * s.gap);
+      if (s.gap < range) out.push(s);
+    }
+    return out.sort((a, b) => a.gap - b.gap).slice(0, 3);
   }
 }
 

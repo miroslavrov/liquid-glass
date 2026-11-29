@@ -1,0 +1,12 @@
+const [url, expr] = process.argv.slice(2);
+const tabs = await (await fetch('http://127.0.0.1:9333/json/new?about:blank', { method: 'PUT' })).json();
+const ws = new WebSocket(tabs.webSocketDebuggerUrl); let id = 0; const P = {}; const errs = [];
+const send = (m, p = {}) => new Promise((r) => { P[++id] = r; ws.send(JSON.stringify({ id, method: m, params: p })); });
+ws.onmessage = (e) => { const d = JSON.parse(e.data); if (d.id && P[d.id]) P[d.id](d.result); if (d.method === 'Runtime.exceptionThrown') errs.push(d.params.exceptionDetails.exception?.description); if (d.method==='Runtime.consoleAPICalled') errs.push(d.params.args.map(a=>a.value).join(' ')); };
+await new Promise((r) => (ws.onopen = r));
+await send('Runtime.enable'); await send('Network.enable'); await send('Network.setCacheDisabled', { cacheDisabled: true });
+await send('Page.bringToFront'); await send('Page.navigate', { url });
+await new Promise((r) => setTimeout(r, 3000));
+const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+console.log(JSON.stringify(r.result?.value ?? r.result?.description ?? r), '\n', errs.join('\n').slice(0, 1500));
+await send('Target.closeTarget', { targetId: tabs.id }); process.exit(0);
