@@ -334,16 +334,16 @@ export class GlassMenu {
     // content: clipped to the panel element, laid out at its settled place
     Object.assign(this.clip.style, { inset: 'auto', left: e.left - l + 'px', top: e.top - t + 'px', width: 2 * a.hw + 'px', height: 2 * a.hh + 'px', borderRadius: a.radius + 'px' });
     const target = this._to;
-    const zoom = 1 + Math.min(0.15, 0.1 * Math.exp(-(tt - 0.198) / 0.05));
-    this.inner.style.transformOrigin = `${ZOOM_AT[0] - (target.left - this._b.left)}px ${ZOOM_AT[1] - (target.top - this._b.top)}px`;
-    this.inner.style.transform = `translate(${target.left - e.left}px,${target.top - e.top}px) scale(${zoom})`;
-    const tu = this.o.tune || {};
-    const under = tt > (tu.uS ?? 0.11) && tt < (tu.uE ?? 0.19);
+    this.inner.style.transform = `translate(${target.left - e.left}px,${target.top - e.top}px)`;
+    // iOS shows the settled rows clipped by the droplet, fading in critically damped (0.4 s), over a gaussianBlur 4
+    // copy carried by the morph (opacity 1 - p, p = the shape spring) that the lens refracts
+    const pm = Math.min(1, Math.max(0, springStep(tt + MORPH_LEAD, 0.35, 0.75, 0)));
+    const rows = Math.min(1, Math.max(0, springStep(tt + MORPH_LEAD, 0.4, 1, 0)));
+    const under = pm < 0.995;
     this.glass.options.overlay = under ? this._overlay : null;
     this.glass.set({ blur: undefined, lens: undefined });
-    this.inner.style.opacity = Math.min(1, Math.max(0, (tt - (tu.oS ?? 0.18)) / (tu.oL ?? 0.05)));
-    const ink = (tu.iM ?? 1) * Math.min(1, Math.max(0, (tt - (tu.iS ?? 0.12)) / (tu.iL ?? 0.07))), soft = (tu.sA ?? 3) - (tu.sB ?? 1.5) * Math.min(1, Math.max(0, (tt - (tu.iS ?? 0.12)) / 0.06));
-    this.inner.style.filter = under ? `blur(${soft.toFixed(2)}px) opacity(${ink.toFixed(3)})` : '';
+    this.inner.style.opacity = rows;
+    this.inner.style.filter = under ? `blur(4px) opacity(${(1 - pm).toFixed(3)})` : '';
     if (!m.done) return false;
     this._ios = false;
     for (const k in e) this.s[k].set(this._to[k]);
