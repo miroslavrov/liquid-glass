@@ -16,18 +16,19 @@
 <div class="cc-l" id="lum" style="left:41px"></div>
 <div class="cc-l" id="vol" style="left:201px"></div>
 <script type="module">
-import { GlassButton, GlassLevel, setBackdrop, refreshBackdrop } from '../src/index.js';
+import { GlassButton, GlassLevel, appleControlCenter, setBackdrop, refreshBackdrop } from '../src/index.js';
 const q = new URLSearchParams(location.search);
 const bg = document.getElementById('bg');
 bg.style.backgroundImage = `url("../reference/backgrounds/${q.get('bg') || 'pattern'}.png")`;
 setBackdrop(bg);
 setTimeout(() => refreshBackdrop(bg), 200);
 if (q.get('dark')) document.body.classList.add('lg-dark');
+const apple = q.get('regular') ? undefined : appleControlCenter(!!q.get('dark'));
 // t-cc-btn: 64 -> 80 pt circle, press 0.256 s / 0.64, release 0.389 s / 0.388
 const CC_BTN = { press: { response: 0.2556, damping: 0.6404, v0: -1.12 }, release: { response: 0.3888, damping: 0.3884, v0: 4.43 } };
-window.ccButtons = [...document.querySelectorAll('.cc-b')].map((b) => new GlassButton(b, { variant: 'regular', pressScale: 80 / 64, jelly: CC_BTN }));
+window.ccButtons = [...document.querySelectorAll('.cc-b')].map((b) => new GlassButton(b, { variant: 'regular', pressScale: 80 / 64, jelly: CC_BTN, apple }));
 const sun = '<svg width="28" height="28" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>';
 const spk = '<svg width="28" height="28" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
-window.lum = new GlassLevel(document.getElementById('lum'), { value: 0.7, icon: sun });
-window.vol = new GlassLevel(document.getElementById('vol'), { value: 0.5, icon: spk });
+window.lum = new GlassLevel(document.getElementById('lum'), { value: 0.7, icon: sun, glass: { apple } });
+window.vol = new GlassLevel(document.getElementById('vol'), { value: 0.5, icon: spk, glass: { apple } });
 </script>
