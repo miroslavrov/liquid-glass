@@ -237,7 +237,7 @@ export class GLRenderer {
   // iOS 27 glass source: a pyramid with 8/3 pt texels. Level 0 is a 4x4 px box per texel followed by
   // the 13-tap kernel; each mip applies the same kernel to the level above it.
   _apPyramid(e, region, texel = 8 / 3) {
-    const gl = this.gl, N = 6, T = Math.max(texel, region.w / 2048, region.h / 2048);
+    const gl = this.gl, N = 8, T = Math.max(texel, region.w / 2048, region.h / 2048);
     const w0 = Math.max(1, Math.round(region.w / T)), h0 = Math.max(1, Math.round(region.h / T));
     const P = (this.apP ||= { tex: gl.createTexture(), fbo: gl.createFramebuffer(), b: new Target(gl), w: 0, h: 0 });
     const lw = (k) => Math.max(1, w0 >> k), lh = (k) => Math.max(1, h0 >> k);
