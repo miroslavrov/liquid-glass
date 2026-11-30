@@ -133,6 +133,7 @@ export class Jelly {
       // o.press: { response, damping, v0 (step fractions / s at touch-down), snap (opacity jumps) }
       Object.assign(this.scale, springFromResponse(ps.response, ps.damping));
       this.scale.velocity = ps.v0 * (scale - this.scale.value);
+      this._scAt = now + (ps.delay ?? 0) * 1000;
       if (ps.snap && opacity != null) this.opacity.set(opacity);
       this._land = ps.land ? 0 : null;
     } else {
