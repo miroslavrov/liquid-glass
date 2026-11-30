@@ -256,7 +256,10 @@ export class GlassButton {
         const b = node.getBoundingClientRect(), f = node.offsetWidth / (b.width || 1);
         const sg = r * k * f, stops = [];
         for (let i = 0; i <= 10; i++) { const p = i / 4; stops.push(`rgba(255,255,255,${(peak * a * Math.exp(-p * p)).toFixed(4)}) ${(p * sg).toFixed(2)}px`); }
-        ov.style.background = `radial-gradient(circle at ${((x - b.left) * f).toFixed(2)}px ${((y - b.top) * (node.offsetHeight / (b.height || 1))).toFixed(2)}px, ${stops.join(', ')})`;
+        // LittleGlow centre = group centre + (finger - centre) x press scale (navrel-d0: 306.0 for a finger at 310, s 1.158),
+        // i.e. the finger's rest-local point inside the scaled element.
+        const lx = x - b.left - b.width / 2 + node.offsetWidth / 2, ly = y - b.top - b.height / 2 + node.offsetHeight / 2;
+        ov.style.background = `radial-gradient(circle at ${lx.toFixed(2)}px ${ly.toFixed(2)}px, ${stops.join(', ')})`;
       };
     }
     // Layer dumps (jelly/b-*.txt, b-leave-*.txt; held 98x60.1). The glass is a smooth, non-oscillating function of the

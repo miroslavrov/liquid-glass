@@ -9,9 +9,11 @@ import { schedule } from '../core/scheduler.js';
 // inertia (slider/toggle knob, out/stop/slider.mp4): when the knob itself speeds up or stops (finger
 // stop or end of track), the lens stretches/squashes along the motion with the leading edge kept in
 // place, peaking ~0.2 s later: e.g. a 200 pt/s stop gives -5.2% width / +5.3% height, rebound +0.7%.
-// Press glow opacity (n-s-hold.txt, b-hold.txt): critically damped in ~0.11 s, out in 0.556 s (LittleGlow growth on the same curve).
-const GLOW_IN = springFromResponse(0.108, 1);
-const GLOW_OUT = springFromResponse(0.556, 1);
+// Press glow opacity (navrel-d0/d1, n-s/l/e-hold.txt): critically damped, in 0.100 s, out 0.500 s after 14 ms (rms 0.002);
+// LittleGlow growth rides the same curve.
+const GLOW_IN = springFromResponse(0.1, 1);
+const GLOW_OUT = springFromResponse(0.5, 1);
+const GLOW_OUT_DELAY = 14;
 
 export class Jelly {
   constructor(glass, o = {}) {
@@ -77,7 +79,8 @@ export class Jelly {
     this._held = false;
     this._moving = false;
     this._pull = { x: 0, y: 0 };
-    this.glow.target = 0;
+    if (this.glass.options.apple) this._glowAt = performance.now() + GLOW_OUT_DELAY;
+    else this.glow.target = 0;
     this.kick();
   }
 
@@ -119,6 +122,7 @@ export class Jelly {
     this._touch = { x: px, y: py };
     if (on && !this._glowHeld && this.glass.options.apple) Object.assign(this.glow, GLOW_IN);
     this._glowHeld = on;
+    this._glowAt = 0;
     this.glow.target = on ? 1 : 0;
     this.kick();
   }
@@ -198,6 +202,7 @@ export class Jelly {
     this.x.target = clampLag(this.vx) + this._pull.x * o.pullShift;
     this.y.target = clampLag(this.vy) + this._pull.y * o.pullShift;
     const tn = performance.now();
+    if (this._glowAt && performance.now() >= this._glowAt) { this._glowAt = 0; this.glow.target = 0; }
     for (const k of ['sx', 'sy', 'x', 'y', 'opacity', 'glow']) this[k].step(dt);
     if (tn >= (this._scAt || 0)) this.scale.step(dt);
     if (this._hsOn && tn >= (this._hsAt || 0)) this.hs.step(dt);
@@ -258,7 +263,7 @@ export class Jelly {
       this.glass.setDeform({ sx: this.sx.value * this.ssx * (this.gx ?? 1), sy: this.sy.value * this.ssy * py * hy, x: this.x.value + this.sdx, y: this.y.value, scale: this.scale.value });
     }
     this.onFrame?.(this);
-    const settled = sp < 0.5 && !this._pop && tn >= (this._scAt || 0) && (!this._hsOn || (tn >= (this._hsAt || 0) && this.hs.settled)) && !this._fq?.length && (!In || (st.s === 0 && st.v === 0 && st.vel === 0)) && ['sx', 'sy', 'x', 'y', 'scale', 'opacity', 'glow'].every((k) => this[k].settled);
+    const settled = sp < 0.5 && !this._pop && !this._glowAt && tn >= (this._scAt || 0) && (!this._hsOn || (tn >= (this._hsAt || 0) && this.hs.settled)) && !this._fq?.length && (!In || (st.s === 0 && st.v === 0 && st.vel === 0)) && ['sx', 'sy', 'x', 'y', 'scale', 'opacity', 'glow'].every((k) => this[k].settled);
     if (settled) this._stop = null;
     return !settled;
   }

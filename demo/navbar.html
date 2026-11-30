@@ -36,7 +36,7 @@ window.buttons = [document.getElementById('lead'), document.getElementById('trai
 // ?hold=i : press button i at the native touch point and keep holding (static held-state comparison).
 if (q.has('hold')) setTimeout(() => {
   const n = window.buttons[+q.get('hold')].el, r = n.getBoundingClientRect();
-  const x = +q.get('hx') || r.left + 25, y = r.top + r.height / 2;
+  const x = r.left + (+q.get("hx") || 25), y = r.top + (+q.get("hy") || 13); // navrel-d0 TOUCH 310,75
   n.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, pointerId: 1, isPrimary: true, bubbles: true, button: 0, buttons: 1 }));
 }, 500);
 // Headless virtual time runs few frames: snap the held springs to their targets before the screenshot.
