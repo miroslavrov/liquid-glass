@@ -41,7 +41,7 @@ const CSS = `
 .lg-dark .lg-seg .lg-pill::before{background:rgba(255,255,255,.25)}
 .lg-dark .lg-seg button{color:#fff}
 .lg-tabbar{position:relative;isolation:isolate;box-sizing:border-box;display:flex;height:62px;padding:4px 10.7px;touch-action:none;user-select:none;font:500 10px/1 -apple-system,system-ui,sans-serif}
-.lg-tabbar button{flex:1;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8px;padding:0 0 3.2px;border:0;background:none;font:inherit;color:#0d0d0d;mix-blend-mode:multiply;cursor:pointer}
+.lg-tabbar button{flex:1;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.13px;padding:0 0 2.87px;border:0;background:none;font:inherit;color:#0d0d0d;mix-blend-mode:multiply;cursor:pointer}
 .lg-dark .lg-tabbar button{color:#fff;mix-blend-mode:normal}
 .lg-tabbar button.lg-sel{color:#0088ff;mix-blend-mode:normal}\n.lg-dark .lg-tabbar button.lg-sel{color:#18a5ff}
 .lg-tabbar button.lg-sel.lg-vib,.lg-dark .lg-tabbar button.lg-sel.lg-vib{color:transparent}
@@ -716,7 +716,8 @@ function tabVibrant(bar, scheme) {
         parts.push(`<svg x="${q.left - r.left}" y="${q.top - r.top}" width="${q.width}" height="${q.height}" viewBox="${n.getAttribute('viewBox') ?? `0 0 ${q.width} ${q.height}`}" overflow="visible" color="#000" fill="#000">${n.innerHTML}</svg>`);
       } else if (n.nodeType === 3 && n.textContent.trim()) {
         const g = document.createRange(); g.selectNodeContents(n); const q = g.getBoundingClientRect();
-        parts.push(`<text x="${q.left - r.left}" y="${q.top - r.top}" dominant-baseline="text-before-edge" font-family="system-ui,-apple-system,sans-serif" font-size="${cs.fontSize}" font-weight="${cs.fontWeight}">${xmlEsc(n.textContent.trim())}</text>`);
+        // SVG text-before-edge sits 1/3 pt below the HTML line box in Chromium (calibrated against the DOM labels)
+        parts.push(`<text x="${q.left - r.left}" y="${q.top - r.top - 0.33}" dominant-baseline="text-before-edge" font-family="system-ui,-apple-system,sans-serif" font-size="${cs.fontSize}" font-weight="${cs.fontWeight}">${xmlEsc(n.textContent.trim())}</text>`);
       }
     }
     const url = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${r.width}" height="${r.height}">${parts.join('')}</svg>`)}")`;
