@@ -196,10 +196,10 @@ export class GlassButton {
     // Held size grows by ~16.5 pt whatever the width (btn*.mp4: Glass 82->99, Prominent 114->135, circle 58->75).
     // Stretch at 300 pt: circle +6.7%, Glass +8.1%, Prominent +8.9% (~width^0.4).
     const bw = node.offsetWidth || 82;
-    // out/stop/btn.mp4: held 99x60 pt; with the finger 100 / 300 pt away it keeps leaning (+2.4 / +8.4 pt) and
-    // stretching (101x58.7 / 107x54.7) without saturating, back to 99x60 when the finger returns.
-    // Lean scales with width: Prominent (btn2.mp4, held 135 pt wide) leans +11.3 pt at 300 pt.
-    this.jelly = new Jelly(this.glass, { content: true, pullMax: 1e4, pullShift: 0.057 * bw / 82, pullStretch: 0.0207 * (bw / 82) ** 1.4, pullCross: 1.9, ...o.jelly });
+    // Layer dumps (jelly/b-*.txt, held 98x60.1): 60 pt away the centre leans ~0.8 pt (160 pt: 2.9) and the glass
+    // stretches along the pull, area kept (right 98.8x59.7, up 96.5x61.1, up 160 pt 93.3x63.1). Scales with width
+    // as in the Prominent video (btn2.mp4).
+    this.jelly = new Jelly(this.glass, { content: true, pullMax: 1e4, pullShift: 0.016 * bw / 82, pullStretch: 0.0172 * (bw / 82) ** 1.4, pullCross: 0.93, ...o.jelly });
     let sx = 0, sy = 0;
     drag(node, {
       down: (e) => {
