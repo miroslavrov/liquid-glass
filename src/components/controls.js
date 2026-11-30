@@ -159,7 +159,7 @@ const SEG_SETTLE = { response: 0.5099, damping: 0.7509 };
 // Drag strain (w/138 - 1 while held, t-sg-r-slow/r-fast/l-fast/over, tools/sgstrain.py): rms .0024 (old k .0038 / 1.08 / .6: .018).
 // centre: browser grid on t-sg-tq1/tq2 (1 seg) + t-sg-int1/int2 (2 seg, mid-glide retarget) -> resp .40 z .86; sgtapfit.py: bounds lift rms .12 pt (matches SEG_PRESS/SEG_RELEASE), strain rms .006
 const SEG_TAP = { response: 0.40, damping: 0.86, delay: 0.018, lift: 0.2146, stretch: 0, tau: 0.1841,
-  inertia: { k: 0.00381, period: 0.5918, zeta: 0.4902, delay: 0.0858, smooth: 37.4, max: 0.2, log: true, ky: 1.206 } };
+  inertia: { k: 0.00381, period: 0.5918, zeta: 0.4902, delay: 0.0858, smooth: 37.4, max: 0.14, log: true, ky: 1.206 } };
 const SEG_INERTIA = { k: 0.00554, period: 0.6424, zeta: 0.2818, smooth: 4.19, max: 0.08 };
 const SLIDER_PRESS = { response: 0.264, damping: 0.6463, v0: 17.7, snap: true, land: true };
 // Release (60 ms tap): shrink starts no earlier than 0.219 s after touch-down, then spring 0.488 s / 0.70, 4.8% undershoot.
