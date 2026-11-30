@@ -9,7 +9,10 @@ import { Spring, springFromResponse } from '../core/spring.js';
 //   r = 54 + 10.52 (1 - e^(-l / 216.9))       (rms 0.12 pt)
 //   bottom inset = 8 - 4.02 (1 - e^(-l / 40.8))
 // The pan waits for ~8 pt of travel; the ~7.5 pt lost then is given back over the first ~165 pt of drag. Released short of .large it springs back
-// (response 0.345 s, damping 0.975, rms 0.05 pt). At .large the glass element is removed: the sheet turns opaque.
+// (response 0.345 s, damping 0.975, rms 0.05 pt) carrying the sheet's velocity; to .large it is 0.30 s, 0.82 (t-sh-f2/f5).
+// The detent follows top + 0.08 s x velocity against a line 43 % of the way up: held still at 234.5 / 261.9 / 273.8 it goes back to
+// .medium, flicked at 277 (-950 pt/s) it goes to .large, at 347 (-1100 pt/s) back (t-sh-p*/f*, 0.041 < k < 0.098).
+// At .large the glass element is removed: the sheet turns opaque.
 const CSS = `
 .lg-sheet{position:fixed;z-index:20;box-sizing:border-box;touch-action:none;user-select:none;font:400 17px/1.3 -apple-system,system-ui,sans-serif;color:#000}
 .lg-sheet-grab{position:absolute;left:50%;top:5px;width:36px;height:5px;margin-left:-18px;border-radius:2.5px;background:rgba(60,60,67,.3);cursor:grab}
@@ -31,6 +34,8 @@ const SLOP = 8;
 // slop lost at recognition, restored as the drag goes on (grab offset at rest frames: D 40 -> 7.0, 127 -> 3.4, 160 -> 0.2)
 const lost = (d) => Math.sign(d) * 7.5 * Math.max(0, 1 - (d / 165) ** 2);
 const SETTLE = { response: 0.345, damping: 0.975 };
+const LARGE = { response: 0.3, damping: 0.82 };
+const PROJECT = 0.08;
 // the dimming view behind the sheet: native pixels behind it are exactly 0.80 x (light) / 0.52 x (dark) of the
 // undimmed backdrop (linear fit, residual 0.2 / 0.3 levels); the glass refracts the dimmed backdrop
 const DIM = { light: 0.2, dark: 0.48 };
@@ -56,7 +61,7 @@ export function appleSheet(w, dark) {
 export class GlassSheet {
   constructor(node, o = {}) {
     style();
-    this.o = { detent: 'medium', medium: 459 / 874, largeTop: 62, toLarge: 0.35, dismiss: 100, ...o };
+    this.o = { detent: 'medium', medium: 459 / 874, largeTop: 62, toLarge: 0.43, dismiss: 160, ...o };
     this.el = node;
     this._ac = new AbortController();
     node.classList.add('lg-sheet');
@@ -79,7 +84,7 @@ export class GlassSheet {
       if (id != null || node.style.display === 'none' || dy < -(o.reach ?? 16) || dy > (o.handle ?? 40) || e.clientX < r.left || e.clientX > r.right) return;
       id = e.pointerId;
       try { node.setPointerCapture(id); } catch {}
-      y0 = e.clientY; t0 = this.top.value; armed = false; this._drag = true;
+      y0 = e.clientY; t0 = this.top.value; armed = false; this._drag = true; this._vs = [];
       this.el.classList.remove('lg-opaque');
     }, sig);
     node.addEventListener('pointermove', (e) => {
@@ -88,6 +93,7 @@ export class GlassSheet {
       if (!armed) { if (Math.abs(dy) < SLOP) return; armed = true; }
       const t = Math.max(this.o.largeTop, t0 + dy - lost(dy));
       this.top.value = this.top.target = t; this.top.velocity = 0;
+      const now = performance.now(); (this._vs = (this._vs || []).filter((s) => now - s[0] < 50)).push([now, t]);
       this._layout(t);
     }, sig);
     const end = (e) => {
@@ -95,7 +101,8 @@ export class GlassSheet {
       id = null; this._drag = false;
       const med = this._detentTop('medium'), lg = this._detentTop('large'), t = this.top.value;
       if (t > med + this.o.dismiss) return this.dismiss();
-      this.snap(t < lg + this.o.toLarge * (med - lg) ? 'large' : 'medium');
+      const vs = (this._vs || []).filter((s) => performance.now() - s[0] < 50), v = vs.length > 1 ? ((vs.at(-1)[1] - vs[0][1]) / (vs.at(-1)[0] - vs[0][0])) * 1000 : 0;
+      this.snap(t + v * PROJECT < lg + this.o.toLarge * (med - lg) ? 'large' : 'medium', v);
     };
     node.addEventListener('pointerup', end, sig);
     node.addEventListener('pointercancel', end, sig);
@@ -114,8 +121,11 @@ export class GlassSheet {
     this.dim.style.opacity = a;
     this.glass.set({ radius: r, apple: appleSheet(w, this._dark), scrim: [0, 0, 0, a] });
   }
-  snap(d) {
+  snap(d, velocity = 0) {
     this.detent = d;
+    const s = d === 'large' ? LARGE : SETTLE;
+    Object.assign(this.top, springFromResponse(s.response, s.damping));
+    this.top.velocity = velocity;
     this.top.target = this._detentTop(d);
     this._run(() => { if (d === 'large') this.el.classList.add('lg-opaque'); });
   }
