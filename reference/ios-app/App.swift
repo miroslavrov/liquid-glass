@@ -323,7 +323,9 @@ final class LayerDumper: NSObject {
       for w in ws.windows { out += "WINDOW \(type(of: w)) level=\(w.windowLevel.rawValue) hidden=\(w.isHidden)\n"; dump(w.layer, 0, w.layer) }
     }
   }
-  func desc(_ o: Any?) -> String { guard let o = o else { return "nil" }; return String(describing: o).replacingOccurrences(of: "\n", with: " ") }
+  func desc(_ o: Any?) -> String { guard let o = o else { return "nil" }; if let d = o as? NSData { return "hex:" + (d as Data).map { String(format: "%02x", $0) }.joined() }
+    if let v = o as? NSValue, !(o is NSNumber) { var n = 0; NSGetSizeAndAlignment(v.objCType, &n, nil); if n >= 64 { var buf = [UInt8](repeating: 0, count: n); v.getValue(&buf, size: n); return "hex:" + buf.map { String(format: "%02x", $0) }.joined() } }
+    return String(describing: o).replacingOccurrences(of: "\n", with: " ") }
   func methods(_ o: AnyObject) -> String {
     var r: [String] = []
     var c: AnyClass? = object_getClass(o)

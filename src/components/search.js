@@ -11,13 +11,19 @@ import { Spring, springFromResponse } from '../core/spring.js';
 const CSS = `
 .lg-search{position:absolute;box-sizing:border-box;height:48px;display:flex;align-items:center;gap:8px;padding:0 16px;font:400 17px/1 -apple-system,system-ui,sans-serif;color:#000;cursor:text;user-select:none}
 .lg-search input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;color:inherit;padding:0}
-.lg-search input::placeholder{color:rgba(60,60,67,.8)}
-.lg-search svg{flex:none;color:rgba(0,0,0,.85)}
+.lg-search input::placeholder{color:transparent}
+.lg-search-in{flex:1;min-width:0;height:100%;position:relative;display:flex;align-items:center}
+.lg-search-in input{width:100%;height:100%}
+.lg-ph{position:absolute;left:0;top:0;bottom:0;display:flex;align-items:center;white-space:pre;pointer-events:none}
+.lg-ph i{position:absolute;inset:0;background:#fff;mix-blend-mode:difference}
+.lg-ph b{font-weight:inherit;color:rgb(102,102,102);mix-blend-mode:plus-lighter}
+.lg-dark .lg-ph b{color:rgb(77,77,77)}
+.lg-search.lg-filled .lg-ph{display:none}
+.lg-search svg{flex:none;color:#000}
+.lg-dark .lg-search svg, .lg-dark .lg-search-x svg{color:rgb(242,242,242);mix-blend-mode:plus-lighter}
 .lg-search-x{position:absolute;box-sizing:border-box;width:48px;height:48px;display:flex;align-items:center;justify-content:center;color:#000;cursor:pointer;opacity:0;pointer-events:none}
 .lg-search.lg-focus + .lg-search-x{pointer-events:auto}
 .lg-dark .lg-search, .lg-dark .lg-search-x{color:#fff}
-.lg-dark .lg-search input::placeholder{color:rgba(235,235,245,.8)}
-.lg-dark .lg-search svg{color:rgba(255,255,255,.85)}
 `;
 const MAG = '<svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7" cy="7" r="5.5"/><path d="M11.2 11.2 15.5 15.5"/></svg>';
 const X = '<svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 3 17 17M17 3 3 17"/></svg>';
@@ -58,6 +64,18 @@ export class GlassSearch {
     node.insertAdjacentHTML('afterbegin', MAG);
     this.input = node.querySelector('input') || node.appendChild(Object.assign(document.createElement('input'), { type: 'search' }));
     this.input.placeholder ||= this.o.placeholder;
+    // iOS draws the placeholder and glyphs with a vibrantColorMatrix filter: the glass under the glyph plus a bias
+    // (layer dump: placeholder -0.4 light / +0.3 dark, magnifier -1 / +0.95). plus-lighter adds the bias; a
+    // negative one is added to the inverted backdrop between two white difference layers.
+    const box = Object.assign(document.createElement('span'), { className: 'lg-search-in' });
+    this.input.before(box);
+    this.ph = Object.assign(document.createElement('span'), { className: 'lg-ph' });
+    this.ph.setAttribute('aria-hidden', 'true');
+    const b = Object.assign(document.createElement('b'), { textContent: this.input.placeholder });
+    this.ph.append(...(node.closest('.lg-dark') ? [b] : [document.createElement('i'), b, document.createElement('i')]));
+    box.append(this.input, this.ph);
+    this._fill = () => node.classList.toggle('lg-filled', !!this.input.value);
+    this._fill();
     this.x = Object.assign(document.createElement('div'), { className: 'lg-search-x', innerHTML: X });
     this.x.setAttribute('role', 'button');
     this.x.setAttribute('aria-label', 'Close');
@@ -73,10 +91,11 @@ export class GlassSearch {
     node.addEventListener('pointerup', () => this.focused || this.jelly.press(1), sig);
     node.addEventListener('pointercancel', () => this.jelly.press(1), sig);
     node.addEventListener('click', () => this.input.focus(), sig);
+    this.input.addEventListener('input', this._fill, sig);
     this.input.addEventListener('focus', () => this._set(true), sig);
     this.input.addEventListener('blur', () => this._set(false), sig);
     this.x.addEventListener('pointerdown', (e) => e.preventDefault(), sig);
-    this.x.addEventListener('click', () => { this.input.value = ''; this.input.blur(); }, sig);
+    this.x.addEventListener('click', () => { this.input.value = ''; this._fill(); this.input.blur(); }, sig);
     this._layout();
   }
   _set(f) {
