@@ -211,7 +211,11 @@ function compose(T, F) {
   return o;
 }
 export function appleButton(h, dark, tint) {
-  const a = Object.assign(scaleApple(appleSearch(dark), h / 48), { texel: 2 / 3 });
+  // Source sampled at device pixels (1/3 pt); blur radii keep their 2/3-pt-texel calibration (x2).
+  // Calibrated against the static button frames, not read from the GPU.
+  const a = Object.assign(scaleApple(appleSearch(dark), h / 48), { texel: 1 / 3 });
+  a.blurRadius *= 2;
+  a.blurFill = [a.blurFill[0] * 2, ...a.blurFill.slice(1)];
   const T = tint && tintMatrix(tint, dark);
   if (T) Object.assign(a, { faceMatrix: compose(T, a.faceMatrix), bleedMatrix: compose(T, a.bleedMatrix), clamp: 1.2 });
   return a;
