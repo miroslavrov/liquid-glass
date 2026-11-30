@@ -130,7 +130,7 @@ const SLIDER_INERTIA = { k: 0.00412, period: 0.5949, zeta: 0.4672, delay: 0.0899
 const TOGGLE_FOLLOW = { response: 0.454, damping: 0.92, gain: 1.0297 };
 // Knob slide after touch end (t-tg2-tap, from the touch-end frame): resp .28 z 1.12, 16 ms after touch end.
 const TOGGLE_SLIDE = { response: 0.28, damping: 1.12, delay: 0.016 };
-const TOGGLE_PRESS = { response: 0.2703, damping: 0.6284, v0: 17.39, snap: true };
+const TOGGLE_PRESS = { response: 0.2577, damping: 0.572, delay: 0.0117, v0: 10.76, snap: true };
 // Lens shrink at touch end (t-tg2-s3..s70, w 58 -> 37 from the touch-end frame): resp .495 z .72, no delay (rms .30 pt).
 const TOGGLE_RELEASE = { response: 0.4954, damping: 0.72, delay: 0, v0: 0 };
 const SEG_PRESS = { response: 0.2877, damping: 0.9437, v0: 9.1 };
