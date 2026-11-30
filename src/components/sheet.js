@@ -42,18 +42,19 @@ const DIM = { light: 0.2, dark: 0.48 };
 
 // glass_background inputs of the iOS 27 medium sheet, read from the GPU in the simulator (light and dark).
 // They are given in the sheet's unscaled 402 pt space; the browser draws the scaled shape, so lengths and
-// the 8/3 pt source texel shrink by k = width / 402 and blur radii stay in texels.
+// the source texel shrink by k = width / 402 and blur radii stay in texels. The source is sampled at 2/3 pt
+// (not the 8/3 pt texel) with blur radii x4, the same physical blur: calibrated on the static sheet frames.
 export function appleSheet(w, dark) {
   const k = w / 402, L = (v) => v * k;
   return {
     preBlur: 0, innerAmount: L(-60), innerHeight: L(20), outerAmount: 0, outerHeight: 0, refractionBand: [L(-1), 0], refractionOpacity: 0.6,
-    blurRadius: 2.324, blurAlpha: [1, 0.5, 0, -0.5], blurDist: [L(-201), L(-1), 0, 0],
+    blurRadius: 9.296, blurAlpha: [1, 0.5, 0, -0.5], blurDist: [L(-201), L(-1), 0, 0],
     bleedAmount: 0, bleedHeight: 0, bleedBlur: 0, bleedOpacity: 0, bleedBand: [L(1), 0], bleedDarken: dark ? [-1, 1] : [1, 0],
     faceMatrix: dark ? [1.236, -0.2146, -0.02156, 0.125, -0.06378, 1.086, -0.02168, 0.125, -0.06384, -0.2145, 1.278, 0.125] : [0.8633, -0.3262, -0.03284, 0.52, -0.09692, 0.6338, -0.03296, 0.52, -0.09698, -0.3262, 0.9272, 0.52],
     bleedMatrix: dark ? [0.8672, -0.447, -0.04504, 0.125, -0.1328, 0.5532, -0.04514, 0.125, -0.1329, -0.447, 0.9551, 0.125] : [0.9663, -0.7866, -0.07935, 0.8999, -0.2339, 0.4133, -0.07947, 0.8999, -0.2339, -0.7866, 1.12, 0.8999],
-    maxLumaComplement: dark ? 0.65 : 0.06, faceOpacity: 1, blurFill: dark ? [4.648, 0, 0.9, 0.5] : [4.648, 0.9, 0, 0.5],
+    maxLumaComplement: dark ? 0.65 : 0.06, faceOpacity: 1, blurFill: dark ? [18.592, 0, 0.9, 0.5] : [18.592, 0.9, 0, 0.5],
     shadowOpacity: dark ? 0.6 : 0.4, shadowFaceOpacity: 0.3, shadowRadius: L(24), shadowOffset: [0, L(-8)],
-    ringOffset: [0, L(-8)], ringWidth: L(4), ringRadius: L(5), ringOpacity: 0.06, clamp: dark ? 1.12868 : 1.03078, texel: (8 / 3) * k,
+    ringOffset: [0, L(-8)], ringWidth: L(4), ringRadius: L(5), ringOpacity: 0.06, clamp: dark ? 1.12868 : 1.03078, texel: (2 / 3) * k,
     rimDir: [1, 0], rimHeight: 0.5333, rimSpread: dark ? 0.2588 : -0.2756, rimAmount: 0.5, rimOffset: -0.5333, rimBias: -0.3, rimExtension: 1, rimBiasCorrection: 1,
   };
 }

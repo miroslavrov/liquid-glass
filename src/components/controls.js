@@ -721,14 +721,15 @@ export class GlassTabBar extends Selector {
 // pressed 148.5x181.81 with separate width/height springs, value follows vertical drag.
 // glass_background inputs of the iOS 27 Control Center module (one SDF-field pass for its buttons and level
 // bars), read from the GPU in the simulator, light and dark. Lengths follow the 64 pt button: -0.5 m, 0.25 m, ...
+// Source at 2/3 pt with blur radii x4 (same physical blur as 8/3 pt texels): calibrated on the static CC frames.
 export function appleControlCenter(dark) {
   return {
     preBlur: 0, innerAmount: -32, innerHeight: 16, outerAmount: 36, outerHeight: 28.8, refractionBand: [-1, 0], refractionOpacity: 0.6,
-    blurRadius: 4, blurAlpha: [2 / 3, 1 / 3, -1 / 6, -0.5], blurDist: [-32, -1, 0, 0],
+    blurRadius: 16, texel: 2 / 3, blurAlpha: [2 / 3, 1 / 3, -1 / 6, -0.5], blurDist: [-32, -1, 0, 0],
     bleedAmount: 50.4, bleedHeight: 50.4, bleedBlur: 20.16, bleedOpacity: dark ? 2 / 3 : 0.4167, bleedBand: [1, 0], bleedDarken: dark ? [-1, 1] : [1, 0],
     faceMatrix: dark ? [1.236, -0.2146, -0.02156, 0.125, -0.06378, 1.086, -0.02168, 0.125, -0.06384, -0.2145, 1.278, 0.125] : [0.8633, -0.3262, -0.03284, 0.52, -0.09692, 0.6338, -0.03296, 0.52, -0.09698, -0.3262, 0.9272, 0.52],
     bleedMatrix: dark ? [0.8672, -0.447, -0.04504, 0.125, -0.1328, 0.5532, -0.04514, 0.125, -0.1329, -0.447, 0.9551, 0.125] : [0.9663, -0.7866, -0.07935, 0.8999, -0.2339, 0.4133, -0.07947, 0.8999, -0.2339, -0.7866, 1.12, 0.8999],
-    maxLumaComplement: dark ? 0.65 : 0.06, faceOpacity: 1, blurFill: dark ? [6.4, 0, 0.9, 0.5] : [6.4, 0.9, 0, 0.5],
+    maxLumaComplement: dark ? 0.65 : 0.06, faceOpacity: 1, blurFill: dark ? [25.6, 0, 0.9, 0.5] : [25.6, 0.9, 0, 0.5],
     shadowOpacity: dark ? 0.5067 : 0.34, shadowFaceOpacity: 0.3, shadowRadius: 20.67, shadowOffset: [0, 0],
     ringOffset: [0, 0], ringWidth: 4, ringRadius: 5, ringOpacity: 0.06, clamp: dark ? 1.12868 : 1.03078,
     rimDir: [1, 0], rimHeight: 0.5333, rimSpread: dark ? 0.2588 : -0.2756, rimAmount: 0.5, rimOffset: -0.5333, rimBias: -0.3, rimExtension: 1, rimBiasCorrection: 1,

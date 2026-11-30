@@ -492,6 +492,11 @@ function appleMenu(w, h, dark, k = 1) {
 
 function mixApple(a, b, k) {
   const o = { ...a, texel: a.texel ?? 8 / 3 }, bt = { ...b, texel: b.texel ?? 8 / 3 };
+  // the measured close runs 8/3 -> 2/3 pt texels; a finer button source joins it with the same physical blur
+  if (bt.texel < 2 / 3) {
+    const f = (3 * bt.texel) / 2;
+    Object.assign(bt, { texel: 2 / 3, blurRadius: bt.blurRadius * f, bleedBlur: bt.bleedBlur * f, blurFill: [bt.blurFill[0] * f, ...bt.blurFill.slice(1)] });
+  }
   for (const n in o) {
     if (typeof o[n] === 'number' && typeof bt[n] === 'number') o[n] = lerp(o[n], bt[n], k);
     else if (Array.isArray(o[n]) && Array.isArray(bt[n]) && o[n].length === bt[n].length) o[n] = o[n].map((v, i) => lerp(v, bt[n][i], k));
