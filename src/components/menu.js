@@ -406,6 +406,7 @@ export class GlassMenu {
     if (k != null && getComputedStyle(this.el).position === 'static') this.el.style.position = 'relative';
     // the pivot replaces the button's glass while the label rides on it
     if ((k == null) !== (g.options.opacity !== 0)) g.set({ opacity: k == null ? undefined : 0 });
+    if (k != null) for (const n of [...this.el.childNodes]) if (n.nodeType === 3 && n.data.trim()) n.replaceWith(Object.assign(document.createElement('span'), { textContent: n.data }));
     for (const c of this.el.children) {
       if (c === g.canvas || c === g.shadow) c.style.visibility = k == null ? '' : 'hidden';
       else { c.style.opacity = k == null ? '' : k; c.style.translate = k == null ? '' : `0 ${dy}px`; }
