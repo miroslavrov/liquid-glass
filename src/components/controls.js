@@ -144,7 +144,12 @@ const TAB_BAR_RELEASE = { response: 0.3612, damping: 0.6086, v0: -1.14, delay: 0
 const TAB_FOLLOW = { response: 0.0764, damping: 3.0817, delay: 0.0105, gain: 1.0185 };
 // Tap glide (t-tb-tap): centre resp .350 z .792 ~8 ms after the first touch-down frame; width x exp(.000655 |v|), v smoothed 184 ms
 // (with the inertial strain: rms 1.4% of w).
-const TAB_GLIDE = { response: 0.3495, damping: 0.7919, delay: 0.008, stretch: 0.000655, tau: 0.1841 };
+// centre refit on all four taps (1-3 tabs, tap and hold): resp .3875 z .836, rms 3.7 pt (old .3495/.792: 6.3; tq3 alone wants .446)
+const TAB_GLIDE = { response: 0.3875, damping: 0.8363, delay: 0.008, stretch: 0, tau: 0.1841 };
+// Tap glide strain (t-tb-tap/tq3/tq4/th2, tools/tbtapfit.py, rms ~3.3 pt w+h): no speed stretch; the lens is kicked by its own
+// velocity changes (wide while accelerating, squashed below rest after the stop) and taps stay lifted ~167 ms from touch-down.
+const TAB_GLIDE_INERTIA = { k: 0.00262, period: 0.941, zeta: 0.727, delay: 0.048, max: 0.08, log: true, ky: 1.4 };
+const TAB_TAP_HOLD = 167;
 const SEG_FOLLOW = { response: 0.3129, damping: 0.7913, delay: 0, gain: 0.9941 };
 const SEG_RELEASE = { response: 0.2768, damping: 0.9411, v0: -5.3 };
 // Release after a drag (t-sg-r-fast/l-fast/over/r-slow): the pill centre springs from where it was, with its velocity,
@@ -597,12 +602,14 @@ class Selector {
     };
     this.index = o.index ?? 0;
     this.pos = this.index;
-    let dragging = false, moved = false, x0 = 0, hit = 0;
+    let dragging = false, moved = false, x0 = 0, hit = 0, t0 = 0;
     this._tok = 0;
     drag(node, {
       down: (e) => {
         // iOS 27 (out/stop/tab3.mp4): pressing any item glides the lens to it, and it can be dragged from there
         const i = this._at(e.clientX);
+        clearTimeout(this._uh); t0 = performance.now();
+        if (this._dragIn) { this.jelly.o.inertia = this._dragIn; this.jelly.shiftScale = 1; }
         dragging = true; moved = false; x0 = e.clientX; hit = i;
         // iOS: the lens reaches a pressed item ~70 ms after touch-down (out/fx/n-press.mp4)
         this.jelly.kyScale = 1;
@@ -630,7 +637,8 @@ class Selector {
         // select() -> _go() stops the follow (and with o.settle carries its motion into the release)
         if (!moved) this._fl = false;
         this.select(moved ? Math.round(o.follow ? this._ftg : this.pos) : hit, true);
-        this._press(false);
+        const w = moved || !o.tapHold ? 0 : o.tapHold - (performance.now() - t0);
+        if (w > 0) this._uh = setTimeout(() => this._press(false), w); else this._press(false);
       },
     }, this._ac.signal);
     this._ro = new ResizeObserver(() => this._dead || this._place(this.pos));
@@ -639,6 +647,7 @@ class Selector {
   }
   _press() {}
   destroy() {
+    clearTimeout(this._uh);
     this.pg.options.overlay?.layer.destroy?.();
     teardown(this, { glasses: [this.pg, this.bar], jellies: [this.jelly, this.barJelly], nodes: [...this.buttons, this.pill, this.row], classes: [this._cls] });
   }
@@ -697,7 +706,9 @@ class Selector {
     const G = this.o.glide;
     if (this._gl && this._gto === i) return;
     const tok = ++this._tok, om = 2 * Math.PI / G.response, t0 = performance.now() + (G.delay ?? 0) * 1000;
-    this._gl = true; this._gto = i; this.jelly.kyScale = 0; // t-tb-tap: the glide strain leaves h alone
+    this._gl = true; this._gto = i;
+    // the glide spring was fitted to the native lens centre, so its strain must not shift the lens (dir flips at the overshoot)
+    if (this.o.glideInertia) { this._dragIn ??= this.jelly.o.inertia; this.jelly.o.inertia = this.o.glideInertia; this.jelly.shiftScale = 0; }
     let p = this.pos, v = this._gl2v ?? 0, f = 0, last = performance.now();
     const step = (t) => {
       if (tok !== this._tok || this._dead) { this._gl = false; this.jelly.gx = 1; return; }
@@ -819,7 +830,7 @@ export class GlassTabBar extends Selector {
     // overhangs the bar and shows the tab ~1.25x magnified; the bar itself grows ~3% with its content.
     // The lens shows the rendered bar under it unblurred and untoned (the bar's reflected rim text stays
     // sharp inside it, out/stop/tab2.mp4 held frame), with a narrow refracting rim.
-    super(node, { magnify: 1.161, refractRow: true, follow: TAB_FOLLOW, glide: TAB_GLIDE, ...o }, 'lg-tabbar', 'lg-tabpill', {
+    super(node, { magnify: 1.161, refractRow: true, follow: TAB_FOLLOW, glide: TAB_GLIDE, glideInertia: TAB_GLIDE_INERTIA, tapHold: TAB_TAP_HOLD, ...o }, 'lg-tabbar', 'lg-tabpill', {
       variant: 'small', opacity: 0, scheme: o.scheme ?? 'light', blur: 0, tone: { small: IDENTITY9, large: IDENTITY9, sat: 1 }, lensDispersion: 0.6,
       // iOS held lens rim shows what is just outside it squeezed in (bar bottom line loops into the bottom rim,
       // page red above the bar into the top rim): negative A samples outward. Fit to out/fx/nh-4.png (held Radio).

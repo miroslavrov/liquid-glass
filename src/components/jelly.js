@@ -259,7 +259,7 @@ export class Jelly {
       const w = el.offsetWidth * this.scale.value * this.sx.value;
       // In.log: strain is ln(w/w0) with the area kept (iOS lens: ln sy = -1.02 ln sx)
       this.ssx = In?.log ? Math.exp(ss) : 1 + ss; this.ssy = In?.log ? Math.exp(-(In.ky ?? 1) * (this.kyScale ?? 1) * ss) : 1 - ss;
-      this.ss = ss; this.sdx = -st.dir * (this.ssx - 1) * w / 2;
+      this.ss = ss; this.sdx = -st.dir * (this.ssx - 1) * w / 2 * (this.shiftScale ?? 1);
       this.glass.setDeform({ sx: this.sx.value * this.ssx * (this.gx ?? 1), sy: this.sy.value * this.ssy * py * hy, x: this.x.value + this.sdx, y: this.y.value, scale: this.scale.value });
     }
     this.onFrame?.(this);
