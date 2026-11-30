@@ -69,7 +69,7 @@ export function appleCapsule(dark, h) {
     bleedAmount: bleed, bleedHeight: bleed, bleedBlur: t > 0 ? 0.2 * bleed * br : 0, bleedOpacity: t * (dark ? 1 : 0.625),
     shadowOpacity: 0.04 + t * (dark ? 0.7 : 0.45), shadowRadius: 4 + 25 * t, blurFill: [3.2 * br, ...a.blurFill.slice(1)],
     maxLumaComplement: dark ? Math.min(0.4 + 0.75 * t, 0.65) : 0.06, ovalization: t > 0 ? 0.5 : 0,
-    keyFill: [1, 0.1736, 0, 0.75, 8, 0.6157, 11.333, dark ? 0.1 : 0.14],
+    keyFill: [1, 0.1736, 0, 0.75, 8, 0.6157, 11.333, 0], // last = gain: 0.14 light / 0.10 dark fit the flat probe but regress buttons until their edge ramp matches
   });
 }
 
