@@ -5,7 +5,7 @@ import { springFromResponse } from '../core/spring.js';
 import { appleSearch, scaleApple } from './search.js';
 
 const CSS = `
-.lg-btn{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:48px;padding:0 20px;border:0;background:none;font:600 17px/1 -apple-system,system-ui,sans-serif;color:#1c1c1e;cursor:pointer;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.lg-btn{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:48px;padding:0 20px;border:0;background:none;font:600 17px/1 -apple-system,system-ui,sans-serif;color:#000;cursor:pointer;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .lg-btn.lg-prominent{color:#fff}
 .lg-dark .lg-btn{color:#fff}
 .lg-level{position:relative;isolation:isolate;overflow:visible;touch-action:none;user-select:none;cursor:ns-resize}
