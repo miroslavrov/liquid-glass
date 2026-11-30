@@ -10,7 +10,7 @@
   #b1 { top: 162px; width: 82px; height: 50.33px; }
   #b2 { top: 236.33px; width: 118px; height: 50.33px; }
   #b3 { top: 310.67px; width: 58px; height: 58px; }
-  .ic { position: absolute; top: 392.33px; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; color: #1c1c1e; }
+  .ic { position: absolute; top: 392.67px; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; color: #000; }
   #p1 { left: 24px; } #p2 { left: 88px; }
   .lg-dark .ic { color: #fff; }
 </style>
@@ -19,8 +19,9 @@
 <button id="b2">Prominent</button>
 <button id="b3"><svg width="17.67" height="17.67" viewBox="0 0 17.67 17.67" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8.835 0.9v15.87M0.9 8.835h15.87"/></svg></button>
 <div style="position:absolute;left:0;top:0;z-index:0">
-<div class="ic" id="p1"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 15l1-4 9-9 3 3-9 9z"/></svg></div>
-<div class="ic" id="p2"><svg width="19" height="17" viewBox="0 0 19 17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M7 16h11M2 11l8-9 6 6-8 8H6z M6 7l6 6"/></svg></div>
+<!-- SF pencil / eraser traced from the iOS 27 frame (buttons-pattern-d1.png): 13x12.67 and 16.33 pt boxes -->
+<div class="ic" id="p1"><svg width="13" height="12.67" viewBox="0 0 13 12.67" fill="currentColor"><path d="M0 12.67L1.01 10.09L9.91 1.79L11.55 3.55L2.65 11.85Z"/><circle cx="11.9" cy="1.1" r="1.1"/></svg></div>
+<div class="ic" id="p2"><svg width="16.33" height="16.33" viewBox="0 0 16.33 16.33" fill="none" stroke="currentColor" stroke-width="1.7"><g transform="translate(8.31 8.08) rotate(-44)"><rect x="-6.9" y="-4.3" width="13.8" height="8.6" rx="1.9"/><path d="M-4.0 -4.3V4.3"/></g></svg></div>
 </div>
 <script type="module">
 import { Glass, GlassButton, GlassGroup, appleCapsule, setBackdrop, refreshBackdrop } from '../src/index.js';
