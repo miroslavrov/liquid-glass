@@ -44,7 +44,7 @@ const CSS = `
 .lg-tabbar button{flex:1;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8px;padding:0 0 3.2px;border:0;background:none;font:inherit;color:#0d0d0d;mix-blend-mode:multiply;cursor:pointer}
 .lg-dark .lg-tabbar button{color:#fff;mix-blend-mode:normal}
 .lg-tabbar button.lg-sel{color:#0088ff;mix-blend-mode:normal}\n.lg-dark .lg-tabbar button.lg-sel{color:#18a5ff}
-.lg-tabbar .lg-tabpill{position:absolute;top:4px;bottom:4px;left:10.7px;border-radius:27px;-webkit-backdrop-filter:brightness(.798) contrast(1.423);backdrop-filter:brightness(.798) contrast(1.423);isolation:isolate}\n.lg-dark .lg-tabbar .lg-tabpill{-webkit-backdrop-filter:brightness(.764) contrast(1.167) saturate(1.3);backdrop-filter:brightness(.764) contrast(1.167) saturate(1.3)}
+.lg-tabbar .lg-tabpill{position:absolute;top:4px;bottom:4px;left:10.7px;border-radius:27px;-webkit-backdrop-filter:blur(2px) brightness(.807) saturate(1.062) contrast(1.4);backdrop-filter:blur(2px) brightness(.807) saturate(1.062) contrast(1.4);isolation:isolate}\n.lg-dark .lg-tabbar .lg-tabpill{-webkit-backdrop-filter:blur(2px) brightness(.763) saturate(1.379) contrast(1.14);backdrop-filter:blur(2px) brightness(.763) saturate(1.379) contrast(1.14)}
 .lg-stepper{position:relative;box-sizing:border-box;display:inline-flex;width:92.67px;height:32px;border-radius:16px;background:rgba(50,59,73,.085);color:#000;user-select:none;touch-action:manipulation}
 .lg-dark .lg-stepper{background:rgba(235,235,245,.075);color:#fff}
 .lg-stepper button{position:relative;flex:1;display:flex;align-items:center;justify-content:center;padding:0;border:0;background:none;color:inherit;cursor:pointer}
@@ -685,6 +685,8 @@ export class GlassSegmented extends Selector {
 const IDENTITY9 = [0, 32, 64, 96, 128, 159, 191, 223, 255];
 
 export class GlassTabBar extends Selector {
+  // Rest selection pill (layer dump jelly/tb-static-full*.txt): CABackdropLayer at scale .25, gaussianBlur 2, colorMatrix =
+  // Rec.709 saturate(1.062) x1.13 - .2 light, saturate(1.379) x.87 - .07 dark -> exactly brightness / saturate / contrast in CSS (brightness first: CSS clamps between steps, CA does not).
   constructor(node, o = {}) {
     // iOS 27: the pressed tab becomes a lens of the bar's own material (frosted, no rainbow) that
     // overhangs the bar and shows the tab ~1.25x magnified; the bar itself grows ~3% with its content.
