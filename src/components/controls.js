@@ -771,7 +771,8 @@ export class GlassTabBar extends Selector {
     this.bar = new Glass(node, { scheme: o.scheme ?? 'light', variant: 'small', radius: 'capsule', overflow: 20, glow: 0, lift: 11, ...(barAp ? { apple: barAp } : { lens: { aMax: 23, aK: 1, b0: 18.5, bK: 0, bMax: 18.5, bottom: 0 }, sharp: [20, 2, 0.5, 0.13, 0.13], ...(o.scheme === 'dark' ? { toneSat: 1.25 } : {}) }), ...o.barGlass });
     // out/stop/tab2+tab3.mp4: while the lens is held the bar grows x1.042 about its centre with its items
     // (Browse-Search 506.6 -> 527.6 px), follows a finger outside it by ~3 pt and springs back on release.
-    this.barJelly = new Jelly(this.bar, { content: true, pullMax: 6, pullShift: 1, pullStretch: 0.5 });
+    // t-tb-up.bar: finger 96 pt above the held bar -> bar 370.05 x 65.14 (held 374.14 x 64.43), up .76 pt; the lens only rides the bar
+    this.barJelly = new Jelly(this.bar, { content: true, pullMax: 0.78, pullShift: 0.5, pullStretch: 0.89, pullCross: 1 });
     if (o.vibrant !== false) {
       this._onSel = () => { const i = this.buttons.findIndex((b) => b.classList.contains('lg-sel')); if (i !== this._vibIdx) { this._vibIdx = i; tabVibrant(this, o.scheme); } };
       document.fonts?.ready.then(() => { this._vibIdx = -2; this._onSel(); });
@@ -784,7 +785,7 @@ export class GlassTabBar extends Selector {
     // Bar 360x62 -> x1.039 both axes (.313, z .628), back with .361 z .609 (~27 ms late). Fit max err < 0.025.
     // Motion strain is inertial (t-tb-r-fast/slow): ln(w/w_held) kicked by lens velocity changes, k .00266, period .905,
     // z .57, ~0.1 s late, ln h = -1.68 ln w (fit rms .004). Steady motion barely stretches; stopping squashes.
-    this.jelly.configure({ press: TAB_PRESS, release: TAB_RELEASE, stretch: 0, inertia: { k: 0.00266, period: 0.9054, zeta: 0.5696, delay: 0.1, max: 0.12, log: true, ky: 1.68 }, pullMax: 6.4, pullShift: 1, pullStretch: 0 });
+    this.jelly.configure({ press: TAB_PRESS, release: TAB_RELEASE, stretch: 0, inertia: { k: 0.00266, period: 0.9054, zeta: 0.5696, delay: 0.1, max: 0.12, log: true, ky: 1.68 }, pullMax: 6.4, pullGain: [1, 0], pullShift: 1, pullStretch: 0 });
     this.barJelly.configure({ press: TAB_BAR_PRESS, release: TAB_BAR_RELEASE });
   }
   _touch(e) {
