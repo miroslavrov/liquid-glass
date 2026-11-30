@@ -244,7 +244,7 @@ export class GlassButton {
     if (ap && o.glowOver !== false && o.pressGlow !== false) {
       const ov = el('div', 'lg-glowover', node);
       Object.assign(ov.style, { position: 'absolute', inset: '0', borderRadius: '999px', pointerEvents: 'none', zIndex: 2 });
-      const peak = o.scheme === 'dark' ? 0.376 : 0.357, k = o.scheme === 'dark' ? 1.77 : 1.535;
+      const peak = o.scheme === 'dark' ? 0.376 : 0.38, k = o.scheme === 'dark' ? 1.77 : 1.535;
       this.glass.options.glowCore = 0;
       const set = this.glass.setTouch.bind(this.glass);
       this.glass.setTouch = (x, y, a, r = 0) => {
