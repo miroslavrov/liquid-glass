@@ -57,11 +57,19 @@ export function appleSearch(dark) {
   };
 }
 
-// GPU logs (inject/pb0, nb0, se1, tb0): for capsule glass of height h only the inner refraction (-h/2 over h/4), blur_dist0
-// (-h/2) and edge bleed (.35 h) follow the height; outer 16/16, refraction band, shadow/ring and rim stay at the 48 pt values.
+// GPU logs (inject/pb0, nb0, se1, tb0, pr0/pr1 probe cells 40..180 pt): one size law for .glassEffect() shapes, h = the
+// shorter side. Measured at h 40/50/56/60/62/80/84/120/150/180; the piecewise forms below reproduce every logged value.
+// t > 0 (h > 64) switches on the large-glass terms (ovalised normals, blur_alpha ramp, bleed, deeper shadow).
+// Blur radii are native texels of 2/3 pt, doubled here for the 1/3 pt source texel.
 export function appleCapsule(dark, h) {
-  const k = h / 48, a = appleSearch(dark);
-  return Object.assign(a, { innerAmount: a.innerAmount * k, innerHeight: a.innerHeight * k, bleedAmount: a.bleedAmount * k, bleedHeight: a.bleedHeight * k, blurDist: [a.blurDist[0] * k, ...a.blurDist.slice(1)] });
+  const a = appleSearch(dark), t = Math.min(Math.max((h - 64) / 120, 0), 0.8), br = 12 / Math.max(1, (h - 60) / 30), bleed = 0.35 * h;
+  return Object.assign(a, {
+    innerAmount: -Math.min(h / 2, 60), innerHeight: Math.min(h / 4, 20), outerAmount: Math.max(16, h / 4), outerHeight: Math.max(16, 0.2 * h),
+    blurRadius: 2 * br, blurAlpha: [t, t / 2, t / 2 - 0.5, -0.5], blurDist: [-h / 2, -1, 0, 0],
+    bleedAmount: bleed, bleedHeight: bleed, bleedBlur: t > 0 ? 0.2 * bleed * br : 0, bleedOpacity: t * (dark ? 1 : 0.625),
+    shadowOpacity: 0.04 + t * (dark ? 0.7 : 0.45), shadowRadius: 4 + 25 * t, blurFill: [3.2 * br, ...a.blurFill.slice(1)],
+    maxLumaComplement: dark ? Math.min(0.4 + 0.75 * t, 0.65) : 0.06, ovalization: t > 0 ? 0.5 : 0,
+  });
 }
 
 const APPLE_LENGTHS = ['innerAmount', 'innerHeight', 'outerAmount', 'outerHeight', 'refractionBand', 'blurDist', 'bleedAmount', 'bleedHeight', 'bleedBand', 'shadowRadius', 'shadowOffset', 'ringOffset', 'ringWidth', 'ringRadius'];

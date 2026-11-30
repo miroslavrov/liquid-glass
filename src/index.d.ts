@@ -110,7 +110,7 @@ export class GlassProgress {
 export class Spring { constructor(value: number, params?: object); value: number; target: number }
 export function springFromResponse(response: number, damping: number): { stiffness: number; damping: number };
 export function squirclePath(w: number, h: number, r: number, smoothing?: number): string;
-/** iOS 27 capsule glass inputs at height `height` (GPU-read; pass as `apple` in Glass options, add `texel: 1 / 3`). */
+/** iOS 27 `.glassEffect()` inputs for a shape whose shorter side is `height` pt (GPU-read size law; pass as `apple` in Glass options, add `texel: 1 / 3`). */
 export function appleCapsule(dark: boolean, height: number): Record<string, unknown>;
 export const MATERIALS: Record<string, unknown>;
 export const ENGINE: Record<string, number>;
