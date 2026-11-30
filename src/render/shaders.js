@@ -359,7 +359,9 @@ vec3 apGlass(vec2 p, vec2 screen, float d) {
   float w2 = uAp[1].w * apRamp(d, uAp[1].x, uAp[1].y);
   if (w2 > 0.0) {
     float r2 = uAp[0].z * apCirc(clamp(-d * uAp[0].w, 0.0, 1.0));
-    c = mix(c, apUn(apTex(screen + r2 * n, R)), w2);
+    float x2 = r2 + d;  // the outer sample gets its own blur_alpha/blur_dist radius (IR %525), not the inner one
+    float R2 = (uAp[2].x - uAp[2].y * apRamp(x2, uAp[3].x, uAp[3].y) - uAp[2].z * apRamp(x2, uAp[3].y, uAp[3].z) - uAp[2].w * apRamp(x2, uAp[3].z, uAp[3].w)) * uAp[1].z;
+    c = mix(c, apUn(apTex(screen + r2 * n, R2)), w2);
   }
   c = mix(c, apFace(c), uAp[16].w);
   // edge bleed: a far-displaced, heavily blurred sample, weighted by luma^4
