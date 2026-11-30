@@ -85,13 +85,13 @@ export class GlassSheet {
       if (id != null || node.style.display === 'none' || dy < -(o.reach ?? 16) || dy > (o.handle ?? 40) || e.clientX < r.left || e.clientX > r.right) return;
       id = e.pointerId;
       try { node.setPointerCapture(id); } catch {}
-      y0 = e.clientY; t0 = this.top.value; armed = false; this._drag = true; this._vs = [];
-      this.el.classList.remove('lg-opaque');
+      y0 = e.clientY; armed = false; this._vs = [];
     }, sig);
     node.addEventListener('pointermove', (e) => {
       if (e.pointerId !== id) return;
       const dy = e.clientY - y0;
-      if (!armed) { if (Math.abs(dy) < SLOP) return; armed = true; }
+      // a touch does not catch a settling sheet: it keeps moving until the drag is recognised (t-sh-int3/int4)
+      if (!armed) { if (Math.abs(dy) < SLOP) return; armed = true; this._drag = true; t0 = this.top.value; this.el.classList.remove('lg-opaque'); }
       const t = Math.max(this.o.largeTop, t0 + dy - lost(dy));
       this.top.value = this.top.target = t; this.top.velocity = 0;
       const now = performance.now(); (this._vs = (this._vs || []).filter((s) => now - s[0] < 50)).push([now, t]);
@@ -99,7 +99,9 @@ export class GlassSheet {
     }, sig);
     const end = (e) => {
       if (e.pointerId !== id) return;
-      id = null; this._drag = false;
+      id = null;
+      if (!armed) return;
+      this._drag = false;
       const med = this._detentTop('medium'), lg = this._detentTop('large'), t = this.top.value;
       if (t > med + this.o.dismiss) return this.dismiss();
       const vs = (this._vs || []).filter((s) => performance.now() - s[0] < 50), v = vs.length > 1 ? ((vs.at(-1)[1] - vs[0][1]) / (vs.at(-1)[0] - vs[0][0])) * 1000 : 0;

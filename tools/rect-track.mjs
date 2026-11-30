@@ -1,4 +1,4 @@
-// usage: node tools/rect-track.mjs <url> <element-expr> "at dx dy  dx dy ms|hold ms ..."
+// usage: node tools/rect-track.mjs <url> <element-expr> "at dx dy  dx dy ms|hold ms|up ms|down dx dy ..."
 // Like jelly-track, but samples an element's border box per frame: t cx cy w h (t from pointerdown).
 const [url, elx, gesture] = process.argv.slice(2);
 const tabs = await (await fetch('http://127.0.0.1:9333/json/new?about:blank', { method: 'PUT' })).json();
@@ -22,6 +22,8 @@ await sleep(300);
 let x = x0 + at[0], y = y0 + at[1]; m('mouseMoved', x, y); m('mousePressed', x, y);
 for (let i = 0; i < g.length;) {
   if (g[i] === 'hold') { await sleep(+g[i + 1]); i += 2; continue; }
+  if (g[i] === 'up') { m('mouseReleased', x, y); await sleep(+g[i + 1]); i += 2; continue; }
+  if (g[i] === 'down') { x = x0 + +g[i + 1]; y = y0 + +g[i + 2]; m('mouseMoved', x, y); m('mousePressed', x, y); i += 3; continue; }
   const tx = x0 + +g[i], ty = y0 + +g[i + 1], ms = +g[i + 2], n = Math.max(1, Math.round(ms / 8.33));
   const sx = x, sy = y, t0 = Date.now();
   for (let k = 1; k <= n; k++) { while (Date.now() - t0 < k * 8.333) await sleep(1); m('mouseMoved', sx + (tx - sx) * k / n, sy + (ty - sy) * k / n); }
