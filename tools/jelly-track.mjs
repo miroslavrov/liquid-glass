@@ -22,14 +22,16 @@ const g = gesture.split(/\s+/).filter(Boolean);
 // "at dx dy" first: press at an offset from the tracked element's centre (replayed native touches)
 const at = g[0] === 'at' ? g.splice(0, 3).slice(1).map(Number) : [0, 0];
 let x = x0 + at[0], y = y0 + at[1]; m('mouseMoved', x, y); m('mousePressed', x, y);
+// one schedule for the whole gesture: per-segment clocks drift a few ms per segment on long replays
+const g0 = Date.now(); let T = 0; const until = async (t) => { while (Date.now() - g0 < t) await sleep(1); };
 for (let i = 0; i < g.length;) {
-  if (g[i] === 'hold') { await sleep(+g[i + 1]); i += 2; continue; }
-  if (g[i] === 'up') { m('mouseReleased', x, y); await sleep(+g[i + 1]); i += 2; continue; }
+  if (g[i] === 'hold') { T += +g[i + 1]; await until(T); i += 2; continue; }
+  if (g[i] === 'up') { m('mouseReleased', x, y); T += +g[i + 1]; await until(T); i += 2; continue; }
   if (g[i] === 'down') { m('mousePressed', x, y); i += 1; continue; }
   const tx = x0 + +g[i], ty = y0 + +g[i + 1], ms = +g[i + 2], n = Math.max(1, Math.round(ms / 8.33));
-  const sx = x, sy = y, t0 = Date.now();
-  for (let k = 1; k <= n; k++) { while (Date.now() - t0 < k * 8.333) await sleep(1); m('mouseMoved', sx + (tx - sx) * k / n, sy + (ty - sy) * k / n); }
-  x = tx; y = ty; i += 3;
+  const sx = x, sy = y, T0 = T;
+  for (let k = 1; k <= n; k++) { await until(T0 + k * ms / n); m('mouseMoved', sx + (tx - sx) * k / n, sy + (ty - sy) * k / n); }
+  T = T0 + ms; x = tx; y = ty; i += 3;
 }
 if (rel === '1') m('mouseReleased', x, y);
 await sleep(1600);
