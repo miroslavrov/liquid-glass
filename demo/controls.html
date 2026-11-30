@@ -31,5 +31,6 @@ window.toggle = new GlassToggle(document.getElementById('t2'), { ...(q.has('to')
 window.seg = new GlassSegmented(document.getElementById('seg'), { items: ['One', 'Two', 'Three'], index: 1, glass: q.has('sg') ? JSON.parse(q.get('sg')) : {} });
 window.slider = new GlassSlider(document.getElementById('s'), { value: +(q.get('v') ?? 0.4), glass: q.has('kg') ? JSON.parse(q.get('kg')) : {} });
 window.stepper = new GlassStepper(document.getElementById('st'));
+if (q.has('stp')) stepper.press(+q.get('stp'), true);
 window.progress = new GlassProgress(document.getElementById('pv'), { value: 0.6 });
 </script>
