@@ -45,6 +45,16 @@ const CSS = `
 .lg-dark .lg-tabbar button{color:#fff;mix-blend-mode:normal}
 .lg-tabbar button.lg-sel{color:#0088ff;mix-blend-mode:normal}\n.lg-dark .lg-tabbar button.lg-sel{color:#18a5ff}
 .lg-tabbar .lg-tabpill{position:absolute;top:4px;bottom:4px;left:10.7px;border-radius:27px;-webkit-backdrop-filter:brightness(.798) contrast(1.423);backdrop-filter:brightness(.798) contrast(1.423);isolation:isolate}\n.lg-dark .lg-tabbar .lg-tabpill{-webkit-backdrop-filter:brightness(.764) contrast(1.167) saturate(1.3);backdrop-filter:brightness(.764) contrast(1.167) saturate(1.3)}
+.lg-stepper{position:relative;box-sizing:border-box;display:inline-flex;width:92.67px;height:32px;border-radius:16px;background:rgba(50,59,73,.085);color:#000;user-select:none;touch-action:manipulation}
+.lg-dark .lg-stepper{background:rgba(235,235,245,.075);color:#fff}
+.lg-stepper button{flex:1;display:flex;align-items:center;justify-content:center;padding:0;border:0;background:none;color:inherit;cursor:pointer}
+.lg-stepper button:disabled{opacity:.3;cursor:default}
+.lg-stepper i{position:absolute;left:46px;top:4px;width:.67px;height:23.67px;background:rgba(60,60,67,.29)}
+.lg-dark .lg-stepper i{background:rgba(235,235,245,.3)}
+.lg-progress{position:relative;height:4px;border-radius:2px;overflow:hidden;background:rgba(120,120,128,.2)}
+.lg-dark .lg-progress{background:rgba(120,120,128,.36)}
+.lg-progress b{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:rgb(0,135,252)}
+.lg-dark .lg-progress b{background:rgb(0,144,252)}
 `;
 let styled = false;
 function style() {
@@ -770,4 +780,42 @@ export class GlassLevel {
     if (emit) this.el.dispatchEvent(new CustomEvent('input', { detail: this._v }));
   }
   destroy() { teardown(this, { glasses: [this.glass], jellies: [this.jelly], classes: ['lg-level'] }); }
+}
+
+// iOS 27 Stepper (reference/shots/controls-pattern, jelly/ctl-static.txt): a flat 92.67 x 32 capsule, not glass. Fill solved
+// against the background: light 0.915 x bg + (4, 5, 6), dark 0.923 x bg + 17; a 0.67 x 23.67 pt divider at 46 pt; 13 pt glyphs,
+// 1.67 pt strokes, centred 22.8 pt from each end. Press feedback is not measured yet.
+const STEP_GLYPH = (plus) => `<svg width="13" height="13" viewBox="0 0 13 13" stroke="currentColor" stroke-width="1.67"><path d="M0 6.5h13${plus ? 'M6.5 0v13' : ''}"/></svg>`;
+export class GlassStepper {
+  constructor(node, o = {}) {
+    style();
+    this.o = { value: 0, min: -Infinity, max: Infinity, step: 1, ...o };
+    this.el = node; this.value = this.o.value;
+    node.classList.add('lg-stepper');
+    node.innerHTML = `<button aria-label="Decrement">${STEP_GLYPH(false)}</button><i></i><button aria-label="Increment">${STEP_GLYPH(true)}</button>`;
+    [this.dec, this.inc] = node.querySelectorAll('button');
+    this.dec.addEventListener('click', () => this.set(this.value - this.o.step));
+    this.inc.addEventListener('click', () => this.set(this.value + this.o.step));
+    this._sync();
+  }
+  set(v) {
+    v = Math.min(this.o.max, Math.max(this.o.min, v));
+    if (v === this.value) return;
+    this.value = v; this._sync(); this.o.onChange?.(v);
+  }
+  _sync() { this.dec.disabled = this.value <= this.o.min; this.inc.disabled = this.value >= this.o.max; }
+  destroy() { this.el.classList.remove('lg-stepper'); this.el.innerHTML = ''; }
+}
+
+// iOS 27 ProgressView: 4 pt capsule; track systemFill rgba(120,120,128, .2 light / .36 dark), tint (0,135,252) / (0,144,252),
+// all solved from the reference frames.
+export class GlassProgress {
+  constructor(node, o = {}) {
+    style();
+    this.el = node; node.classList.add('lg-progress');
+    this.bar = document.createElement('b'); node.append(this.bar);
+    this.set(o.value ?? 0);
+  }
+  set(v) { this.value = Math.min(1, Math.max(0, v)); this.bar.style.width = `${this.value * 100}%`; }
+  destroy() { this.el.classList.remove('lg-progress'); this.bar.remove(); }
 }
