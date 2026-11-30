@@ -26,7 +26,7 @@ bg.style.backgroundImage = `url("../reference/${q.get('bg')?.startsWith('probe')
 setBackdrop(bg);
 setTimeout(() => refreshBackdrop(bg), 200);
 if (![null, '0', 'false'].includes(q.get('dark'))) document.body.classList.add('lg-dark');
-new GlassToggle(document.getElementById('t1'), { checked: true });
+window.toggle1 = new GlassToggle(document.getElementById('t1'), { checked: true });
 window.toggle = new GlassToggle(document.getElementById('t2'), { ...(q.has('to') ? JSON.parse(q.get('to')) : {}), glass: q.has('tg') ? JSON.parse(q.get('tg')) : {} });
 window.seg = new GlassSegmented(document.getElementById('seg'), { items: ['One', 'Two', 'Three'], index: 1, ...(q.has('so') ? JSON.parse(q.get('so')) : {}), glass: q.has('sg') ? JSON.parse(q.get('sg')) : {} });
 window.slider = new GlassSlider(document.getElementById('s'), { value: +(q.get('v') ?? 0.4), glass: q.has('kg') ? JSON.parse(q.get('kg')) : {} });

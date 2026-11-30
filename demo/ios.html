@@ -45,6 +45,15 @@
 <figure><img src="../docs/img/gallery/sheet-dark-cmp.jpg" loading="lazy"><figcaption>Sheet, dark, medium detent: iOS, browser before the dark-mode fixes, browser now.</figcaption></figure>
 <figure><img src="../docs/img/gallery/sheet-dark-lift-cmp.jpg" loading="lazy"><figcaption>Sheet, dark, lifted by a drag: same order.</figcaption></figure>
 <figure><img src="../docs/img/research/toggle-press.jpg" loading="lazy"><figcaption>Toggle press: iOS above, browser below.</figcaption></figure>
+<h2>Lens motion, iOS vs browser</h2>
+<p>The finger path logged by the iOS app is replayed in Chrome with the mouse, and the lens (knob or selection pill) is read on every frame on both sides: horizontal offset, width and height. Red is iOS 27, dashed blue is the browser. Curves are aligned at the frame the lens starts to grow. The browser run shown is the median of three; replays jitter by a few points from run to run.</p>
+<div class="grid">
+<figure><img src="../docs/img/gallery/jelly/tg-r-fast.svg" loading="lazy"><figcaption>Toggle: knob dragged off fast</figcaption></figure>
+<figure><img src="../docs/img/gallery/jelly/tg-hold.svg" loading="lazy"><figcaption>Toggle: press and hold</figcaption></figure>
+<figure><img src="../docs/img/gallery/jelly/sl-s50.svg" loading="lazy"><figcaption>Slider: slow 50 pt drag</figcaption></figure>
+<figure><img src="../docs/img/gallery/jelly/sl-r-50.svg" loading="lazy"><figcaption>Slider: quick 50 pt drag</figcaption></figure>
+<figure><img src="../docs/img/gallery/jelly/tb-tap.svg" loading="lazy"><figcaption>Tab bar: tap two tabs away</figcaption></figure>
+</div>
 <script>
 const S = [{"id": "buttons", "name": "Buttons", "desc": "Glass buttons: Clear, Regular, tinted, sizes.", "mae": [0.19, 0.18]}, {"id": "controls", "name": "Controls", "desc": "Slider, toggle, segmented control.", "mae": [0.33, 0.28]}, {"id": "tabbar", "name": "Tab bar", "desc": "Tab bar with selected lens.", "mae": [0.23, 0.22]}, {"id": "navbar", "name": "Nav bar", "desc": "Navigation bar buttons.", "mae": [0.11, 0.07]}, {"id": "menu", "name": "Menu", "desc": "Button that opens a glass menu.", "mae": [0.12, 0.11]}, {"id": "sheet", "name": "Sheet", "desc": "Sheet with grabber, medium detent.", "mae": [0.77, 0.56]}, {"id": "cc", "name": "Control Center", "desc": "Action bar, brightness and volume.", "mae": [1.11, 1.06]}, {"id": "search", "name": "Search field", "desc": "Bottom search field (crop: the native screen also has a plain list above it, not part of the demo).", "mae": [1.13, 0.93], "crop": true}, {"id": "text", "name": "Glass over text", "desc": "Shapes over black text.", "mae": [8.12, 8.83]}, {"id": "merge", "name": "Merge", "desc": "GlassEffectContainer: drops joining.", "mae": [2.0, 5.27]}];
 let d = 0, mode = 'img';

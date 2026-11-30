@@ -373,25 +373,26 @@ export class GlassSlider {
     this.layer = new RectLayer();
     this.knob.g.options.overlay = { layer: this.layer, rect: () => { const r = node.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; } };
     this.value = this.o.value;
-    // iOS 27 (t-sl-slop, t-sl-throw*): only a touch on the knob grabs it; the knob stays put until the finger is
-    // ~10 pt away, then the value moves by dx / trackWidth, so the knob (travel W - 37) trails at ~0.9x the finger.
-    let x0 = 0, r0 = 0, live = false, held = false;
+    // iOS 27 (t-sl-slop, t-sl-s*, t-sl-r-50): only a touch on the knob grabs it; the knob stays put until the finger is
+    // ~10 pt away, then every touch sample moves the value by its own dx / trackWidth, from the sample before the
+    // one that crossed the slop (slow drags lose ~10 pt, a fast first sample loses nothing). The knob (travel W - 37)
+    // trails at ~0.9x the finger.
+    let x0 = 0, xp = 0, r0 = 0, live = false, held = false;
     const SLOP = 10;
     drag(node, {
       down: (e) => {
         held = Math.abs(this._ratioAt(e.clientX) - this._ratio()) * (node.clientWidth - 37) < 57.33 / 2;
         if (!held) return;
-        x0 = e.clientX; r0 = this._ratio(); live = false;
+        x0 = xp = e.clientX; r0 = this._ratio(); live = false;
         this.knob.on(true);
         this.knob.j.track(e.clientX, e.clientY);
       },
       move: (e) => {
         if (!held) return;
         this.knob.j.track(e.clientX, e.clientY);
-        const d = e.clientX - x0;
-        if (!live && Math.abs(d) < SLOP) return;
-        live = true;
-        const r = r0 + (d - Math.sign(d) * SLOP) / Math.max(node.clientWidth, 1);
+        if (!live && Math.abs(e.clientX - x0) < SLOP) { xp = e.clientX; return; }
+        if (!live) { x0 = xp; live = true; }
+        const r = r0 + (e.clientX - x0) / Math.max(node.clientWidth, 1);
         // Past an end the held lens leans toward the finger, saturating at ~7.3 pt (native travel centre 36.4..366.3 pt).
         const over = (r < 0 ? r : r > 1 ? r - 1 : 0) * (node.clientWidth - 37);
         this._lean = Math.sign(over) * 7.3 * (1 - Math.exp(-Math.abs(over) / 6));
