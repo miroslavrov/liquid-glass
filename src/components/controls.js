@@ -610,7 +610,6 @@ class Selector {
         // iOS 27 (out/stop/tab3.mp4): pressing any item glides the lens to it, and it can be dragged from there
         const i = this._at(e.clientX);
         clearTimeout(this._uh); t0 = performance.now();
-        if (this._dragIn) { this.jelly.o.inertia = this._dragIn; this.jelly.shiftDir = null; }
         dragging = true; moved = false; x0 = e.clientX; hit = i;
         // iOS: the lens reaches a pressed item ~70 ms after touch-down (out/fx/n-press.mp4)
         this.jelly.kyScale = 1;
@@ -627,6 +626,7 @@ class Selector {
         if (!moved && Math.abs(e.clientX - x0) < 4) return;
         moved = true;
         this._tok++;
+        if (this._dragIn) { this.jelly.o.inertia = this._dragIn; this.jelly.shiftDir = null; }
         const n = this.buttons.length - 1, F = o.follow;
         const f = F ? this._f0p + F.gain * (this._float(e.clientX) - this._f0) : this._float(e.clientX);
         if (F) this._follow(clamp(f, 0, n)); else this._place(clamp(f, 0, n));
@@ -707,18 +707,20 @@ class Selector {
     const G = this.o.glide;
     if (this._gl && this._gto === i) return;
     const tok = ++this._tok, om = 2 * Math.PI / G.response, t0 = performance.now() + (G.delay ?? 0) * 1000;
-    this._gl = true; this._gto = i;
+    const was = this._gl; this._gl = true; this._gto = i; this._gtok = tok;
     // iOS keeps the squashed lens shifted forward (+4-6 pt past the tab) until the strain recovers; the shift must not flip
     // with the overshoot's small return velocity (that jumped the lens 7.6 pt)
     if (this.o.glideInertia) { this._dragIn ??= this.jelly.o.inertia; this.jelly.o.inertia = this.o.glideInertia; this.jelly.shiftDir = Math.sign(i - this.pos) || null; }
-    let p = this.pos, v = this._gl2v ?? 0, f = 0, last = performance.now();
+    // a new tap mid-glide retargets the running spring (t-tb-int2/int31: velocity kept, same spring)
+    let p = this.pos, v = was ? this._gv ?? 0 : 0, f = 0, last = performance.now();
     const step = (t) => {
-      if (tok !== this._tok || this._dead) { this._gl = false; this.jelly.gx = 1; return; }
+      if (tok !== this._tok || this._dead) { if (this._gtok === tok) { this._gl = false; this.jelly.gx = 1; } return; }
       const dt = Math.min((t - last) / 1000, 0.05); last = t;
       if (t >= t0) for (let h = dt; h > 0; h -= 1 / 480) { const q = Math.min(h, 1 / 480); v += (om * om * (i - p) - 2 * G.damping * om * v) * q; p += v * q; }
       f += (v * w - f) * Math.min(1, dt / G.tau);
       this.jelly.gx = Math.exp(G.stretch * Math.abs(f));
       if (t >= t0 && Math.abs(i - p) < 1e-3 && Math.abs(v) < 1e-2 && Math.abs(f) < 0.5) { this._gl = false; this.jelly.gx = 1; this._place(i); return; }
+      this._gv = v;
       this._place(p);
       requestAnimationFrame(step);
     };
