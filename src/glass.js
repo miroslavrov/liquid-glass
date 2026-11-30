@@ -488,6 +488,8 @@ export function autoInit(root = document) {
 Glass.all = instances;
 
 // iOS 27 glass_background inputs (values read from the GPU in the simulator; see docs/RESEARCH.md)
+// CASDFKeyFillHighlightEffect inputs (Tdkf buffer, vib/probe-k128-d*.txt): every glassEffect shape carries this layer
+const KEY_FILL = [1, 0.1736, 0, 0.75, 8, 0.6157, 11.333, 1];
 function appleUniforms(a) {
   const f = (v, n) => (v ?? []).concat(new Array(n).fill(0)).slice(0, n);
   return [
@@ -504,6 +506,6 @@ function appleUniforms(a) {
     (a.shadowOpacity ?? 0) * (a.shadowFaceOpacity ?? 0), 1 / (a.shadowRadius ?? 24), f(a.shadowOffset, 2)[1], a.faceOpacity ?? 1,
     ...f(a.blurFill, 4),
     a.texel ?? 8 / 3, a.ovalization ?? 0.5, a.clamp ?? 1, 1,
-    ...f(a.keyFill, 8),
+    ...f(a.keyFill ?? KEY_FILL, 8),
   ];
 }
