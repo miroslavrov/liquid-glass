@@ -616,7 +616,7 @@ class Selector {
         clearTimeout(this._uh); t0 = performance.now();
         dragging = true; moved = false; x0 = e.clientX; hit = i;
         this._tapTo = null;
-        if (o.tapGlide && i !== Math.round(this.pos)) { this._tapTo = i; return; }
+        if (o.tapGlide && i !== (this._gl ? this._gto : Math.round(this.pos))) { this._tapTo = i; return; }
         this._keepLift();
         // iOS: the lens reaches a pressed item ~70 ms after touch-down (out/fx/n-press.mp4)
         this.jelly.kyScale = 1;
