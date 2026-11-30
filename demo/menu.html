@@ -22,7 +22,7 @@ const dark = q.get('dark') === '1';
 if (dark) document.body.classList.add('lg-dark');
 const I = (d, w = 20) => `<svg width="${w}" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`;
 // 1 unit = 1 pt around the row's icon centre; outlines traced from reference/shots/menu-open-d0.png (SF doc.on.doc,
-// plus.square.on.square, pencil): stroke 1.33 pt, authored to the native ink boxes, not Apple vectors
+// plus.square.on.square, pencil, trash): stroke 1.33 pt, authored to the native ink boxes, not Apple vectors
 const J = d => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`;
 const over = q.has('p') ? JSON.parse(q.get('p')) : {};
 window.menu = new GlassMenu(document.getElementById('m'), {
@@ -41,7 +41,7 @@ window.menu = new GlassMenu(document.getElementById('m'), {
     { label: 'Duplicate', icon: J('<path d="M7.96 16.97h-1.5a2.5 2.5 0 0 1-2.5-2.5V7.13a2.5 2.5 0 0 1 2.5-2.5h7.34a2.5 2.5 0 0 1 2.5 2.5V8.5"/><rect x="7.96" y="8.5" width="12.34" height="12.13" rx="2.5"/><path d="M14.13 11.37v6.4M10.93 14.57h6.4"/>') },
     { label: 'Rename', icon: J('<path d="M5.3 19.3l1.11-2.28 8.7-7.7 1.18 1.36-8.7 7.7z" fill="currentColor" stroke-width=".3"/><path d="M16.9 8.9l1.2-1.3" stroke-width="1.9"/>') },
     '-',
-    { label: 'Delete', role: 'destructive', icon: I('<path d="M3.5 5h13M8 5V3h4v2M5 5l1 12.5h8L15 5M8.5 8v7M11.5 8v7"/>') },
+    { label: 'Delete', role: 'destructive', icon: J('<path d="M4.47 7.3h14.67M8.67 7.3V5.3a2 2 0 0 1 2-2h4.13a2 2 0 0 1 2 2v2M6.15 7.3L7 18.8a2 2 0 0 0 2 1.83h5.62a2 2 0 0 0 2-1.83l.85-11.5"/><path d="M9 9.6v7.4M11.8 9.6v7.4M14.6 9.6v7.4" stroke-width="1.2"/>') },
   ],
 });
 if (q.get('open') === '1') menu.open({ immediate: true });
