@@ -93,6 +93,7 @@ const springStep = (t, resp, z, v0) => {
 const springImpulse = (t, resp, z) => { if (t <= 0) return 0; const w = (2 * Math.PI) / resp, wd = w * Math.sqrt(1 - z * z); return (Math.exp(-z * w * t) * Math.sin(wd * t)) / wd; };
 const IOS_RADIUS = 32;
 const MORPH_LEAD = 0.03;
+const CLOSE_REAL = 0.042;
 // the row cross-fades start this far into the shape spring's time (same capture: shape rms 1.3 pt at this offset)
 const ROWS_AT = 0.034;
 // QuartzCore SDF bounds: a continuous corner turns circular along an axis as its half side drops below 1.528665 r
@@ -416,7 +417,10 @@ export class GlassMenu {
   _applyIosClose() {
     const p = this.panel, T = Math.max(0, this._t);
     const m = iosMenuClose(T, this._close.A, this._close.B, this._b, { handoff: this.o.closeHandoff }), a = m.panel, q = m.pivot;
-    this._closeP = m.p;
+    // close-sync.txt: the rows stay sharp on top for the morph's first two frames (gone at +33 ms, when the
+    // LensingLayer blur switches), then only the copy under the frosted glass is left
+    const real = T < CLOSE_REAL;
+    this._closeP = real ? 0 : m.p;
     const l = Math.min(a.cx - a.hw, q.cx - q.hw), t = Math.min(a.cy - a.hh, q.cy - q.hh);
     const r = Math.max(a.cx + a.hw, q.cx + q.hw), btm = Math.max(a.cy + a.hh, q.cy + q.hh);
     Object.assign(p.style, { visibility: '', left: l + 'px', top: t + 'px', width: r - l + 'px', height: btm - t + 'px' });
@@ -432,15 +436,16 @@ export class GlassMenu {
     // the rows stay at their settled place, clipped to the panel element, and fade as 1 - p (the morph's opacity pair)
     const e = { left: a.cx - a.hw, top: a.cy - a.hh };
     Object.assign(this.clip.style, { inset: 'auto', left: e.left - l + 'px', top: e.top - t + 'px', width: 2 * a.hw + 'px', height: 2 * a.hh + 'px', borderRadius: a.radius + 'px' });
-    this.inner.style.transform = `translate(${this._to.left - e.left}px,${this._to.top - e.top}px)`;
+    // close-sync.txt: the list view's transform layer has the panel element's frame, so the rows ride on it (scale s)
+    Object.assign(this.inner.style, { transformOrigin: '0 0', transform: `scale(${a.s})` });
     // close: only the morph layer's copy of the rows is left, under the glass, so they read frosted, then fade (1 - p)
-    const ro = Math.max(0, 1 - m.p);
+    const ro = real ? 0 : Math.max(0, 1 - m.p);
     this.glass.options.overlay = ro > 0.002 ? { layer: this.layer, rect: this._overlay.rect, opacity: ro } : null;
-    this.inner.style.opacity = 0;
+    this.inner.style.opacity = real ? 1 : 0;
     this.inner.style.filter = '';
     // the pivot is the button's glass; its label comes back on the same pair (p)
     // synced close video: the label starts at the button's top edge and comes down to its place with p
-    this._label(Math.min(1, Math.max(0, m.p)), -(1 - m.p) * (this._b.bottom - this._b.top) / 2);
+    this._label(real ? 0 : Math.min(1, Math.max(0, m.p)), -(1 - m.p) * (this._b.bottom - this._b.top) / 2);
     if (!m.done) return false;
     this._close = null;
     for (const k in this.s) this.s[k].set(this.s[k].target);
@@ -449,7 +454,7 @@ export class GlassMenu {
     p.style.visibility = 'hidden';
     this._label(null);
     this.el.style.visibility = '';
-    this.inner.style.opacity = '';
+    Object.assign(this.inner.style, { opacity: '', transform: '', transformOrigin: '' });
     this.glass.options.overlay = null;
     return true;
   }
