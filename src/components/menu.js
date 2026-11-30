@@ -184,7 +184,9 @@ export class GlassMenu {
 
   _rects() {
     const n = this.el;
-    const b = { left: n.offsetLeft, top: n.offsetTop, right: n.offsetLeft + n.offsetWidth, bottom: n.offsetTop + n.offsetHeight };
+    // fractional layout box (offsetLeft/Top round 23.3 -> 23), relative to the offset parent like offsetLeft
+    const r = n.getBoundingClientRect(), o = n.offsetParent?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    const b = { left: r.left - o.left, top: r.top - o.top, right: r.right - o.left, bottom: r.bottom - o.top };
     const w = this.inner.offsetWidth, h = this.inner.offsetHeight;
     const x = b.left + (this.o.dx ?? -1.6), y = b.top + (this.o.dy ?? -1.4);
     return { b, t: { left: x, top: y, right: x + w, bottom: y + h } };
@@ -213,6 +215,12 @@ export class GlassMenu {
       const w = t.right - t.left, h = t.bottom - t.top;
       Object.assign(t, { left: this._pb.left, top: this._pb.top, right: this._pb.left + w, bottom: this._pb.top + h });
       for (const k of ['left', 'top', 'right', 'bottom']) this.s[k].target = t[k];
+    }
+    else if (immediate && this.o.morph !== 'fitted') {
+      // no press: the same rule with the button at rest (iOS tap capture menu-open-tap-d*.png, panel TL within 0.4 pt)
+      const w = t.right - t.left, h = t.bottom - t.top;
+      Object.assign(t, { left: b.left, top: b.top, right: b.left + w, bottom: b.top + h });
+      for (const k of ['left', 'top', 'right', 'bottom']) this.s[k] = new Spring(t[k], OPEN[k]);
     }
     this._t = immediate ? 1 : -OPEN_DELAY;
     this._kick = OPEN;
