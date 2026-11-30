@@ -18,7 +18,7 @@ import { Spring, springFromResponse } from '../core/spring.js';
 // -0.228 / -0.228 / -0.220 light, +0.275 / +0.275 / +0.286 dark; secondary text -0.4 light, +0.3 dark. A positive bias is a
 // plus-lighter layer; a negative one is added to the inverted glass between two white difference layers.
 const CSS = `
-.lg-sheet{position:fixed;z-index:20;box-sizing:border-box;touch-action:none;user-select:none;font:400 17px/1.3 -apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;color:#000}
+.lg-sheet{position:fixed;z-index:20;box-sizing:border-box;touch-action:none;user-select:none;font:400 17px/1.193 -apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;color:#000}
 .lg-sheet-grab{position:absolute;left:50%;top:6px;width:60px;height:4px;margin-left:-30px;border-radius:2px;overflow:hidden;cursor:grab}
 .lg-sheet-grab>*{position:absolute;inset:0}
 .lg-sheet-grab>i,.lg-secondary>i{position:absolute;inset:0;background:#fff;mix-blend-mode:difference;pointer-events:none}
