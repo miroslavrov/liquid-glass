@@ -617,6 +617,7 @@ class Selector {
         dragging = true; moved = false; x0 = e.clientX; hit = i;
         this._tapTo = null;
         if (o.tapGlide && i !== Math.round(this.pos)) { this._tapTo = i; return; }
+        this._keepLift();
         // iOS: the lens reaches a pressed item ~70 ms after touch-down (out/fx/n-press.mp4)
         this.jelly.kyScale = 1;
         if (i !== Math.round(this.pos)) this._go(i, 75);
@@ -631,7 +632,7 @@ class Selector {
         if (!dragging) return;
         if (!moved && Math.abs(e.clientX - x0) < 4) return;
         moved = true;
-        if (this._tapTo != null) { const j = this._tapTo; this._tapTo = null; this._press(true); this._go(j, 75); }
+        if (this._tapTo != null) { const j = this._tapTo; this._tapTo = null; this._keepLift(); this._press(true); this._go(j, 75); }
         this._tok++;
         if (this._dragIn) { this.jelly.o.inertia = this._dragIn; this.jelly.shiftDir = null; }
         const n = this.buttons.length - 1, F = o.follow;
@@ -656,7 +657,7 @@ class Selector {
   }
   _press() {}
   destroy() {
-    clearTimeout(this._uh);
+    clearTimeout(this._uh); clearTimeout(this._dropT);
     this.pg.options.overlay?.layer.destroy?.();
     teardown(this, { glasses: [this.pg, this.bar], jellies: [this.jelly, this.barJelly], nodes: [...this.buttons, this.pill, this.row], classes: [this._cls] });
   }
@@ -735,16 +736,20 @@ class Selector {
     requestAnimationFrame(step);
   }
   // o.tapGlide (iOS 27 t-sg-tq1..4, deterministic for any hold): a tap on another segment does nothing until touch-up, then
-  // the pill lifts on its press spring, glides there and drops again tapGlide.lift s later, strained by its own motion
+  // the pill lifts on its press spring, glides there and drops again tapGlide.lift s later, strained by its own motion.
+  // A tap that retargets the glide while that lift is still held only retargets it: the drop keeps the first tap's
+  // schedule (t-sg-rv40/80: no re-lift, h falls at E1 + ~.23 s); once the drop has begun the next glide lifts again (rv150+)
   _tapGlide(i) {
     const T = this.o.tapGlide, w = (this.el.clientWidth - this._pad * 2) / this.buttons.length;
     clearTimeout(this._uh);
     this._uh = setTimeout(() => {
-      this._press(true);
+      const held = this._dropT != null;
+      if (!held) this._press(true);
       this._glide(i, w, { ...T, delay: 0 });
-      this._uh = setTimeout(() => { this.jelly.release(); this._press(false); }, T.lift * 1000);
+      if (!held) this._dropT = setTimeout(() => { this._dropT = null; this.jelly.release(); this._press(false); }, T.lift * 1000);
     }, T.delay * 1000);
   }
+  _keepLift() { clearTimeout(this._dropT); this._dropT = null; }
   // o.settle: released mid-follow, the lens keeps the follow spring's position and velocity and springs to segment i
   _settle(i) {
     const S = this.o.settle, tok = ++this._tok, om = 2 * Math.PI / S.response;
