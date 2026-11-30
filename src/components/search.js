@@ -9,7 +9,7 @@ import { Spring, springFromResponse } from '../core/spring.js';
 // (x1.2) to 48 about its centre. Both follow one spring: response 0.248 s, damping 0.92, delay 13 ms
 // (rms 0.27 pt). Blur reverses it.
 const CSS = `
-.lg-search{position:absolute;box-sizing:border-box;height:48px;display:flex;align-items:center;gap:8px;padding:0 16px;font:400 17px/1 -apple-system,system-ui,sans-serif;color:#000;cursor:text;user-select:none}
+.lg-search{position:absolute;box-sizing:border-box;height:48px;display:flex;align-items:center;gap:8px;padding:0 16px 0 12px;font:400 17px/1 -apple-system,system-ui,sans-serif;color:#000;cursor:text;user-select:none}
 .lg-search input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;color:inherit;padding:0}
 .lg-search input::placeholder{color:transparent}
 .lg-search-in{flex:1;min-width:0;height:100%;position:relative;display:flex;align-items:center}
@@ -25,7 +25,8 @@ const CSS = `
 .lg-search.lg-focus + .lg-search-x{pointer-events:auto}
 .lg-dark .lg-search, .lg-dark .lg-search-x{color:#fff}
 `;
-const MAG = '<svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="7" cy="7" r="5.5"/><path d="M11.2 11.2 15.5 15.5"/></svg>';
+// SF magnifyingglass as dumped (layer 20.67 x 19.33 at 12 pt from the field edge): ring r 5.6 / 1.85 pt, thicker 2.6 pt handle
+const MAG = '<svg width="20.67" height="19.33" viewBox="0 0 20.67 19.33" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="8.5" cy="8" r="5.6" stroke-width="1.85"/><path d="M12.26 12.15 16.1 16.4" stroke-width="2.6"/></svg>';
 const X = '<svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 3 17 17M17 3 3 17"/></svg>';
 let styled = false;
 function style() {
