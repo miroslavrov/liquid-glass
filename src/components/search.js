@@ -39,17 +39,18 @@ const FOCUS = { response: 0.248, damping: 0.92, delay: 0.013 };
 
 // glass_background inputs of the iOS 27 search field, read from the GPU in the simulator (light and dark).
 // The field is clear refraction (blur alpha 0); its colour matrices are the same as the menu's.
-// The source texel (2/3 pt) is not read from the GPU: it is the best of 1/3..8/3 against the native frame.
+// The source is sampled at device pixels (1/3 pt) and blur radii are doubled (12 -> 24, 19.2 -> 38.4) so the physical blur
+// stays the 2/3-pt-texel fit. Calibrated against the static field and button frames, not read from the GPU.
 export function appleSearch(dark) {
   return {
     preBlur: 0, innerAmount: -24, innerHeight: 12, outerAmount: 16, outerHeight: 16, refractionBand: [-1, 0], refractionOpacity: 0.6,
-    blurRadius: 12, blurAlpha: [0, 0, -0.5, -0.5], blurDist: [-24, -1, 0, 0],
+    blurRadius: 24, blurAlpha: [0, 0, -0.5, -0.5], blurDist: [-24, -1, 0, 0],
     bleedAmount: 16.8, bleedHeight: 16.8, bleedBlur: 0, bleedOpacity: 0, bleedBand: [1, 0], bleedDarken: dark ? [-1, 1] : [1, 0],
     faceMatrix: dark ? [1.236, -0.2146, -0.02156, 0.125, -0.06378, 1.086, -0.02168, 0.125, -0.06384, -0.2145, 1.278, 0.125] : [0.8633, -0.3262, -0.03284, 0.52, -0.09692, 0.6338, -0.03296, 0.52, -0.09698, -0.3262, 0.9272, 0.52],
     bleedMatrix: dark ? [0.8672, -0.447, -0.04504, 0.125, -0.1328, 0.5532, -0.04514, 0.125, -0.1329, -0.447, 0.9551, 0.125] : [0.9663, -0.7866, -0.07935, 0.8999, -0.2339, 0.4133, -0.07947, 0.8999, -0.2339, -0.7866, 1.12, 0.8999],
-    maxLumaComplement: dark ? 0.4 : 0.06, faceOpacity: 1, blurFill: dark ? [19.2, 0, 0.9, 0.5] : [19.2, 0.9, 0, 0.5],
+    maxLumaComplement: dark ? 0.4 : 0.06, faceOpacity: 1, blurFill: dark ? [38.4, 0, 0.9, 0.5] : [38.4, 0.9, 0, 0.5],
     shadowOpacity: 0.04, shadowFaceOpacity: 0.3, shadowRadius: 4, shadowOffset: [0, -8],
-    ringOffset: [0, -8], ringWidth: 4, ringRadius: 5, ringOpacity: 0.06, clamp: dark ? 1.12868 : 1.03078, texel: 2 / 3,
+    ringOffset: [0, -8], ringWidth: 4, ringRadius: 5, ringOpacity: 0.06, clamp: dark ? 1.12868 : 1.03078, texel: 1 / 3,
     rimDir: [1, 0], rimHeight: 0.5333, rimSpread: dark ? 0.2588 : -0.2756, rimAmount: 0.5, rimOffset: -0.5333, rimBias: -0.3, rimExtension: 1, rimBiasCorrection: 1,
   };
 }

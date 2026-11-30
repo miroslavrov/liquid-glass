@@ -16,7 +16,7 @@ const bg = document.getElementById('bg');
 bg.style.backgroundImage = `url("../reference/${q.get('bg')?.startsWith('probe') ? 'probe/bg' : 'backgrounds'}/${q.get('bg') || 'pattern'}.png")`;
 setBackdrop(bg);
 setTimeout(() => refreshBackdrop(bg), 200);
-if (q.get('dark')) document.body.classList.add('lg-dark');
+if (![null, '0', 'false'].includes(q.get('dark'))) document.body.classList.add('lg-dark');
 // SF Symbols geometry measured on the iOS frame (pt, relative to the 30 pt icon box centre)
 // dx: glyph offset inside its item, pt (iOS rest frame, items at the measured 84.65 pt pitch)
 const svg = (b, dx = 0) => `<svg width="30" height="30" viewBox="${-15 - dx} -16 30 30" style="overflow:visible" fill="currentColor">${b}</svg>`;

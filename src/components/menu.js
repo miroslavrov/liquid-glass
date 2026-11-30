@@ -141,7 +141,7 @@ export class GlassMenu {
     // the button is the measured capsule glass (open9.log, last close frame: inner -25.17, outer 16, blur 12 at 2/3 pt
     // texels, blurAlpha 0,0,-.5,-.5, shadow .04): the search field's material at half the button height
     const dark = o.scheme === 'dark' || !!node.closest('.lg-dark');
-    const cap = o.morph === 'fitted' ? undefined : Object.assign(scaleApple(appleSearch(dark), (node.offsetHeight || 50.33) / 48), { texel: 2 / 3 });
+    const cap = o.morph === 'fitted' ? undefined : Object.assign(scaleApple(appleSearch(dark), (node.offsetHeight || 50.33) / 48), { texel: 1 / 3 });
     this.button = new GlassButton(node, { scheme: o.scheme, ...(cap && { apple: cap }), ...o.button });
     this.isOpen = false;
     const sig = { signal: this._ac.signal };

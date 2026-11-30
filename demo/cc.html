@@ -23,8 +23,8 @@ const bg = document.getElementById('bg');
 bg.style.backgroundImage = `url("../reference/backgrounds/${q.get('bg') || 'pattern'}.png")`;
 setBackdrop(bg);
 setTimeout(() => refreshBackdrop(bg), 200);
-if (q.get('dark')) document.body.classList.add('lg-dark');
-const apple = q.get('regular') ? undefined : appleControlCenter(!!q.get('dark'));
+if (![null, '0', 'false'].includes(q.get('dark'))) document.body.classList.add('lg-dark');
+const apple = q.get('regular') ? undefined : appleControlCenter(![null, '0', 'false'].includes(q.get('dark')));
 // t-cc-btn: 64 -> 80 pt circle, press 0.256 s / 0.64, release 0.389 s / 0.388
 const CC_BTN = { press: { response: 0.2556, damping: 0.6404, v0: -1.12, delay: 0.0301 }, release: { response: 0.3888, damping: 0.3884, v0: 4.43 } };
 window.ccButtons = [...document.querySelectorAll('.cc-b')].map((b) => new GlassButton(b, { variant: 'regular', pressScale: 80 / 64, jelly: CC_BTN, apple }));

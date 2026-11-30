@@ -18,6 +18,6 @@ const bg = document.getElementById('bg');
 bg.style.backgroundImage = `url("../reference/backgrounds/${q.get('bg') || 'pattern'}.png")`;
 setBackdrop(bg);
 setTimeout(() => refreshBackdrop(bg), 200);
-if (q.get('dark')) document.body.classList.add('lg-dark');
+if (![null, '0', 'false'].includes(q.get('dark'))) document.body.classList.add('lg-dark');
 window.sheet = new GlassSheet(document.getElementById('sheet'));
 </script>
