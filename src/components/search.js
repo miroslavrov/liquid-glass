@@ -52,7 +52,7 @@ export function appleSearch(dark) {
     bleedMatrix: dark ? [0.8672, -0.447, -0.04504, 0.125, -0.1328, 0.5532, -0.04514, 0.125, -0.1329, -0.447, 0.9551, 0.125] : [0.9663, -0.7866, -0.07935, 0.8999, -0.2339, 0.4133, -0.07947, 0.8999, -0.2339, -0.7866, 1.12, 0.8999],
     maxLumaComplement: dark ? 0.4 : 0.06, faceOpacity: 1, blurFill: dark ? [38.4, 0, 0.9, 0.5] : [38.4, 0.9, 0, 0.5],
     shadowOpacity: 0.04, shadowFaceOpacity: 0.3, shadowRadius: 4, shadowOffset: [0, -8],
-    ringOffset: [0, -8], ringWidth: 4, ringRadius: 5, ringOpacity: 0.06, clamp: dark ? 1.12868 : 1.03078, texel: 1 / 3,
+    ringOffset: [0, -8], ringWidth: 4, ringRadius: 5, ringOpacity: 0.06, clamp: dark ? 1.12868 : 1.03078, texel: 1 / 3, ovalization: 0,
     rimDir: [1, 0], rimHeight: 0.5333, rimSpread: dark ? 0.2588 : -0.2756, rimAmount: 0.5, rimOffset: -0.5333, rimBias: -0.3, rimExtension: 1, rimBiasCorrection: 1,
   };
 }
