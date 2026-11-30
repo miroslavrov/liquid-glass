@@ -444,13 +444,15 @@ void main() {
       }
       g.rgb = (1.0 + uAp[12].x * rim * (3.0 - 2.0 * g.rgb)) * g.rgb - (1.0 - g.a) * sub;
     }
-    // key light from above + fill light from below (both white, same height/spread), each with a wide diffuse twin
+    // key light from above + fill light from below, each with a wide diffuse twin; the CASDFKeyFillHighlightEffect layer
+    // carries vibrantColorMatrix M (vib/buttons-d*.txt), so its weight blends the glass toward M c + .147 rather than adding white
     if (uAp[20].w > 0.0 && g.a > 0.0 && d < 5.0) {
       float k = apN(p).y, s = -d;
       float w = apKf(s, uAp[19].x, uAp[19].y, uAp[19].z, uAp[19].w, k, kfw) + apKf(s, uAp[19].x, uAp[19].y, uAp[19].z, uAp[19].w, -k, kfw)
         + apKf(s, uAp[20].x, uAp[20].y, uAp[20].z, 1.0, k, kfw) + apKf(s, uAp[20].x, uAp[20].y, uAp[20].z, 1.0, -k, kfw);
-      vec3 lc = pow(clamp(g.rgb / g.a, 0.0, 1.0), vec3(2.2)) + uAp[20].w * w;
-      g.rgb = pow(min(lc, vec3(1.0)), vec3(1.0 / 2.2)) * g.a;
+      vec3 c0 = g.rgb / g.a;
+      vec3 v = mat3(1.12, -0.056, -0.056, -0.189, 0.987, -0.189, -0.019, -0.019, 1.157) * c0 + 0.147;
+      g.rgb = mix(c0, clamp(v, 0.0, 1.0), clamp(uAp[20].w * w, 0.0, 1.0)) * g.a;
     }
     // Press glow (_UIFlexInteraction, jelly/n-s-hold.txt, navh-full-d*.txt): over the glass, under the content.
     // BigGlow: saturation 1.2 + 0.05 on the whole shape (layer-dump matrix). LittleGlow: a mix toward white,
