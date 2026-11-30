@@ -227,7 +227,10 @@ function compose(T, F) {
   return o;
 }
 export function appleButton(h, dark, tint) {
-  const a = Object.assign(scaleApple(appleSearch(dark), h / 48), { texel: 1 / 3 });
+  // GPU logs (inject/pb0, nb0, se1, tb0): only these lengths follow the height (inner -h/2 over h/4, blur_dist -h/2,
+  // edge bleed .35 h); outer 16/16, refraction band, shadow/ring offsets and radii stay at the 48 pt field's values.
+  const k = h / 48, a = appleSearch(dark);
+  Object.assign(a, { innerAmount: a.innerAmount * k, innerHeight: a.innerHeight * k, bleedAmount: a.bleedAmount * k, bleedHeight: a.bleedHeight * k, blurDist: [a.blurDist[0] * k, ...a.blurDist.slice(1)], texel: 1 / 3 });
   const T = tint && tintMatrix(tint, dark);
   if (T) Object.assign(a, { faceMatrix: compose(T, a.faceMatrix), bleedMatrix: compose(T, a.bleedMatrix), clamp: 1.2 });
   return a;
@@ -702,7 +705,7 @@ export class GlassTabBar extends Selector {
     // iOS 27 GPU (research inject/tb0.log, tb1.log): the 360 x 62 bar is glass_background_sdf_cr_lpf with the button/search inputs
     // scaled by h / 48 (inner -31 / 15.5, bleed 21.7, blur_dist -31) except outer refraction, which stays 16 / 16.
     const barAp = o.apple === false ? undefined : Object.assign(appleButton(node.offsetHeight || 62, o.scheme === 'dark'), { outerAmount: 16, outerHeight: 16 });
-    this.bar = new Glass(node, { scheme: o.scheme ?? 'light', variant: 'small', radius: 'capsule', overflow: 20, lens: { aMax: 23, aK: 1, b0: 18.5, bK: 0, bMax: 18.5, bottom: 0 }, sharp: [20, 2, 0.5, 0.13, 0.13], glow: 0, lift: 11, ...(o.scheme === 'dark' ? { toneSat: 1.25 } : {}), ...(barAp && { apple: barAp }), ...o.barGlass });
+    this.bar = new Glass(node, { scheme: o.scheme ?? 'light', variant: 'small', radius: 'capsule', overflow: 20, glow: 0, lift: 11, ...(barAp ? { apple: barAp } : { lens: { aMax: 23, aK: 1, b0: 18.5, bK: 0, bMax: 18.5, bottom: 0 }, sharp: [20, 2, 0.5, 0.13, 0.13], ...(o.scheme === 'dark' ? { toneSat: 1.25 } : {}) }), ...o.barGlass });
     // out/stop/tab2+tab3.mp4: while the lens is held the bar grows x1.042 about its centre with its items
     // (Browse-Search 506.6 -> 527.6 px), follows a finger outside it by ~3 pt and springs back on release.
     this.barJelly = new Jelly(this.bar, { content: true, pullMax: 6, pullShift: 1, pullStretch: 0.5 });
