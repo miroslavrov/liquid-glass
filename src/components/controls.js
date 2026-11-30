@@ -215,6 +215,8 @@ function lensLayer(kn, rects, kx, ky) {
 const BTN_PRESS = { response: 0.2787, damping: 0.642, delay: 0.028, v0: 0 };
 // Release on the same captures: rms .041, ~27% undershoot (-4.3 pt whatever the width).
 const BTN_RELEASE = { response: 0.404, damping: 0.3861, delay: 0.0102, v0: 0 };
+// iOS 27 short taps (t-b-rep0/rep15, t-b-tq70/tq140): the press keeps growing until 80 ms after touch-down
+const BTN_MIN_HOLD = 80;
 
 // Buttons read from the GPU (inject/pb0.log, pb1.log): the glass_background inputs of Glass, Prominent and circle
 // buttons are the search field's, lengths scaled by height / 48. Prominent adds a vibrantColorMatrix layer over the
@@ -299,14 +301,15 @@ export class GlassButton {
       pullMax: 1e9, pullExp: 1.4, pullGain: [1.414 * bw / 82, bh / 50.33],
       pullShift: 0.002165, pullStretch: 0.00362, pullCross: 0.99, ...o.jelly
     });
-    let sx = 0, sy = 0, item = null;
+    let sx = 0, sy = 0, item = null, t0 = 0, lift = 0;
+    this._lift = () => clearTimeout(lift);
     // Bar items (jelly/n-s-hold.txt, n-l-hold.txt): the glyph under the finger drops to opacity 0.2 at touch-down
     // and returns on release along a 0.473 s / 0.947 spring (rms 0.008); its neighbour and standalone buttons keep 1.
     const fade = o.itemFade;
     const items = () => [...node.children].filter((c) => ![...c.classList].some((k) => k.startsWith('lg-')) && c.tagName !== 'CANVAS');
     drag(node, {
       down: (e) => {
-        sx = e.clientX; sy = e.clientY;
+        sx = e.clientX; sy = e.clientY; t0 = performance.now(); clearTimeout(lift);
         if (fade != null) {
           const d = (c) => { const r = c.getBoundingClientRect(); return Math.abs(e.clientX - (r.left + r.width / 2)); };
           item = items().sort((a, b) => d(a) - d(b))[0] || null;
@@ -325,13 +328,16 @@ export class GlassButton {
         this.jelly.pull(e.clientX - sx, e.clientY - sy);
       },
       up: () => {
-        node.classList.remove('lg-held'); this.jelly.release(); this.jelly.press(1);
+        node.classList.remove('lg-held');
+        const drop = () => { this.jelly.release(); this.jelly.press(1); };
+        const w = BTN_MIN_HOLD - (performance.now() - t0);
+        if (w > 0) lift = setTimeout(drop, w); else drop();
         if (item) fadeBack(item, fade);
         item = null;
       },
     }, this._ac.signal);
   }
-  destroy() { teardown(this, { glasses: [this.glass], jellies: [this.jelly], classes: ['lg-btn', 'lg-prominent', 'lg-held'] }); }
+  destroy() { this._lift(); teardown(this, { glasses: [this.glass], jellies: [this.jelly], classes: ['lg-btn', 'lg-prominent', 'lg-held'] }); }
 }
 
 export class GlassSlider {
