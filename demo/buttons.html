@@ -38,6 +38,17 @@ window.buttons = [
   new GlassButton(document.getElementById('b2'), { scheme, tint: '#0088ff', ...over.btn }),
   new GlassButton(document.getElementById('b3'), { scheme, ...over.btn }),
 ];
+// ?hold=i&hx=&hy=: press button i at (hx, hy) pt from its top-left (native TOUCH: Glass 65,178, Prominent 83,253, circle 53,331)
+if (q.has('hold')) setTimeout(() => {
+  const n = window.buttons[+q.get('hold')].el, r = n.getBoundingClientRect();
+  const x = r.left + (+q.get('hx') || r.width / 2), y = r.top + (+q.get('hy') || r.height / 2);
+  n.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, pointerId: 1, isPrimary: true, bubbles: true, button: 0, buttons: 1 }));
+}, 500);
+if (q.has('hold')) setTimeout(() => {
+  const j = window.buttons[+q.get('hold')].jelly;
+  for (const k of ['scale', 'sx', 'sy', 'x', 'y', 'glow']) j[k]?.set?.(j[k].target);
+  j.kick();
+}, 1500);
 const a = new Glass(document.getElementById('p1'), { variant: 'regular', radius: 'capsule', scheme, ...over.ic });
 const b = new Glass(document.getElementById('p2'), { variant: 'regular', radius: 'capsule', scheme, ...over.ic });
 new GlassGroup({ spacing: 20 }).add(a, b);

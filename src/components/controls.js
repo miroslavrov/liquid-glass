@@ -17,7 +17,6 @@ const CSS = `
 .lg-dark .lg-level-icon>span:first-child{color:rgb(126,126,126)}
 .lg-dark .lg-level-icon>span+span{color:rgb(142,142,147)}
 /* btn.mp4: a held .glass button's label turns grey (~rgb 92 at .82 over the glass) within ~0.1 s */
-.lg-btn.lg-held{color:rgba(92,92,92,.82)}
 .lg-dark .lg-btn.lg-held{color:#fff}
 .lg-slider{position:relative;height:40px;touch-action:none;user-select:none;cursor:pointer}
 .lg-slider .lg-track{position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:rgba(0,0,0,.1);overflow:hidden}
