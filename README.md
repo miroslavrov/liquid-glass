@@ -58,6 +58,8 @@ Controlled or uncontrolled (pass the callbacks from a client component):
 | `GlassButton` | `tint`, `scheme`, `glass`, all `<button>` props |
 | `GlassSlider` | `value` / `defaultValue`, `min`, `max`, `step`, `onChange(value)` |
 | `GlassToggle` | `checked` / `defaultChecked`, `onChange(checked)` |
+| `GlassStepper` | `value` / `defaultValue`, `min`, `max`, `step`, `onChange(value)` |
+| `GlassProgress` | `value` (0–1) |
 | `GlassSegmented`, `GlassTabBar` | `items`, `index` / `defaultIndex`, `onChange(index)` |
 
 Hooks: `useGlass(ref, options)` returns the `Glass` instance, `useGlassBackdrop(ref, { content })`.

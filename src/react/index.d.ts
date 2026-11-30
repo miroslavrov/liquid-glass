@@ -44,6 +44,14 @@ export interface GlassToggleProps extends Div {
 }
 export const GlassToggle: ForwardRefExoticComponent<GlassToggleProps & RefAttributes<HTMLDivElement>>;
 
+export interface GlassStepperProps extends Div {
+  value?: number; defaultValue?: number; min?: number; max?: number; step?: number; onChange?: (value: number) => void;
+}
+export const GlassStepper: ForwardRefExoticComponent<GlassStepperProps & RefAttributes<HTMLDivElement>>;
+
+export interface GlassProgressProps extends Div { value?: number }
+export const GlassProgress: ForwardRefExoticComponent<GlassProgressProps & RefAttributes<HTMLDivElement>>;
+
 export interface GlassSelectorProps extends Div {
   items: SelectorItem[]; index?: number; defaultIndex?: number; onChange?: (index: number) => void; scheme?: Scheme; glass?: GlassOptions;
 }

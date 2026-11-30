@@ -97,6 +97,16 @@ export class GlassTabBar {
   destroy(): void;
 }
 
+export class GlassStepper {
+  constructor(el: HTMLElement, options?: { value?: number; min?: number; max?: number; step?: number; onChange?: (value: number) => void });
+  value: number; set(value: number): void; destroy(): void;
+}
+
+export class GlassProgress {
+  constructor(el: HTMLElement, options?: { value?: number });
+  value: number; set(value: number): void; destroy(): void;
+}
+
 export class Spring { constructor(value: number, params?: object); value: number; target: number }
 export function springFromResponse(response: number, damping: number): { stiffness: number; damping: number };
 export function squirclePath(w: number, h: number, r: number, smoothing?: number): string;

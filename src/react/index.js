@@ -107,6 +107,20 @@ export const GlassToggle = forwardRef(function GlassToggle({ checked, defaultChe
   return createElement('div', { ...rest, ref: useMergedRef(ref, fwd) });
 });
 
+export const GlassStepper = forwardRef(function GlassStepper({ value, defaultValue = 0, min, max, step, onChange, ...rest }, fwd) {
+  const ref = useRef(null);
+  const ctl = useControl(core.GlassStepper, ref, { value: value ?? defaultValue, onChange, ...defined({ min, max, step }) }, [min, max, step]);
+  useIsoLayoutEffect(() => { if (ctl && value !== undefined && ctl.value !== value) ctl.set(value); }, [ctl, value]);
+  return createElement('div', { role: 'group', ...rest, ref: useMergedRef(ref, fwd) });
+});
+
+export const GlassProgress = forwardRef(function GlassProgress({ value = 0, ...rest }, fwd) {
+  const ref = useRef(null);
+  const ctl = useControl(core.GlassProgress, ref, { value }, []);
+  useIsoLayoutEffect(() => { if (ctl && ctl.value !== value) ctl.set(value); }, [ctl, value]);
+  return createElement('div', { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 1, 'aria-valuenow': value, ...rest, ref: useMergedRef(ref, fwd) });
+});
+
 function selector(Ctor, name) {
   const C = forwardRef(function Selector({ items, index, defaultIndex = 0, onChange, scheme, glass, ...rest }, fwd) {
     const ref = useRef(null);
