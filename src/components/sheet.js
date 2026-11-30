@@ -24,7 +24,7 @@ const CSS = `
 .lg-sheet-grab>i,.lg-secondary>i{position:absolute;inset:0;background:#fff;mix-blend-mode:difference;pointer-events:none}
 .lg-sheet-grab>b{background:rgb(58,58,56);mix-blend-mode:plus-lighter}
 .lg-secondary{position:relative}
-.lg-secondary>b{position:relative;font-weight:inherit;color:rgb(102,102,102);mix-blend-mode:plus-lighter}
+.lg-secondary>b{position:relative;display:inline-block;font-weight:inherit;color:rgb(102,102,102);mix-blend-mode:plus-lighter}
 .lg-sheet.lg-opaque{background:#fff}
 .lg-sheet-dim{position:fixed;inset:0;z-index:19;background:#000;pointer-events:none}
 .lg-dark .lg-sheet{color:#fff}
@@ -88,6 +88,11 @@ export class GlassSheet {
       b.append(...el.childNodes);
       el.append(document.createElement('i'), b, document.createElement('i'));
     }
+    // text blocks to place at sub-pixel positions: a transform on anything holding blend layers would isolate them
+    const own = (e) => [...e.childNodes].some((c) => c.nodeType === 3 && c.data.trim());
+    this._text = [...node.querySelectorAll('.lg-secondary>b'), ...this._content.flatMap((c) => [c, ...c.querySelectorAll('*')])
+      .filter((e) => own(e) && !e.closest('.lg-secondary') && !e.querySelector('.lg-secondary') && getComputedStyle(e).display !== 'inline')]
+      .map((el) => ({ el, x: 0, y: 0 }));
     this._dark = !!node.closest('.lg-dark');
     this.dim = Object.assign(document.createElement('div'), { className: 'lg-sheet-dim' });
     node.before(this.dim);
@@ -141,6 +146,14 @@ export class GlassSheet {
     // content scales with the sheet like the native layer; zoom, not a transform, which would isolate the blend layers from the glass
     const k = w / W;
     for (const c of this._content) c.style.zoom = k;
+    // Chrome paints a text run at its layout position rounded to whole css px; iOS moves text continuously as the
+    // sheet grows, so the rounding error goes back in as a (sub-pixel) translate on each text block
+    const at = this._text.map((t) => { const r = t.el.getBoundingClientRect(); return [r.left - t.x * k, r.top - t.y * k]; });
+    this._text.forEach((t, i) => {
+      const [x, y] = at[i];
+      t.x = (x - Math.round(x)) / k; t.y = (y - Math.round(y)) / k;
+      t.el.style.transform = `translate(${t.x}px,${t.y}px)`;
+    });
     Object.assign(this.grab.style, { top: `${6 * k}px`, width: `${60 * k}px`, height: `${4 * k}px`, marginLeft: `${-30 * k}px`, borderRadius: `${2 * k}px` });
     // presence: 1 at .medium and above, fading out as the sheet leaves the screen (authored)
     const a = (this._dark ? DIM.dark : DIM.light) * Math.min(1, Math.max(0, (H - top) / (H - med)));
