@@ -126,6 +126,8 @@ const SLIDER_INERTIA = { k: 0.00412, period: 0.5949, zeta: 0.4672, delay: 0.0899
 // Slider lens lift from the same dumps: 37x24 -> 57.33x37.0, one 11% overshoot at 0.135 s, lands exactly at 0.25 s.
 // iOS 27 layer dumps (tg-r, sg-r): toggle lens 37x24 -> 58x38.33 (resp .270, z .63, v0 17.4, peak +12.4%);
 // segmented pill 114x28 -> 138x44 (resp .288, z .944, v0 9.1, ~16 ms delay, no overshoot). Fit max err < 0.01.
+// Knob follow while dragging (t-tg2-s6/9/12/15, B-start slow drags): gain 1.03, resp .454 z .92, no delay (rms .12 pt).
+const TOGGLE_FOLLOW = { response: 0.454, damping: 0.92, gain: 1.0297 };
 // Knob slide after touch end (t-tg2-tap, from the touch-end frame): resp .28 z 1.12, 16 ms after touch end.
 const TOGGLE_SLIDE = { response: 0.28, damping: 1.12, delay: 0.016 };
 const TOGGLE_PRESS = { response: 0.2703, damping: 0.6284, v0: 17.39, snap: true };
@@ -438,30 +440,25 @@ export class GlassToggle {
     this.layer = new RectLayer();
     this.knob.g.options.overlay = { layer: this.layer, rect: () => { const r = node.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; } };
     this.checked = !!o.checked;
-    let x0 = 0, moved = false, start = false, crossed = false;
+    let x0 = 0, moved = false, start = false;
     drag(node, {
       down: (e) => {
-        this._downT = performance.now(); x0 = e.clientX; moved = false; crossed = false; start = this.checked; this.knob.on(true); this.knob.j.track(e.clientX, e.clientY); },
+        this._downT = performance.now(); x0 = e.clientX; moved = false; this._xd = false; start = this.checked; this.knob.on(true); this.knob.j.track(e.clientX, e.clientY); },
       move: (e) => {
         this.knob.j.track(e.clientX, e.clientY);
         const dx = e.clientX - x0;
         if (Math.abs(dx) > 4) moved = true;
-        if (!moved) return;
-        // iOS 27 (t-tg*-*): the knob moves 0.77x the finger; past an end it rubber-bands 9.8 (1 - e^(-o/28)) pt,
-        // o = finger travel beyond the end (r-slow/over/l-over: +7.5 at 40, +9.6 at 95, -7.9 at -47).
-        const p = (start ? 1 : 0) + dx * 0.77 / 22;
-        const over = (p < 0 ? p : p > 1 ? p - 1 : 0) * 22 / 0.77;
-        this._lean = Math.sign(over) * 9.8 * (1 - Math.exp(-Math.abs(over) / 28));
-        if ((p > 0.5) !== start) crossed = true;
-        this._st = (this._st || 0) + 1;
-        this._pos(clamp(p, 0, 1));
+        // iOS 27 t-tg2-s3..s70 (slow drags from touch-down): the knob chases (start ? 22 : 0) + 1.03 dx pt through TOGGLE_FOLLOW
+        // (rms .12 pt); past an end it rubber-bands 9.05 (1 - e^(-o/20.35)) pt, o = target overshoot (s30/45/70/-25, resid < .2 pt)
+        const x = (start ? 22 : 0) + dx * TOGGLE_FOLLOW.gain;
+        const o = x < 0 ? x : x > 22 ? x - 22 : 0;
+        this._follow(clamp(x, 0, 22) + Math.sign(o) * 9.05 * (1 - Math.exp(-Math.abs(o) / 20.35)));
       },
       up: (e) => {
         this.knob.j.release();
-        this._lean = 0;
         // a drag that never carried the knob past the middle is a tap: release flips (t-tg-r-fast, t-tg2-r-half, l-over);
         // once it crossed, the side at release wins (t-tg2-r-back)
-        const p = moved && crossed ? parseFloat(node.dataset.p) > 0.5 : !this.checked;
+        const p = moved && this._xd ? parseFloat(node.dataset.p) > 0.5 : !this.checked;
         this.setChecked(p, true);
         // t-tg2-tap: a 52 ms tap keeps the lens lifted until ~.26 s after touch-down; t-tg2-r6: a long drag drops it at touch end
         setTimeout(() => this._dead || this.knob.on(false), Math.max(0, 262 - (performance.now() - this._downT)));
@@ -484,13 +481,37 @@ export class GlassToggle {
     this.checked = v;
     this.el.setAttribute('aria-checked', v);
     const to = v ? 1 : 0, tok = this._st = (this._st || 0) + 1;
-    if (emit) this._slide(to, tok); else this._pos(to);
+    if (emit) this._slide(to, tok); else { this._lean = 0; this._pos(to); }
     if (emit && was !== v) { this.knob.j.impulse(v ? 900 : -900); this.o.onChange?.(v); }
+  }
+  _follow(tx) {
+    this._tx = tx;
+    if (this._fTok === this._st) return;
+    const tok = this._fTok = this._st = (this._st || 0) + 1, S = TOGGLE_FOLLOW, om = 2 * Math.PI / S.response;
+    let last = null;
+    this._fv = 0;
+    const step = (t) => {
+      if (tok !== this._st || this._dead) return;
+      let x = (parseFloat(this.el.dataset.p) || 0) * 22 + (this._lean || 0);
+      for (let h = last == null ? 0 : Math.min((t - last) / 1000, 0.05); h > 0; h -= 1 / 480) {
+        const q = Math.min(h, 1 / 480);
+        this._fv += (om * om * (this._tx - x) - 2 * S.damping * om * this._fv) * q;
+        x += this._fv * q;
+      }
+      last = t;
+      const p = clamp(x / 22, 0, 1);
+      this._lean = x - p * 22;
+      if ((p > 0.5) !== this.checked) this._xd = true;
+      this._pos(p);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
   // iOS 27 t-tg2-tap: after touch end the knob slides from where it is through a spring (fit rms .11 pt)
   _slide(to, tok) {
     const S = TOGGLE_SLIDE, om = 2 * Math.PI / S.response, t0 = performance.now() + S.delay * 1000;
-    let p = parseFloat(this.el.dataset.p) || 0, v = 0, last = null;
+    let p = (parseFloat(this.el.dataset.p) || 0) + (this._lean || 0) / 22, v = (this._fv || 0) / 22, last = null;
+    this._fv = 0;
     const step = (t) => {
       if (tok !== this._st || this._dead) return;
       if (t >= t0) {
@@ -501,8 +522,10 @@ export class GlassToggle {
         }
         last = t;
       }
-      if (Math.abs(to - p) < 1e-4 && Math.abs(v) < 1e-3) return this._pos(to);
-      this._pos(p);
+      if (Math.abs(to - p) < 1e-4 && Math.abs(v) < 1e-3) { this._lean = 0; return this._pos(to); }
+      const c = clamp(p, 0, 1);
+      this._lean = (p - c) * 22;
+      this._pos(c);
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
