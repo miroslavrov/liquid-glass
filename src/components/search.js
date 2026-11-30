@@ -27,7 +27,8 @@ const CSS = `
 `;
 // SF magnifyingglass as dumped (layer 20.67 x 19.33 at 12 pt from the field edge): ring r 5.6 / 1.85 pt, thicker 2.6 pt handle
 const MAG = '<svg width="20.67" height="19.33" viewBox="0 0 20.67 19.33" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="8.5" cy="8" r="5.6" stroke-width="1.85"/><path d="M12.26 12.15 16.1 16.4" stroke-width="2.6"/></svg>';
-const X = '<svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 3 17 17M17 3 3 17"/></svg>';
+// xmark from the focus frame: 17.7 x 16.7 pt ink, stroke ~2.1 pt, centred 0.3 pt low
+const X = '<svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M2.2 3 17.8 17.6M17.8 3 2.2 17.6"/></svg>';
 let styled = false;
 function style() {
   if (styled || typeof document === 'undefined') return;
