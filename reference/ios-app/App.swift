@@ -46,6 +46,7 @@ struct Root: View {
       case "sheet": sheet
       case "cc": cc
       case "search": search
+      case "navbar": navbar
       default: glass
       }
     }
@@ -162,6 +163,21 @@ struct Root: View {
         .scrollContentBackground(.hidden).background(BG())
         .navigationTitle("Search")
     }.searchable(text: $query)
+  }
+
+  // Toolbar buttons in a navigation bar (jelly in bar context): a single leading button, a grouped trailing pair
+  var navbar: some View {
+    NavigationStack {
+      BG().ignoresSafeArea()
+        .navigationTitle("Title").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .topBarLeading) { Button { } label: { Image(systemName: "chevron.left") } }
+          ToolbarItemGroup(placement: .topBarTrailing) {
+            Button { } label: { Image(systemName: "square.and.arrow.up") }
+            Button { } label: { Image(systemName: "ellipsis") }
+          }
+        }
+    }
   }
 
   var tabbar: some View {
