@@ -126,6 +126,8 @@ const SLIDER_INERTIA = { k: 0.00412, period: 0.5949, zeta: 0.4672, delay: 0.0899
 // Slider lens lift from the same dumps: 37x24 -> 57.33x37.0, one 11% overshoot at 0.135 s, lands exactly at 0.25 s.
 // iOS 27 layer dumps (tg-r, sg-r): toggle lens 37x24 -> 58x38.33 (resp .270, z .63, v0 17.4, peak +12.4%);
 // segmented pill 114x28 -> 138x44 (resp .288, z .944, v0 9.1, ~16 ms delay, no overshoot). Fit max err < 0.01.
+// Knob slide after touch end (t-tg2-tap, from the touch-end frame): resp .28 z 1.12, 16 ms after touch end.
+const TOGGLE_SLIDE = { response: 0.28, damping: 1.12, delay: 0.016 };
 const TOGGLE_PRESS = { response: 0.2703, damping: 0.6284, v0: 17.39, snap: true };
 const SEG_PRESS = { response: 0.2877, damping: 0.9437, v0: 9.1 };
 // Release (t-sg-*, size as sqrt(w h)): resp .277, z .941, v0 -5.3, ~20 ms late; rms .005 over 4 runs.
@@ -450,6 +452,7 @@ export class GlassToggle {
         const over = (p < 0 ? p : p > 1 ? p - 1 : 0) * 22 / 0.77;
         this._lean = Math.sign(over) * 9.8 * (1 - Math.exp(-Math.abs(over) / 28));
         if ((p > 0.5) !== start) crossed = true;
+        this._st = (this._st || 0) + 1;
         this._pos(clamp(p, 0, 1));
       },
       up: (e) => {
@@ -478,8 +481,29 @@ export class GlassToggle {
     const was = this.checked;
     this.checked = v;
     this.el.setAttribute('aria-checked', v);
-    this._pos(v ? 1 : 0);
+    const to = v ? 1 : 0, tok = this._st = (this._st || 0) + 1;
+    if (emit) this._slide(to, tok); else this._pos(to);
     if (emit && was !== v) { this.knob.j.impulse(v ? 900 : -900); this.o.onChange?.(v); }
+  }
+  // iOS 27 t-tg2-tap: after touch end the knob slides from where it is through a spring (fit rms .11 pt)
+  _slide(to, tok) {
+    const S = TOGGLE_SLIDE, om = 2 * Math.PI / S.response, t0 = performance.now() + S.delay * 1000;
+    let p = parseFloat(this.el.dataset.p) || 0, v = 0, last = null;
+    const step = (t) => {
+      if (tok !== this._st || this._dead) return;
+      if (t >= t0) {
+        for (let h = Math.min((t - (last ?? t0)) / 1000, 0.05); h > 0; h -= 1 / 480) {
+          const q = Math.min(h, 1 / 480);
+          v += (om * om * (to - p) - 2 * S.damping * om * v) * q;
+          p += v * q;
+        }
+        last = t;
+      }
+      if (Math.abs(to - p) < 1e-4 && Math.abs(v) < 1e-3) return this._pos(to);
+      this._pos(p);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
   destroy() { teardown(this, { glasses: [this.knob.g], jellies: [this.knob.j], nodes: [this.knob.k], classes: ['lg-toggle', 'lg-checked'] }); }
 }
