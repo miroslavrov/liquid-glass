@@ -6,19 +6,20 @@
   html, body { margin: 0; width: 402px; height: 874px; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
   #bg { position: fixed; inset: 0; width: 402px; height: 874px; background-size: 402px 874px; }
   /* iOS 27 layer dump jelly/n-static.txt (pt): leading 44x44 at (16,62), trailing group capsule 101x44 at (285,62) */
-  #lead, #trail { position: absolute; box-sizing: border-box; gap: 0; top: 62px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: space-around; color: #1c1c1e; }
+  #lead, #trail { position: absolute; box-sizing: border-box; gap: 0; top: 62px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: space-around; color: #000; }
   #lead { left: 16px; width: 44px; }
   #trail { left: 285px; width: 101px; }
-  .nb span { display: flex; width: 44px; justify-content: center; }
+  /* glyph frames from jelly/nav-full-d0.txt (pt); colour is vibrantColorMatrix glass - 1 (light) / + 0.95 (dark) */
+  .nb svg { position: absolute; }
   #title { position: absolute; top: 62px; left: 0; width: 402px; line-height: 44px; text-align: center; font-weight: 600; font-size: 17px; pointer-events: none; }
-  .lg-dark .nb, .lg-dark #title { color: #fff; }
+  .lg-dark #lead, .lg-dark #trail, .lg-dark #title { color: #fff; }
 </style>
 <div id="bg"></div>
 <div id="title">Title</div>
-<button class="nb" id="lead"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg></button>
+<button class="nb" id="lead"><svg style="left:15.33px;top:12.67px" width="10.67" height="18.67" viewBox="0 0 10.67 18.67" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 1.25 1.35 9.33l8.05 8.08"/></svg></button>
 <div class="nb" id="trail">
-  <span><svg width="18" height="22" viewBox="0 0 18 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14V2M5 6l4-4 4 4M6 9H3v11h12V9h-3"/></svg></span>
-  <span><svg width="20" height="4" viewBox="0 0 20 4" fill="currentColor"><circle cx="2" cy="2" r="2"/><circle cx="10" cy="2" r="2"/><circle cx="18" cy="2" r="2"/></svg></span>
+  <svg style="left:13.67px;top:9px" width="19.33" height="26" viewBox="0 0 19.33 26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.67 16.2V1.4M5.1 5.9l4.57-4.5 4.57 4.5M6.6 9.3H4.4a3.3 3.3 0 0 0-3.3 3.3v9.1a3.3 3.3 0 0 0 3.3 3.3h10.53a3.3 3.3 0 0 0 3.3-3.3v-9.1a3.3 3.3 0 0 0-3.3-3.3h-2.2"/></svg>
+  <svg style="left:68px;top:20px" width="20" height="4.33" viewBox="0 0 20 4.33" fill="currentColor"><circle cx="2.17" cy="2.17" r="2.17"/><circle cx="10" cy="2.17" r="2.17"/><circle cx="17.83" cy="2.17" r="2.17"/></svg>
 </div>
 <script type="module">
 import { GlassButton, setBackdrop, refreshBackdrop } from '../src/index.js';
