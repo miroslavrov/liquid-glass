@@ -136,3 +136,5 @@ tab bars let you slide the selection and the bar itself follows a finger that le
 - `demo/index.html?bench` — scrolls the playground and reports the render cost per frame.
 
 Live demo: https://miroslavrov.github.io/liquid-glass/
+
+Side-by-side with the iOS 27 Simulator, every screen in light and dark, plus frame-by-frame motion: https://miroslavrov.github.io/liquid-glass/demo/ios.html

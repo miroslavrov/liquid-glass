@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Liquid Glass — iOS 27 vs browser</title>
+<style>
+  :root { font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; color: #1d1d1f; background: #f5f5f7; }
+  body { margin: 0; padding: 32px 24px 80px; max-width: 1180px; margin-inline: auto; }
+  h1 { font-size: 30px; margin: 0 0 6px; } h2 { font-size: 21px; margin: 44px 0 10px; }
+  p { margin: 6px 0; color: #424245; } a { color: #0066cc; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 18px 0 6px; }
+  .seg { display: inline-flex; background: #e3e3e8; border-radius: 9px; padding: 2px; }
+  .seg button { font: inherit; border: 0; background: none; padding: 5px 14px; border-radius: 7px; cursor: pointer; }
+  .seg button.on { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  table { border-collapse: collapse; margin: 12px 0; font-variant-numeric: tabular-nums; }
+  th, td { padding: 5px 14px 5px 0; text-align: left; border-bottom: 1px solid #d2d2d7; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr)); gap: 22px; }
+  .card { background: #fff; border-radius: 16px; padding: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  .card h3 { margin: 0 0 2px; font-size: 16px; } .card small { color: #6e6e73; }
+  .card .lbl { display: grid; grid-template-columns: 1fr 1fr; font-size: 12px; color: #6e6e73; margin: 10px 0 4px; text-align: center; }
+  .card img, .card iframe { width: 100%; display: block; border-radius: 10px; border: 0; }
+  .card .live { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .card .live iframe { aspect-ratio: 402 / 874; height: auto; }
+  .card .links { margin-top: 8px; font-size: 13px; display: flex; gap: 12px; flex-wrap: wrap; }
+  figure { margin: 18px 0; } figure img { max-width: 100%; border-radius: 10px; } figcaption { font-size: 13px; color: #6e6e73; margin-top: 4px; }
+</style>
+</head>
+<body>
+<h1>Liquid Glass: iOS 27 vs browser</h1>
+<p>Left: the reference app in the iOS 27 Simulator (<code>reference/ios-app</code>, same layout and background). Right: the same screen rendered by this library in Chrome (WebGL2, 402&times;874 pt at 3&times;). Every screen is also a live page you can touch.</p>
+<p>MAE = mean absolute difference per channel over the whole screen, 0&ndash;255 (lower is closer). Most of each screen is the shared background, so compare screens with each other rather than read the number as an absolute score; per-element and per-frame numbers are in <a href="https://github.com/miroslavrov/liquid-glass/blob/main/docs/RESEARCH.md">RESEARCH.md</a>.</p>
+<div class="bar"><span>Theme</span><div class="seg" id="theme"><button data-d="0" class="on">Light</button><button data-d="1">Dark</button></div>
+<span style="margin-left:12px">View</span><div class="seg" id="mode"><button data-m="img" class="on">Screenshots</button><button data-m="live">iOS | live page</button></div>
+<a href="index.html" style="margin-left:auto">Playground &rarr;</a></div>
+<table id="tbl"><tr><th>Screen</th><th>MAE light</th><th>MAE dark</th><th></th></tr></table>
+<div class="grid" id="grid"></div>
+<h2>Motion, frame by frame</h2>
+<p>Frames of the native recording are matched to the browser by a frame-index strip the reference app draws and by its Core Animation layer dump.</p>
+<figure><img src="../docs/img/research/menu-open-frames.jpg" loading="lazy"><figcaption>Menu opening, 0.245&ndash;0.45 s after touch-up: iOS above, browser below.</figcaption></figure>
+<figure><img src="../docs/img/research/menu-open-timing.jpg" loading="lazy"><figcaption>Menu opening, light: iOS / previous timing / current, at 0.12, 0.16, 0.20, 0.24, 0.30, 0.40 s.</figcaption></figure>
+<figure><img src="../docs/img/research/menu-drop-pair.jpg" loading="lazy"><figcaption>Opening droplet: iOS above, browser below, at 0.267 / 0.312 / 0.328 s.</figcaption></figure>
+<figure><img src="../docs/img/research/menu-settled-pipeline.jpg" loading="lazy"><figcaption>Open menu: iOS | browser | difference &times;4, light above, dark below.</figcaption></figure>
+<figure><img src="../docs/img/research/menu-row-held.jpg" loading="lazy"><figcaption>Menu row held: iOS above, browser below.</figcaption></figure>
+<figure><img src="../docs/img/gallery/sheet-dark-cmp.jpg" loading="lazy"><figcaption>Sheet, dark, medium detent: iOS, browser before the dark-mode fixes, browser now.</figcaption></figure>
+<figure><img src="../docs/img/gallery/sheet-dark-lift-cmp.jpg" loading="lazy"><figcaption>Sheet, dark, lifted by a drag: same order.</figcaption></figure>
+<figure><img src="../docs/img/research/toggle-press.jpg" loading="lazy"><figcaption>Toggle press: iOS above, browser below.</figcaption></figure>
+<script>
+const S = [{"id": "buttons", "name": "Buttons", "desc": "Glass buttons: Clear, Regular, tinted, sizes.", "mae": [0.19, 0.18]}, {"id": "controls", "name": "Controls", "desc": "Slider, toggle, segmented control.", "mae": [0.33, 0.28]}, {"id": "tabbar", "name": "Tab bar", "desc": "Tab bar with selected lens.", "mae": [0.23, 0.22]}, {"id": "navbar", "name": "Nav bar", "desc": "Navigation bar buttons.", "mae": [0.11, 0.07]}, {"id": "menu", "name": "Menu", "desc": "Button that opens a glass menu.", "mae": [0.12, 0.11]}, {"id": "sheet", "name": "Sheet", "desc": "Sheet with grabber, medium detent.", "mae": [0.77, 0.56]}, {"id": "cc", "name": "Control Center", "desc": "Action bar, brightness and volume.", "mae": [1.11, 1.06]}, {"id": "text", "name": "Glass over text", "desc": "Shapes over black text.", "mae": [8.12, 8.83]}, {"id": "merge", "name": "Merge", "desc": "GlassEffectContainer: drops joining.", "mae": [2.0, 5.27]}];
+let d = 0, mode = 'img';
+const tbl = document.getElementById('tbl'), grid = document.getElementById('grid');
+for (const s of S) tbl.insertAdjacentHTML('beforeend', `<tr><td>${s.name}</td><td>${s.mae[0].toFixed(2)}</td><td>${s.mae[1].toFixed(2)}</td><td><a href="#${s.id}">view</a></td></tr>`);
+function render() {
+  grid.innerHTML = S.map((s) => `<div class="card" id="${s.id}"><h3>${s.name}</h3><small>${s.desc} MAE ${s.mae[d].toFixed(2)}</small>
+    <div class="lbl"><span>iOS 27 Simulator</span><span>Browser${mode === 'live' ? ' (live)' : ''}</span></div>
+    ${mode === 'img' ? `<img src="../docs/img/gallery/${s.id}-d${d}.jpg" loading="lazy" alt="${s.name}: iOS | browser">`
+      : `<div class="live"><img src="../docs/img/gallery/${s.id}-d${d}.jpg" style="object-fit:cover;object-position:left;aspect-ratio:402/874"><iframe src="${s.id}.html${d ? '?dark=1' : ''}" loading="lazy"></iframe></div>`}
+    <div class="links"><a href="${s.id}.html">Open live, light</a><a href="${s.id}.html?dark=1">Open live, dark</a></div></div>`).join('');
+}
+for (const [id, set] of [['theme', (b) => (d = +b.dataset.d)], ['mode', (b) => (mode = b.dataset.m)]])
+  document.getElementById(id).addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    for (const x of e.currentTarget.children) x.classList.toggle('on', x === b);
+    set(b); render();
+  });
+render();
+</script>
+</body>
+</html>
