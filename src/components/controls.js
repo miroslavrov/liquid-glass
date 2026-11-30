@@ -133,9 +133,9 @@ const TAB_PRESS = { response: 0.3278, damping: 0.7291, v0: 1.37, h: { response: 
 const TAB_RELEASE = { response: 0.2492, damping: 1.0185, v0: 0, delay: 0.033, h: { response: 0.2824, damping: 0.8603, v0: -1.98, delay: 0.025 } };
 const TAB_BAR_PRESS = { response: 0.3131, damping: 0.6276, v0: -1.18 };
 const TAB_BAR_RELEASE = { response: 0.3612, damping: 0.6086, v0: -1.14, delay: 0.027 };
-// Drag follow: tab lens resp .123 z 1.49, 29 ms latency, x1.0585 the finger on screen (incl. the bar's own x1.039);
-// segmented pill resp .121 z 1.76, x1.065.
-const TAB_FOLLOW = { response: 0.1232, damping: 1.4865, delay: 0.0292, gain: 1.0585 / 1.0393 };
+// Drag follow (t-tb-r-slow/r-fast/up, tools/tbfit.py, layout space with the held bar's x1.04 from t-tb-hold): overdamped
+// resp .0764 z 3.08 after 10.5 ms; gain kept at the replay-checked 1.0185 (fit 1.023 runs ~1 pt ahead in the browser).
+const TAB_FOLLOW = { response: 0.0764, damping: 3.0817, delay: 0.0105, gain: 1.0185 };
 // Tap glide (t-tb-tap): centre resp .350 z .792 ~8 ms after the first touch-down frame; width x exp(.000655 |v|), v smoothed 184 ms
 // (with the inertial strain: rms 1.4% of w).
 const TAB_GLIDE = { response: 0.3495, damping: 0.7919, delay: 0.008, stretch: 0.000655, tau: 0.1841 };
