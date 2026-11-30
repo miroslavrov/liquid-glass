@@ -2,6 +2,7 @@ import { Glass } from '../glass.js';
 import { DomLayer } from '../render/domlayer.js';
 import { Jelly } from './jelly.js';
 import { springFromResponse } from '../core/spring.js';
+import { appleSearch, scaleApple } from './search.js';
 
 const CSS = `
 .lg-btn{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:48px;padding:0 20px;border:0;background:none;font:600 17px/1 -apple-system,system-ui,sans-serif;color:#1c1c1e;cursor:pointer;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -190,6 +191,35 @@ const BTN_PRESS = { response: 0.2787, damping: 0.642, delay: 0.028, v0: 0 };
 // Release on the same captures: rms .041, ~27% undershoot (-4.3 pt whatever the width).
 const BTN_RELEASE = { response: 0.404, damping: 0.3861, delay: 0.0102, v0: 0 };
 
+// Buttons read from the GPU (inject/pb0.log, pb1.log): the glass_background inputs of Glass, Prominent and circle
+// buttons are the search field's, lengths scaled by height / 48. Prominent adds a vibrantColorMatrix layer over the
+// glass (layer dump jelly/btn-full-d0/1.txt), rows [r g b bias]: light (0, .2463Y + .2871, .4Y + .6) for #0088ff.
+const TINT_BLUE = {
+  light: [0, 0, 0, 0, 0.05236, 0.1761, 0.01778, 0.2871, 0.08504, 0.2861, 0.02888, 0.6],
+  dark: [0.04341, 0.146, 0.01474, -0.03062, 0.01419, 0.04774, 0.004819, 0.5586, -0.007972, -0.02682, -0.002707, 1.006],
+};
+function tintMatrix(tint, dark) {
+  if (/^#00(88|91)ff$/i.test(tint)) return TINT_BLUE[dark ? 'dark' : 'light'];
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(tint);
+  if (!m) return null;
+  // Other colours: authored from the blue rows (tint x (k0 + k1 luma)), not measured.
+  const [k0, k1] = dark ? [0.98, 0.05] : [0.57, 0.43];
+  return m.slice(1).flatMap((h) => { const v = parseInt(h, 16) / 255; return [0.2126 * k1 * v, 0.7152 * k1 * v, 0.0722 * k1 * v, k0 * v]; });
+}
+function compose(T, F) {
+  const o = [];
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 4; j++) o.push(T[i * 4] * F[j] + T[i * 4 + 1] * F[4 + j] + T[i * 4 + 2] * F[8 + j] + (j === 3 ? T[i * 4 + 3] : 0));
+  }
+  return o;
+}
+export function appleButton(h, dark, tint) {
+  const a = Object.assign(scaleApple(appleSearch(dark), h / 48), { texel: 2 / 3 });
+  const T = tint && tintMatrix(tint, dark);
+  if (T) Object.assign(a, { faceMatrix: compose(T, a.faceMatrix), bleedMatrix: compose(T, a.bleedMatrix), clamp: 1.2 });
+  return a;
+}
+
 export class GlassButton {
   constructor(node, o = {}) {
     style();
@@ -197,7 +227,8 @@ export class GlassButton {
     this._ac = new AbortController();
     node.classList.add('lg-btn');
     if (o.tint) node.classList.add('lg-prominent');
-    this.glass = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 24, lift: o.tint ? 0 : 17, wash: o.tint ? 0.15 : 0, ...o });
+    const ap = o.apple === false ? undefined : o.apple ?? appleButton(node.offsetHeight || 50.33, o.scheme === 'dark', o.tint);
+    this.glass = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 24, lift: o.tint ? 0 : 17, wash: o.tint ? 0.15 : 0, ...o, ...(ap && { apple: ap, tint: undefined }) });
     const bw = node.offsetWidth || 82;
     // Layer dumps (jelly/b-*.txt, b-leave-*.txt; held 98x60.1). The glass is a smooth, non-oscillating function of the
     // finger offset d (no velocity stretch, no lag), ~0.2 s behind it; lean and stretch grow as d ** 1.4 and a

@@ -54,6 +54,14 @@ export function appleSearch(dark) {
   };
 }
 
+const APPLE_LENGTHS = ['innerAmount', 'innerHeight', 'outerAmount', 'outerHeight', 'refractionBand', 'blurDist', 'bleedAmount', 'bleedHeight', 'bleedBand', 'shadowRadius', 'shadowOffset', 'ringOffset', 'ringWidth', 'ringRadius'];
+export function scaleApple(a, k) {
+  if (k === 1) return a;
+  for (const n of APPLE_LENGTHS) a[n] = Array.isArray(a[n]) ? a[n].map((v) => v * k) : a[n] * k;
+  a.texel = (8 / 3) * k;
+  return a;
+}
+
 export class GlassSearch {
   constructor(node, o = {}) {
     style();

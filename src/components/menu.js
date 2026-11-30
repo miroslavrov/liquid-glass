@@ -3,7 +3,7 @@ import { Spring } from '../core/spring.js';
 import { GlassButton } from './controls.js';
 import { DomLayer } from '../render/domlayer.js';
 import { MEASURED } from '../core/presets.js';
-import { appleSearch } from './search.js';
+import { appleSearch, scaleApple } from './search.js';
 
 // SCREEN=menu (out/menu/open.mp4, close.mp4; iOS 27 Menu from a .glass button, pt):
 // rest button 23.3..152.3 x 161.7..213; open panel 20.7..271.7 x 160.3..370.7, corner ~34.
@@ -499,10 +499,3 @@ function mixApple(a, b, k) {
   return o;
 }
 
-const APPLE_LENGTHS = ['innerAmount', 'innerHeight', 'outerAmount', 'outerHeight', 'refractionBand', 'blurDist', 'bleedAmount', 'bleedHeight', 'bleedBand', 'shadowRadius', 'shadowOffset', 'ringOffset', 'ringWidth', 'ringRadius'];
-function scaleApple(a, k) {
-  if (k === 1) return a;
-  for (const n of APPLE_LENGTHS) a[n] = Array.isArray(a[n]) ? a[n].map((v) => v * k) : a[n] * k;
-  a.texel = (8 / 3) * k;
-  return a;
-}
