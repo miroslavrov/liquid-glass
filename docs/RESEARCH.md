@@ -202,7 +202,7 @@ Kept here so they are not retried:
 - Dark Regular on busy backdrops: the exact blur and detail law is not identified.
 - Merging: neck and lower edge differ locally, mostly in dark mode.
 - Tab bar selected glyph and label: iOS draws them through a vibrant colour matrix, so their colour follows the backdrop
-  (light (0,124,239) on the pattern, (0,97,205) on blobs); the browser uses one flat colour.
+  (light (0,124,239) on the pattern, (0,97,205) on blobs); the browser applies a matrix fitted to those captures through a masked `backdrop-filter` (Chromium only; Safari keeps a flat colour). Glyph cores are still up to 25 levels darker in blue.
 - Everything here is Simulator. Physical-device captures and macOS 27 have not been compared yet.
 
 ## 9. Reproduce

@@ -44,6 +44,7 @@ const CSS = `
 .lg-tabbar button{flex:1;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8px;padding:0 0 3.2px;border:0;background:none;font:inherit;color:#0d0d0d;mix-blend-mode:multiply;cursor:pointer}
 .lg-dark .lg-tabbar button{color:#fff;mix-blend-mode:normal}
 .lg-tabbar button.lg-sel{color:#0088ff;mix-blend-mode:normal}\n.lg-dark .lg-tabbar button.lg-sel{color:#18a5ff}
+.lg-tabbar button.lg-sel.lg-vib,.lg-dark .lg-tabbar button.lg-sel.lg-vib{color:transparent}
 .lg-tabbar .lg-tabpill{position:absolute;top:4px;bottom:4px;left:10.7px;border-radius:27px;-webkit-backdrop-filter:blur(2px) brightness(.807) saturate(1.062) contrast(1.4);backdrop-filter:blur(2px) brightness(.807) saturate(1.062) contrast(1.4);isolation:isolate}\n.lg-dark .lg-tabbar .lg-tabpill{-webkit-backdrop-filter:blur(2px) brightness(.763) saturate(1.379) contrast(1.14);backdrop-filter:blur(2px) brightness(.763) saturate(1.379) contrast(1.14)}
 .lg-stepper{position:relative;box-sizing:border-box;display:inline-flex;width:92.67px;height:32px;border-radius:16px;background:rgba(50,59,73,.085);color:#000;user-select:none;touch-action:manipulation}
 .lg-dark .lg-stepper{background:rgba(235,235,245,.075);color:#fff}
@@ -596,6 +597,7 @@ class Selector {
     Object.assign(this.ghost.style, { left: `${-p * w + out - 1.5}px`, top: '-2.25px', width: `${w * this.buttons.length}px`, height: `${h}px`, transformOrigin: `${p * w + w / 2}px ${h / 2}px` });
     if (this.row) Object.assign(this.row.style, { width: `${w * this.buttons.length}px`, height: `${h}px` });
     this.buttons.forEach((b, i) => b.classList.toggle('lg-sel', i === Math.round(p)));
+    this._onSel?.();
     this.pg.invalidate();
   }
   select(i, emit) {
@@ -684,6 +686,47 @@ export class GlassSegmented extends Selector {
 
 const IDENTITY9 = [0, 32, 64, 96, 128, 159, 191, 223, 255];
 
+// iOS 27 draws the selected tab's glyph and label through a vibrant colour matrix over the pill, so their colour follows
+// the backdrop (pattern light (0,124,239), blobs (0,97,205)). CALIBRATED: least squares of tabbar-{pattern,blobs}-d*.png glyph
+// cores against the pill pixels beside them (rms .003 light, .005 dark). Chromium only (backdrop-filter: url()); else flat.
+const TAB_VIB = {
+  light: '-.019 -.042 .016 0 .034  .146 -.012 .033 0 .337  .249 .117 -.014 0 .643  0 0 0 1 0',
+  dark: '.059 .373 .284 0 -.077  .067 .394 .282 0 .479  .022 .056 -.012 0 .969  0 0 0 1 0',
+};
+const xmlEsc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function tabVibrant(bar, scheme) {
+  if (!globalThis.chrome || typeof document === 'undefined') return;
+  if (!document.getElementById('lg-tabvib-light')) {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('width', '0'); s.setAttribute('height', '0'); s.setAttribute('aria-hidden', 'true');
+    s.style.position = 'absolute';
+    s.innerHTML = Object.entries(TAB_VIB).map(([k, v]) => `<filter id="lg-tabvib-${k}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${v}"/></filter>`).join('');
+    document.body.append(s);
+  }
+  const f = `url(#lg-tabvib-${scheme === 'dark' || bar.el.closest('.lg-dark') ? 'dark' : 'light'})`;
+  for (const b of bar.buttons) {
+    b._vib?.remove(); b._vib = null; b.classList.remove('lg-vib');
+    if (!b.classList.contains('lg-sel')) continue;
+    const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
+    if (!r.width) continue;
+    const parts = [];
+    for (const n of b.childNodes) {
+      if (n.nodeType === 1 && n.tagName.toLowerCase() === 'svg') {
+        const q = n.getBoundingClientRect();
+        parts.push(`<svg x="${q.left - r.left}" y="${q.top - r.top}" width="${q.width}" height="${q.height}" viewBox="${n.getAttribute('viewBox') ?? `0 0 ${q.width} ${q.height}`}" overflow="visible" color="#000" fill="#000">${n.innerHTML}</svg>`);
+      } else if (n.nodeType === 3 && n.textContent.trim()) {
+        const g = document.createRange(); g.selectNodeContents(n); const q = g.getBoundingClientRect();
+        parts.push(`<text x="${q.left - r.left}" y="${q.top - r.top}" dominant-baseline="text-before-edge" font-family="system-ui,-apple-system,sans-serif" font-size="${cs.fontSize}" font-weight="${cs.fontWeight}">${xmlEsc(n.textContent.trim())}</text>`);
+      }
+    }
+    const url = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${r.width}" height="${r.height}">${parts.join('')}</svg>`)}")`;
+    const v = document.createElement('span');
+    v.setAttribute('aria-hidden', 'true');
+    Object.assign(v.style, { position: 'absolute', inset: '0', pointerEvents: 'none', backdropFilter: f, webkitBackdropFilter: f, maskImage: url, webkitMaskImage: url, maskSize: '100% 100%', webkitMaskSize: '100% 100%', maskRepeat: 'no-repeat', webkitMaskRepeat: 'no-repeat' });
+    b.append(v); b._vib = v; b.classList.add('lg-vib');
+  }
+}
+
 export class GlassTabBar extends Selector {
   // Rest selection pill (layer dump jelly/tb-static-full*.txt): CABackdropLayer at scale .25, gaussianBlur 2, colorMatrix =
   // Rec.709 saturate(1.062) x1.13 - .2 light, saturate(1.379) x.87 - .07 dark -> exactly brightness / saturate / contrast in CSS (brightness first: CSS clamps between steps, CA does not).
@@ -706,6 +749,10 @@ export class GlassTabBar extends Selector {
     // out/stop/tab2+tab3.mp4: while the lens is held the bar grows x1.042 about its centre with its items
     // (Browse-Search 506.6 -> 527.6 px), follows a finger outside it by ~3 pt and springs back on release.
     this.barJelly = new Jelly(this.bar, { content: true, pullMax: 6, pullShift: 1, pullStretch: 0.5 });
+    if (o.vibrant !== false) {
+      this._onSel = () => { const i = this.buttons.findIndex((b) => b.classList.contains('lg-sel')); if (i !== this._vibIdx) { this._vibIdx = i; tabVibrant(this, o.scheme); } };
+      document.fonts?.ready.then(() => { this._vibIdx = -2; this._onSel(); });
+    }
     // iOS 27 (out/stop/tab2.mp4): held lens 73.7 pt tall; ~0.28 s after the press it pops to 83 pt
     // (peak at 0.48 s, back by 0.85 s, no undershoot); a quick tap ends before the pop. After a drag
     // stops it pops again (~+7%, peak ~0.45 s after the stop).
