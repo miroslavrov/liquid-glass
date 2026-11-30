@@ -49,6 +49,9 @@ const LARGE = { response: 0.3, damping: 0.82 };
 const PROJECT = 0.08;
 // the dimming view behind the sheet: native pixels behind it are exactly 0.80 x (light) / 0.52 x (dark) of the
 // undimmed backdrop (linear fit, residual 0.2 / 0.3 levels); the glass refracts the dimmed backdrop
+// touch bumps of the sheet body (t-sh-half-d/l2 layer dumps): width +2.7 pt / bottom inset -2.5 pt from touch-down,
+// and on a stop +0.0034 / +0.0043 pt per pt/s of finger speed lost, each a pulse peaking ~0.11 s later
+const pulse = (t, tau) => (t > 0 ? (t / tau) * Math.exp(1 - t / tau) : 0);
 const DIM = { light: 0.2, dark: 0.48 };
 
 // glass_background inputs of the iOS 27 medium sheet, read from the GPU in the simulator (light and dark).
@@ -109,7 +112,18 @@ export class GlassSheet {
       if (id != null || node.style.display === 'none' || dy < -(o.reach ?? 16) || dy > (o.handle ?? 40) || e.clientX < r.left || e.clientX > r.right) return;
       id = e.pointerId;
       try { node.setPointerCapture(id); } catch {}
-      y0 = e.clientY; armed = false; this._vs = [];
+      y0 = e.clientY; armed = false; this._vs = []; this._pd = performance.now() / 1000; this._ps = null;
+      let fast = 0;
+      const hold = () => {
+        if (id == null) return;
+        const now = performance.now(), vs = (this._vs || []).filter((q) => now - q[0] < 50);
+        const v = vs.length > 1 ? Math.abs((vs.at(-1)[1] - vs[0][1]) / (vs.at(-1)[0] - vs[0][0])) * 1000 : 0;
+        if (v > 60) fast = Math.max(fast, v);
+        else if (fast && v < 20) { this._ps = { t: now / 1000, w: 0.0034 * fast, b: 0.0043 * fast }; fast = 0; }
+        this._layout(this.top.value);
+        requestAnimationFrame(hold);
+      };
+      requestAnimationFrame(hold);
     }, sig);
     node.addEventListener('pointermove', (e) => {
       if (e.pointerId !== id) return;
@@ -139,9 +153,13 @@ export class GlassSheet {
   _detentTop(d) { return d === 'large' ? this.o.largeTop : this._H() * (1 - this.o.medium); }
   _layout(top) {
     const { W, H } = this._box(), med = this._detentTop('medium');
-    const l = Math.max(0, med - top), e = (L) => 1 - Math.exp(-l / L);
-    const w = Math.min(W, W - 16 + 12.44 * e(154.7));
-    const r = 54 + 10.52 * e(216.9), bottom = 8 - 4.02 * e(40.8);
+    // without a touch the shape is linear in detent progress p (w 386 -> 402, bottom inset 8 -> 0, t-sh-half-l2 release)
+    const span = med - this._detentTop('large'), l = Math.max(0, med - top), p = Math.min(1, l / span);
+    const n = performance.now() / 1000, d = this._pd ?? -9, st = this._ps;
+    const bw = 2.7 * pulse(n - d, 0.11) + (st ? st.w * pulse(n - st.t, 0.11) : 0);
+    const bb = -2.5 * pulse(n - d, 0.13) + (st ? st.b * pulse(n - st.t, 0.11) : 0);
+    const w = Math.min(W, W - 16 * (1 - p) + bw);
+    const r = 54 + (8 * (1 - Math.exp(-l / 190))) / (1 - Math.exp(-span / 190)), bottom = Math.max(0, 8 * (1 - p) + bb);
     Object.assign(this.el.style, { left: `${(W - w) / 2}px`, width: `${w}px`, top: `${top}px`, height: `${H - bottom - Math.min(top, med)}px`, borderRadius: `${r}px` });
     // content scales with the sheet like the native layer; zoom, not a transform, which would isolate the blend layers from the glass
     const k = w / W;
