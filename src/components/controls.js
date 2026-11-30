@@ -193,7 +193,6 @@ export class GlassButton {
     node.classList.add('lg-btn');
     if (o.tint) node.classList.add('lg-prominent');
     this.glass = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 24, lift: o.tint ? 0 : 17, wash: o.tint ? 0.15 : 0, ...o });
-    // Held size grows by ~16.5 pt whatever the width (btn*.mp4: Glass 82->99, Prominent 114->135, circle 58->75).
     // Stretch at 300 pt: circle +6.7%, Glass +8.1%, Prominent +8.9% (~width^0.4).
     const bw = node.offsetWidth || 82;
     // Layer dumps (jelly/b-*.txt, held 98x60.1): 60 pt away the centre leans ~0.8 pt (160 pt: 2.9) and the glass
@@ -205,9 +204,9 @@ export class GlassButton {
       down: (e) => {
         sx = e.clientX; sy = e.clientY;
         if (!o.tint) node.classList.add('lg-held');
-        // .glassProminent grows less in height (btn2.mp4: 114x50.3 -> 135x58)
-        if (o.tint && o.pressScale == null) this.jelly.press(1.184, 1, 0.974);
-        else this.jelly.press(o.pressScale ?? 1 + 16.5 / bw);
+        // Layer dumps (jelly/*-hold.txt): held = uniform scale (w + 16) / w for every style
+        // (Glass 82x50.3 -> 98x60.1, Prominent 118x50.3 -> 134x57.2, circle 58 -> 74).
+        this.jelly.press(o.pressScale ?? 1 + 16 / bw);
         this.jelly.track(e.clientX, e.clientY);
         this.jelly.touch(e.clientX, e.clientY);
       },
