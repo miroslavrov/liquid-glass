@@ -9,7 +9,12 @@ const CSS = `
 .lg-dark .lg-btn{color:#fff}
 .lg-level{position:relative;isolation:isolate;overflow:visible;touch-action:none;user-select:none;cursor:ns-resize}
 .lg-level-fill{position:absolute;left:0;right:0;bottom:0;background:#fff;pointer-events:none}
-.lg-level-icon{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;color:#8e8e93;pointer-events:none}
+.lg-level-icon{position:absolute;left:0;right:0;bottom:18px;display:grid;justify-content:center;pointer-events:none}
+.lg-level-icon>span{grid-area:1/1;display:flex}
+.lg-level-icon>span:first-child{color:rgb(125,125,125);mix-blend-mode:multiply}
+.lg-level-icon>span+span{color:rgb(14,14,19);mix-blend-mode:plus-lighter}
+.lg-dark .lg-level-icon>span:first-child{color:rgb(126,126,126)}
+.lg-dark .lg-level-icon>span+span{color:rgb(142,142,147)}
 /* btn.mp4: a held .glass button's label turns grey (~rgb 92 at .82 over the glass) within ~0.1 s */
 .lg-btn.lg-held{color:rgba(92,92,92,.82)}
 .lg-dark .lg-btn.lg-held{color:#fff}
@@ -653,11 +658,13 @@ export class GlassLevel {
     this.o = { value: 0.5, radius: 40, ...o };
     this.el = node;
     this._ac = new AbortController();
+    // the icon is vibrant (iOS 27 vibrantColorMatrix, layer dump): 0.489 x what is under it + (0.056, 0.056, 0.075),
+    // dark 0.493 x + (0.557, 0.557, 0.577); multiply then plus-lighter copies give exactly that.
     node.classList.add('lg-level');
     node.setAttribute('role', 'slider');
     node.tabIndex = 0;
     this.fill = el('div', 'lg-level-fill', node);
-    if (o.icon) this.fill.insertAdjacentElement('afterend', Object.assign(document.createElement('div'), { className: 'lg-level-icon', innerHTML: o.icon }));
+    if (o.icon) this.fill.insertAdjacentElement('afterend', Object.assign(document.createElement('div'), { className: 'lg-level-icon', innerHTML: `<span>${o.icon}</span><span>${o.icon}</span>` }));
     this.glass = new Glass(node, { variant: 'regular', radius: this.o.radius, overflow: 24, ...o.glass });
     this.jelly = new Jelly(this.glass, { content: true, stretch: 0, pullMax: 0, press: LEVEL_PRESS, release: LEVEL_RELEASE, ...o.jelly });
     const W = node.offsetWidth || 144, H = node.offsetHeight || 176;
