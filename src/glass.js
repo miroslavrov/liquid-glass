@@ -121,7 +121,16 @@ function listen() {
   matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', invalidateAll);
 }
 
-const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => invalidateAll()) : null;
+// fractional layout box: offsetWidth rounds (127.67 -> 128), and the canvas maps css px by rect / layout size
+const layoutSize = new WeakMap();
+const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver((es) => {
+  for (const e of es) { const b = e.borderBoxSize?.[0]; if (b) layoutSize.set(e.target, [b.inlineSize, b.blockSize]); }
+  invalidateAll();
+}) : null;
+function boxSize(el) {
+  const w = el.offsetWidth, h = el.offsetHeight, s = layoutSize.get(el);
+  return s && Math.abs(s[0] - w) < 1 && Math.abs(s[1] - h) < 1 ? s : [w, h];
+}
 
 export class Glass {
   constructor(el, options = {}) {
@@ -195,8 +204,7 @@ export class Glass {
 
   // Current deformed shape in screen css px.
   _shape(rect = this.el.getBoundingClientRect()) {
-    const lw = this.el.offsetWidth;
-    const lh = this.el.offsetHeight;
+    const [lw, lh] = boxSize(this.el);
     const d = this.deform;
     const k = rect.width / lw;
     const ky = rect.height / lh;
@@ -241,8 +249,7 @@ export class Glass {
     const el = this.el;
     if (!el.isConnected) return;
     const p = this.params;
-    const lw = el.offsetWidth;
-    const lh = el.offsetHeight;
+    const [lw, lh] = boxSize(el);
     if (!lw || !lh) return;
     const rect = el.getBoundingClientRect();
     if (rect.bottom < -200 || rect.top > innerHeight + 200 || rect.right < -200 || rect.left > innerWidth + 200) return;
@@ -407,8 +414,7 @@ export class Glass {
 
   // SVG path for the current shape, handy for clip-path on content layers.
   path() {
-    const lw = this.el.offsetWidth;
-    const lh = this.el.offsetHeight;
+    const [lw, lh] = boxSize(this.el);
     return squirclePath(lw, lh, resolveRadius(this.options.radius, lw, lh), this.options.smoothing);
   }
 }
