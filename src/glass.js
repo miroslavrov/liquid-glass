@@ -321,7 +321,7 @@ export class Glass {
       uExtent: corner.extent,
       uN: corner.n,
       uSE: this.options.superellipse || 0,
-      uAp: this.options.apple ? appleUniforms(this.options.apple) : new Array(84).fill(0),
+      uAp: this.options.apple ? appleUniforms(this.options.apple, Math.min(lw, lh) / 2) : new Array(84).fill(0),
       uSC: this.options.continuousCorner ? [this.options.continuousCorner.radius * k, ...(this.options.continuousCorner.flags || [0, 0]), 1] : [0, 0, 0, 0],
       uEl2a: el2 ? [(el2.dx - el1.dx) * k, (el2.dy - el1.dy) * k, el2.hw * k, el2.hh * k] : [0, 0, 0, 0],
       uEl2b: el2 ? [el2.radius * k, ...(el2.flags || [0, 0]), 1] : [0, 0, 0, 0],
@@ -490,7 +490,13 @@ Glass.all = instances;
 // iOS 27 glass_background inputs (values read from the GPU in the simulator; see docs/RESEARCH.md)
 // CASDFKeyFillHighlightEffect inputs (Tdkf buffer, vib/probe-k128-d*.txt): every glassEffect shape carries this layer
 const KEY_FILL = [1, 0.1736, 0, 0.75, 8, 0.6157, 11.333, 1];
-function appleUniforms(a) {
+function appleUniforms(a, hh) {
+  // key spread widens past 48 pt half-size: cos = cos 80deg * (2 - hh/48); diffuse twin at 0.65 x the angle (inject/tdkf0.log)
+  const kf = (a.keyFill ?? KEY_FILL).slice();
+  if (hh > 0 && !a.keyFill?.fixed) {
+    kf[1] = 0.1736 * Math.min(Math.max(2 - hh / 48, 0), 1);
+    kf[5] = Math.cos(0.65 * Math.acos(kf[1]));
+  }
   const f = (v, n) => (v ?? []).concat(new Array(n).fill(0)).slice(0, n);
   return [
     a.innerAmount, 1 / a.innerHeight, a.outerAmount, 1 / a.outerHeight,
@@ -506,6 +512,6 @@ function appleUniforms(a) {
     (a.shadowOpacity ?? 0) * (a.shadowFaceOpacity ?? 0), 1 / (a.shadowRadius ?? 24), f(a.shadowOffset, 2)[1], a.faceOpacity ?? 1,
     ...f(a.blurFill, 4),
     a.texel ?? 8 / 3, a.ovalization ?? 0.5, a.clamp ?? 1, 1,
-    ...f(a.keyFill ?? KEY_FILL, 8),
+    ...f(kf, 8),
   ];
 }
