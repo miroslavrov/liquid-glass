@@ -352,7 +352,7 @@ vec3 apGlass(vec2 p, vec2 screen, float d) {
   float R = (uAp[2].x - uAp[2].y * apRamp(x, uAp[3].x, uAp[3].y) - uAp[2].z * apRamp(x, uAp[3].y, uAp[3].z) - uAp[2].w * apRamp(x, uAp[3].z, uAp[3].w)) * uAp[1].z;
   vec3 c = apUn(apTex(s1, R));
   if (uAp[17].w + uAp[17].y + uAp[17].z > 0.0) {
-    vec3 F = apUn(apTex(s1, uAp[17].x));
+    vec3 F = apUn(apTex(screen, uAp[17].x));  // blur fill reads the undisplaced backdrop (glass_background IR %0)
     c = mix(uAp[17].y * max(c, F) + uAp[17].z * min(c, F) + (1.0 - uAp[17].y - uAp[17].z) * c, F, uAp[17].w);
   }
   // outer refraction only in the rim band refraction_threshold0..1
