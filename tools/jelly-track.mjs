@@ -14,14 +14,16 @@ await send('Page.bringToFront'); await send('Network.enable'); await send('Netwo
 await send('Emulation.setDeviceMetricsOverride', { width: 402, height: 874, deviceScaleFactor: 1, mobile: false });
 await send('Page.navigate', { url }); await sleep(2500);
 const [x0, y0, bw, bh] = await ev(`(() => { const k = ${owner}.knob; const r = k.k.getBoundingClientRect(); window.__k = k; return [r.left + r.width / 2, r.top + r.height / 2, k.k.offsetWidth, k.k.offsetHeight]; })()`);
-await ev(`(() => { const k = __k, j = k.j; window.__tr = []; const t0 = window.__t0 = performance.now(); addEventListener('pointerdown', (e) => { window.__tp ??= (e.timeStamp - t0) / 1000; }, true); const f = () => { const r = k.k.getBoundingClientRect(); const sx = j.sx.value * j.scale.value * (j.ssx ?? 1) * (j.gx ?? 1), sy = j.sy.value * j.scale.value * (j.ssy ?? 1) * (j.popY ?? 1) * (j._hsOn ? j.hs.value / j.scale.value : 1);
-  __tr.push([(performance.now() - t0) / 1000, r.left + r.width / 2 + j.x.value + (j.sdx || 0), r.top + r.height / 2 + j.y.value, ${bw} * sx, ${bh} * sy, ${bw} * j.scale.value, ${bh} * j.scale.value * (j._aspect || 1)]); if (!window.__stop) requestAnimationFrame(f); }; requestAnimationFrame(f); })()`);
+await ev(`(() => { const k = __k, j = k.j; window.__tr = []; const t0 = window.__t0 = performance.now(); addEventListener('pointerdown', (e) => { window.__tp ??= (e.timeStamp - t0) / 1000; }, true); const f = (ts) => { if (!window.__stop) requestAnimationFrame(f); setTimeout(() => { const r = k.k.getBoundingClientRect(); const sx = j.sx.value * j.scale.value * (j.ssx ?? 1) * (j.gx ?? 1), sy = j.sy.value * j.scale.value * (j.ssy ?? 1) * (j.popY ?? 1) * (j._hsOn ? j.hs.value / j.scale.value : 1);
+  __tr.push([(ts - t0) / 1000, r.left + r.width / 2 + j.x.value + (j.sdx || 0), r.top + r.height / 2 + j.y.value, ${bw} * sx, ${bh} * sy, ${bw} * j.scale.value, ${bh} * j.scale.value * (j._aspect || 1)]); }); }; requestAnimationFrame(f); })()`);
 const m = (type, x, y) => fire('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
 await sleep(500); console.error("hit", await ev(`(() => { const e = document.elementFromPoint(${x0}, ${y0}); return e && (e.id + "." + e.className); })()`));
 const g = gesture.split(/\s+/).filter(Boolean);
 // "at dx dy" first: press at an offset from the tracked element's centre (replayed native touches)
 const at = g[0] === 'at' ? g.splice(0, 3).slice(1).map(Number) : [0, 0];
 let x = x0 + at[0], y = y0 + at[1]; m('mouseMoved', x, y); m('mousePressed', x, y);
+// samples are read after the frame's own rAF work (setTimeout), stamped with the frame time: a plain rAF read
+// ran before later-registered control steps and lagged one frame
 // one schedule for the whole gesture: per-segment clocks drift a few ms per segment on long replays
 const g0 = Date.now(); let T = 0; const until = async (t) => { while (Date.now() - g0 < t) await sleep(1); };
 for (let i = 0; i < g.length;) {

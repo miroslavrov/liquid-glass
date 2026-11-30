@@ -139,8 +139,13 @@ const TAB_FOLLOW = { response: 0.1232, damping: 1.4865, delay: 0.0292, gain: 1.0
 // Tap glide (t-tb-tap): centre resp .350 z .792 ~8 ms after the first touch-down frame; width x exp(.000655 |v|), v smoothed 184 ms
 // (with the inertial strain: rms 1.4% of w).
 const TAB_GLIDE = { response: 0.3495, damping: 0.7919, delay: 0.008, stretch: 0.000655, tau: 0.1841 };
-const SEG_FOLLOW = { response: 0.1206, damping: 1.7576, delay: 0, gain: 1.065 };
+const SEG_FOLLOW = { response: 0.3129, damping: 0.7913, delay: 0, gain: 0.9941 };
 const SEG_RELEASE = { response: 0.2768, damping: 0.9411, v0: -5.3 };
+// Release after a drag (t-sg-r-fast/l-fast/over/r-slow): the pill centre springs from where it was, with its velocity,
+// to the nearest segment: resp .5099 z .7509, ~7 ms after touch end (rms .21 pt over 4 runs; tools/sgrel.py).
+const SEG_SETTLE = { response: 0.5099, damping: 0.7509 };
+// Drag strain (w/138 - 1 while held, t-sg-r-slow/r-fast/l-fast/over, tools/sgstrain.py): rms .0024 (old k .0038 / 1.08 / .6: .018).
+const SEG_INERTIA = { k: 0.00554, period: 0.6424, zeta: 0.2818, smooth: 4.19, max: 0.08 };
 const SLIDER_PRESS = { response: 0.264, damping: 0.6463, v0: 17.7, snap: true, land: true };
 // Release (60 ms tap): shrink starts no earlier than 0.219 s after touch-down, then spring 0.488 s / 0.70, 4.8% undershoot.
 const SLIDER_RELEASE = { response: 0.488, damping: 0.701, v0: 3.1, minHold: 0.219 };
@@ -561,7 +566,8 @@ class Selector {
       },
       up: (e) => {
         this.jelly.release();
-        this._fl = false;
+        // select() -> _go() stops the follow (and with o.settle carries its motion into the release)
+        if (!moved) this._fl = false;
         this.select(moved ? Math.round(o.follow ? this._ftg : this.pos) : hit, true);
         this._press(false);
       },
@@ -644,12 +650,28 @@ class Selector {
     };
     requestAnimationFrame(step);
   }
+  // o.settle: released mid-follow, the lens keeps the follow spring's position and velocity and springs to segment i
+  _settle(i) {
+    const S = this.o.settle, tok = ++this._tok, om = 2 * Math.PI / S.response;
+    let p = this._fp ?? this.pos, v = this._fv ?? 0, last = performance.now();
+    const step = (t) => {
+      if (tok !== this._tok || this._dead) return;
+      for (let h = Math.min((t - last) / 1000, 0.05); h > 0; h -= 1 / 480) { const q = Math.min(h, 1 / 480); v += (om * om * (i - p) - 2 * S.damping * om * v) * q; p += v * q; }
+      last = t;
+      if (Math.abs(i - p) < 1e-4 && Math.abs(v) < 1e-3) return this._place(i);
+      this._place(p);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
   _go(i, dur = 320) {
+    const fl = this._fl;
     this._fl = false;
     const from = this.pos;
     if (from === i && !this._gl) return;
     const w = (this.el.clientWidth - this._pad * 2) / this.buttons.length;
     if (this.o.glide) return this._glide(i, w);
+    if (fl && this.o.settle) return this._settle(i);
     const start = performance.now();
     const tok = ++this._tok;
     this.jelly.impulse((i - from) * w * 6);
@@ -670,13 +692,13 @@ export class GlassSegmented extends Selector {
     // x1.23 wide and x1.56 tall, with the labels under it at their normal size.
     // Its rim samples outward (a narrow ~8 pt band folding in what lies up to ~10 pt beyond the edge, darkened) and the
     // label rides ~2 pt up while held; the background inside shows ~3% wider and ~2 pt lower.
-    super(node, { magnify: 1, lift: 0, refractRow: true, follow: SEG_FOLLOW, ...o }, 'lg-seg', 'lg-pill', {
+    super(node, { magnify: 1, lift: 0, refractRow: true, follow: SEG_FOLLOW, settle: SEG_SETTLE, ...o }, 'lg-seg', 'lg-pill', {
       variant: 'knob', opacity: 0, refraction: -70, lens: { aMax: -3, aK: 1, b0: 6, bK: 0, zoom: 0.03, dy: -2 },
       inner: [{ mode: 'multiply', color: [0.7, 0.7, 0.7], offset: [0, 0], blur: 10, spread: 0 }], lensDispersion: 0.6, ...o.glass
     });
     // out/stop/seg.mp4: held 139x45 pt; ~+4% wide while moving, squashes -5.5% w / +6% h ~0.38 s after it
     // stops (leading edge in place); dragged ~42 pt past the end it follows the finger ~5 pt, no stretch.
-    this.jelly.configure({ press: SEG_PRESS, release: SEG_RELEASE, stretch: 0, inertia: { k: 0.0038, period: 1.08, zeta: 0.6, max: 0.08 }, pullMax: 13, pullShift: 1, pullStretch: 0, ...o.jelly });
+    this.jelly.configure({ press: SEG_PRESS, release: SEG_RELEASE, stretch: 0, inertia: SEG_INERTIA, pullMax: 13, pullShift: 1, pullStretch: 0, ...o.jelly });
   }
   // iOS 27 (t-sg-*): segments are W/n wide (pill centres 83/201/319 on a 354 pt control), the capsule is inset 2 pt inside its segment.
   get _pad() { return 0; }
