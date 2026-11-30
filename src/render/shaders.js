@@ -18,6 +18,7 @@ uniform vec4 uFill;     // colour behind the image (premultiplied)
 uniform sampler2D uCont; // page content drawn over the image (DomLayer)
 uniform vec4 uContRect;
 uniform float uHasCont;
+uniform vec4 uScrim;    // dimming layer over everything (premultiplied), e.g. the sheet scrim
 void main() {
   vec2 s = uRegion.xy + vPos * uRegion.zw;
   vec2 uv = (s - uImgRect.xy) / uImgRect.zw;
@@ -30,6 +31,7 @@ void main() {
       o = k + o * (1.0 - k.a);
     }
   }
+  o = uScrim + o * (1.0 - uScrim.a);
 }`;
 
 // Places one finished glass (atlas sub-rect) at its screen rect inside a region texture,

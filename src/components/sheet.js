@@ -14,6 +14,7 @@ const CSS = `
 .lg-sheet{position:fixed;z-index:20;box-sizing:border-box;touch-action:none;user-select:none;font:400 17px/1.3 -apple-system,system-ui,sans-serif;color:#000}
 .lg-sheet-grab{position:absolute;left:50%;top:5px;width:36px;height:5px;margin-left:-18px;border-radius:2.5px;background:rgba(60,60,67,.3);cursor:grab}
 .lg-sheet.lg-opaque{background:#fff}
+.lg-sheet-dim{position:fixed;inset:0;z-index:19;background:#000;pointer-events:none}
 .lg-dark .lg-sheet{color:#fff}
 .lg-dark .lg-sheet-grab{background:rgba(235,235,245,.3)}
 .lg-dark .lg-sheet.lg-opaque{background:#1c1c1e}
@@ -30,6 +31,27 @@ const SLOP = 8;
 // slop lost at recognition, restored as the drag goes on (grab offset at rest frames: D 40 -> 7.0, 127 -> 3.4, 160 -> 0.2)
 const lost = (d) => Math.sign(d) * 7.5 * Math.max(0, 1 - (d / 165) ** 2);
 const SETTLE = { response: 0.345, damping: 0.975 };
+// the dimming view behind the sheet: native pixels behind it are exactly 0.80 x (light) / 0.52 x (dark) of the
+// undimmed backdrop (linear fit, residual 0.2 / 0.3 levels); the glass refracts the dimmed backdrop
+const DIM = { light: 0.2, dark: 0.48 };
+
+// glass_background inputs of the iOS 27 medium sheet, read from the GPU in the simulator (light and dark).
+// They are given in the sheet's unscaled 402 pt space; the browser draws the scaled shape, so lengths and
+// the 8/3 pt source texel shrink by k = width / 402 and blur radii stay in texels.
+export function appleSheet(w, dark) {
+  const k = w / 402, L = (v) => v * k;
+  return {
+    preBlur: 0, innerAmount: L(-60), innerHeight: L(20), outerAmount: 0, outerHeight: 0, refractionBand: [L(-1), 0], refractionOpacity: 0.6,
+    blurRadius: 2.324, blurAlpha: [1, 0.5, 0, -0.5], blurDist: [L(-201), L(-1), 0, 0],
+    bleedAmount: 0, bleedHeight: 0, bleedBlur: 0, bleedOpacity: 0, bleedBand: [L(1), 0], bleedDarken: dark ? [-1, 1] : [1, 0],
+    faceMatrix: dark ? [1.236, -0.2146, -0.02156, 0.125, -0.06378, 1.086, -0.02168, 0.125, -0.06384, -0.2145, 1.278, 0.125] : [0.8633, -0.3262, -0.03284, 0.52, -0.09692, 0.6338, -0.03296, 0.52, -0.09698, -0.3262, 0.9272, 0.52],
+    bleedMatrix: dark ? [0.8672, -0.447, -0.04504, 0.125, -0.1328, 0.5532, -0.04514, 0.125, -0.1329, -0.447, 0.9551, 0.125] : [0.9663, -0.7866, -0.07935, 0.8999, -0.2339, 0.4133, -0.07947, 0.8999, -0.2339, -0.7866, 1.12, 0.8999],
+    maxLumaComplement: dark ? 0.65 : 0.06, faceOpacity: 1, blurFill: dark ? [4.648, 0, 0.9, 0.5] : [4.648, 0.9, 0, 0.5],
+    shadowOpacity: dark ? 0.6 : 0.4, shadowFaceOpacity: 0.3, shadowRadius: L(24), shadowOffset: [0, L(-8)],
+    ringOffset: [0, L(-8)], ringWidth: L(4), ringRadius: L(5), ringOpacity: 0.06, clamp: dark ? 1.12868 : 1.03078, texel: (8 / 3) * k,
+    rimDir: [1, 0], rimHeight: 0.5333, rimSpread: dark ? 0.2588 : -0.2756, rimAmount: 0.5, rimOffset: -0.5333, rimBias: -0.3, rimExtension: 1, rimBiasCorrection: 1,
+  };
+}
 
 export class GlassSheet {
   constructor(node, o = {}) {
@@ -41,6 +63,9 @@ export class GlassSheet {
     this.grab = document.createElement('div');
     this.grab.className = 'lg-sheet-grab';
     node.prepend(this.grab);
+    this._dark = !!node.closest('.lg-dark');
+    this.dim = Object.assign(document.createElement('div'), { className: 'lg-sheet-dim' });
+    node.before(this.dim);
     this.glass = new Glass(node, { variant: 'regular', radius: 54, overflow: 30, ...o.glass });
     this.top = new Spring(this._detentTop(this.o.detent));
     Object.assign(this.top, springFromResponse(SETTLE.response, SETTLE.damping));
@@ -84,7 +109,10 @@ export class GlassSheet {
     const w = Math.min(W, W - 16 + 12.44 * e(154.7));
     const r = 54 + 10.52 * e(216.9), bottom = 8 - 4.02 * e(40.8);
     Object.assign(this.el.style, { left: `${(W - w) / 2}px`, width: `${w}px`, top: `${top}px`, height: `${H - bottom - Math.min(top, med)}px`, borderRadius: `${r}px` });
-    this.glass.set({ radius: r });
+    // presence: 1 at .medium and above, fading out as the sheet leaves the screen (authored)
+    const a = (this._dark ? DIM.dark : DIM.light) * Math.min(1, Math.max(0, (H - top) / (H - med)));
+    this.dim.style.opacity = a;
+    this.glass.set({ radius: r, apple: appleSheet(w, this._dark), scrim: [0, 0, 0, a] });
   }
   snap(d) {
     this.detent = d;
@@ -109,5 +137,5 @@ export class GlassSheet {
     };
     requestAnimationFrame(step);
   }
-  destroy() { this._ac.abort(); this._tok++; this.glass.destroy(); this.grab.remove(); this.el.classList.remove('lg-sheet', 'lg-opaque'); }
+  destroy() { this._ac.abort(); this._tok++; this.glass.destroy(); this.grab.remove(); this.dim.remove(); this.el.classList.remove('lg-sheet', 'lg-opaque'); }
 }

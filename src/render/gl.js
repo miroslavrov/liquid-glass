@@ -191,7 +191,7 @@ export class GLRenderer {
   }
 
   // backdrop image (+ page content layer) for a screen region, unblurred
-  _copy(bd, target, rw, rh, region, img = bd.imageRect(), withContent = true) {
+  _copy(bd, target, rw, rh, region, img = bd.imageRect(), withContent = true, scrim = null) {
     const gl = this.gl;
     const c = withContent && bd.content?.ready ? bd.content : null;
     const cr = c ? c.rect() : { x: 0, y: 0, w: 1, h: 1 };
@@ -209,6 +209,7 @@ export class GLRenderer {
       gl.uniform4fv(u.uFill, bd.fill);
       gl.uniform4f(u.uContRect, cr.x, cr.y, cr.w, cr.h);
       gl.uniform1f(u.uHasCont, c ? 1 : 0);
+      gl.uniform4fv(u.uScrim, scrim || [0, 0, 0, 0]);
     });
   }
 
@@ -308,7 +309,7 @@ export class GLRenderer {
     e.fx = rw / e.t.w;
     e.fy = rh / e.t.h;
     gl.disable(gl.BLEND);
-    this._copy(j.backdrop, e.t, rw, rh, region);
+    this._copy(j.backdrop, e.t, rw, rh, region, undefined, true, j.scrim);
     gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
