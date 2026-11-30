@@ -13,13 +13,24 @@ import { Spring, springFromResponse } from '../core/spring.js';
 // The detent follows top + 0.08 s x velocity against a line 43 % of the way up: held still at 234.5 / 261.9 / 273.8 it goes back to
 // .medium, flicked at 277 (-950 pt/s) it goes to .large, at 347 (-1100 pt/s) back (t-sh-p*/f*, 0.041 < k < 0.098).
 // At .large the glass element is removed: the sheet turns opaque.
+// The grabber is 60 x 4 pt, 6 pt below the top, scaled with the sheet (57.61 x 3.84 at .medium). Grabber and secondary text
+// (class lg-secondary) are vibrant, the glass under them plus a bias (full layer dump sh-full-d0/d1): grabber
+// -0.228 / -0.228 / -0.220 light, +0.275 / +0.275 / +0.286 dark; secondary text -0.4 light, +0.3 dark. A positive bias is a
+// plus-lighter layer; a negative one is added to the inverted glass between two white difference layers.
 const CSS = `
 .lg-sheet{position:fixed;z-index:20;box-sizing:border-box;touch-action:none;user-select:none;font:400 17px/1.3 -apple-system,system-ui,sans-serif;color:#000}
-.lg-sheet-grab{position:absolute;left:50%;top:5px;width:36px;height:5px;margin-left:-18px;border-radius:2.5px;background:rgba(60,60,67,.3);cursor:grab}
+.lg-sheet-grab{position:absolute;left:50%;top:6px;width:60px;height:4px;margin-left:-30px;border-radius:2px;overflow:hidden;cursor:grab}
+.lg-sheet-grab>*{position:absolute;inset:0}
+.lg-sheet-grab>i,.lg-secondary>i{position:absolute;inset:0;background:#fff;mix-blend-mode:difference;pointer-events:none}
+.lg-sheet-grab>b{background:rgb(58,58,56);mix-blend-mode:plus-lighter}
+.lg-secondary{position:relative}
+.lg-secondary>b{position:relative;font-weight:inherit;color:rgb(102,102,102);mix-blend-mode:plus-lighter}
 .lg-sheet.lg-opaque{background:#fff}
 .lg-sheet-dim{position:fixed;inset:0;z-index:19;background:#000;pointer-events:none}
 .lg-dark .lg-sheet{color:#fff}
-.lg-dark .lg-sheet-grab{background:rgba(235,235,245,.3)}
+.lg-dark .lg-sheet-grab>i,.lg-dark .lg-secondary>i{display:none}
+.lg-dark .lg-sheet-grab>b{background:rgb(70,70,73)}
+.lg-dark .lg-secondary>b{color:rgb(77,77,77)}
 .lg-dark .lg-sheet.lg-opaque{background:#1c1c1e}
 `;
 let styled = false;
@@ -64,11 +75,19 @@ export class GlassSheet {
     style();
     this.o = { detent: 'medium', medium: 459 / 874, largeTop: 62, toLarge: 0.43, dismiss: 160, ...o };
     this.el = node;
+    this._content = [...node.children];
     this._ac = new AbortController();
     node.classList.add('lg-sheet');
     this.grab = document.createElement('div');
     this.grab.className = 'lg-sheet-grab';
+    this.grab.innerHTML = '<i></i><b></b><i></i>';
     node.prepend(this.grab);
+    for (const el of node.querySelectorAll('.lg-secondary')) {
+      if (el.querySelector(':scope>b')) continue;
+      const b = document.createElement('b');
+      b.append(...el.childNodes);
+      el.append(document.createElement('i'), b, document.createElement('i'));
+    }
     this._dark = !!node.closest('.lg-dark');
     this.dim = Object.assign(document.createElement('div'), { className: 'lg-sheet-dim' });
     node.before(this.dim);
@@ -119,6 +138,10 @@ export class GlassSheet {
     const w = Math.min(W, W - 16 + 12.44 * e(154.7));
     const r = 54 + 10.52 * e(216.9), bottom = 8 - 4.02 * e(40.8);
     Object.assign(this.el.style, { left: `${(W - w) / 2}px`, width: `${w}px`, top: `${top}px`, height: `${H - bottom - Math.min(top, med)}px`, borderRadius: `${r}px` });
+    // content scales with the sheet like the native layer; zoom, not a transform, which would isolate the blend layers from the glass
+    const k = w / W;
+    for (const c of this._content) c.style.zoom = k;
+    Object.assign(this.grab.style, { top: `${6 * k}px`, width: `${60 * k}px`, height: `${4 * k}px`, marginLeft: `${-30 * k}px`, borderRadius: `${2 * k}px` });
     // presence: 1 at .medium and above, fading out as the sheet leaves the screen (authored)
     const a = (this._dark ? DIM.dark : DIM.light) * Math.min(1, Math.max(0, (H - top) / (H - med)));
     this.dim.style.opacity = a;
