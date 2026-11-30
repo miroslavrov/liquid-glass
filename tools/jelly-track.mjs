@@ -1,4 +1,4 @@
-// usage: node tools/jelly-track.mjs <url> <knob-owner-expr> x0off "dx dy ms|hold ms ..." [release=1]
+// usage: node tools/jelly-track.mjs <url> <knob-owner-expr> x0off "dx dy ms|hold ms|up ms|down ..." [release=1]
 // Replays a native jcap gesture (device pt == css px) on a glass control and prints the knob lens per frame
 // in the format of research tools/jelly.py: t cx cy w h b (w,h = lens size incl. lift, strain and jelly).
 const [url, owner, gesture, rel = '1'] = process.argv.slice(2);
@@ -24,6 +24,8 @@ const at = g[0] === 'at' ? g.splice(0, 3).slice(1).map(Number) : [0, 0];
 let x = x0 + at[0], y = y0 + at[1]; m('mouseMoved', x, y); m('mousePressed', x, y);
 for (let i = 0; i < g.length;) {
   if (g[i] === 'hold') { await sleep(+g[i + 1]); i += 2; continue; }
+  if (g[i] === 'up') { m('mouseReleased', x, y); await sleep(+g[i + 1]); i += 2; continue; }
+  if (g[i] === 'down') { m('mousePressed', x, y); i += 1; continue; }
   const tx = x0 + +g[i], ty = y0 + +g[i + 1], ms = +g[i + 2], n = Math.max(1, Math.round(ms / 8.33));
   const sx = x, sy = y, t0 = Date.now();
   for (let k = 1; k <= n; k++) { while (Date.now() - t0 < k * 8.333) await sleep(1); m('mouseMoved', sx + (tx - sx) * k / n, sy + (ty - sy) * k / n); }

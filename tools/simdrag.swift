@@ -1,6 +1,7 @@
 // Mouse drag on the Simulator window (touch on the device).
 // usage: swift tools/simdrag.swift ox oy scale  x0 y0 [x y ms]...  (device pt; ox,oy = screen pos of device pt 0,0; scale = screen px per pt)
-// a segment "x y ms" moves to (x,y) over ms milliseconds at 120 Hz; "hold ms" = keep still.
+// a segment "x y ms" moves to (x,y) over ms milliseconds at 120 Hz; "hold ms" = keep still;
+// "up ms" = lift and wait, "down" = touch again at the current point (repeated / interrupted taps).
 import CoreGraphics
 import Foundation
 let a = CommandLine.arguments.dropFirst().map { $0 }
@@ -14,6 +15,8 @@ post(.mouseMoved, P(x, y)); usleep(50_000)
 post(.leftMouseDown, P(x, y))
 var i = 5
 while i < a.count {
+  if a[i] == "up" { post(.leftMouseUp, P(x, y)); usleep(useconds_t(Double(a[i + 1])! * 1000)); i += 2; continue }
+  if a[i] == "down" { post(.leftMouseDown, P(x, y)); i += 1; continue }
   if a[i] == "hold" { usleep(useconds_t(Double(a[i + 1])! * 1000)); post(.leftMouseDragged, P(x, y)); i += 2; continue }
   let tx = Double(a[i])!, ty = Double(a[i + 1])!, ms = Double(a[i + 2])!
   let n = max(1, Int(ms / 8.33))
