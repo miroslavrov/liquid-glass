@@ -440,7 +440,8 @@ export class GlassToggle {
     this.checked = !!o.checked;
     let x0 = 0, moved = false, start = false, crossed = false;
     drag(node, {
-      down: (e) => { x0 = e.clientX; moved = false; crossed = false; start = this.checked; this.knob.on(true); this.knob.j.track(e.clientX, e.clientY); },
+      down: (e) => {
+        this._downT = performance.now(); x0 = e.clientX; moved = false; crossed = false; start = this.checked; this.knob.on(true); this.knob.j.track(e.clientX, e.clientY); },
       move: (e) => {
         this.knob.j.track(e.clientX, e.clientY);
         const dx = e.clientX - x0;
@@ -462,7 +463,8 @@ export class GlassToggle {
         // once it crossed, the side at release wins (t-tg2-r-back)
         const p = moved && crossed ? parseFloat(node.dataset.p) > 0.5 : !this.checked;
         this.setChecked(p, true);
-        setTimeout(() => this._dead || this.knob.on(false), 140);
+        // t-tg2-tap: a 52 ms tap keeps the lens lifted until ~.26 s after touch-down; t-tg2-r6: a long drag drops it at touch end
+        setTimeout(() => this._dead || this.knob.on(false), Math.max(0, 262 - (performance.now() - this._downT)));
       },
     }, this._ac.signal);
     node.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); this.setChecked(!this.checked, true); } }, { signal: this._ac.signal });
