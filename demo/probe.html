@@ -12,8 +12,8 @@
 <body>
 <img id="bg" alt="">
 <script type="module">
-  // ?layout=A|B&var=regular|clear&dark=0|1&bg=lv|lh|k128|A-x...
-  import { Glass, setBackdrop } from '../src/index.js';
+  // ?layout=A|B&var=regular|clear&dark=0|1&bg=lv|lh|k128|A-x...&apple=1 (capsules/circles on the GPU-read capsule material)
+  import { Glass, setBackdrop, appleCapsule } from '../src/index.js';
   const q = new URLSearchParams(location.search);
   const bg = document.getElementById('bg');
   bg.src = `../reference/probe/bg/probe-${q.get('bg') || 'lv'}.png`;
@@ -23,7 +23,8 @@
     const el = Object.assign(document.createElement('div'), { className: 'g' });
     Object.assign(el.style, { left: `${c.x + (c.w - c.gw) / 2}px`, top: `${c.y + (c.h - c.gh) / 2}px`, width: `${c.gw}px`, height: `${c.gh}px` });
     document.body.appendChild(el);
-    new Glass(el, { variant: q.get('var') || 'clear', scheme: q.get('dark') === '1' ? 'dark' : 'light', radius: c.shape === 'rect' || !c.shape ? c.r : 'capsule' });
+    new Glass(el, { variant: q.get('var') || 'clear', scheme: q.get('dark') === '1' ? 'dark' : 'light', radius: c.shape === 'rect' || !c.shape ? c.r : 'capsule',
+      ...(q.get('apple') === '1' && c.shape !== 'rect' && { apple: Object.assign(appleCapsule(q.get('dark') === '1', Math.min(c.gw, c.gh)), { texel: 1 / 3 }) }) });
   }
 </script>
 </body>
