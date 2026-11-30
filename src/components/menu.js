@@ -385,8 +385,9 @@ export class GlassMenu {
     this._lastT = tt;
     // content: clipped to the panel element, laid out at its settled place
     Object.assign(this.clip.style, { inset: 'auto', left: e.left - l + 'px', top: e.top - t + 'px', width: 2 * a.hw + 'px', height: 2 * a.hh + 'px', borderRadius: a.radius + 'px' });
-    const target = this._to;
-    this.inner.style.transform = `translate(${target.left - e.left}px,${target.top - e.top}px)`;
+    // rows ride on the panel element: the context-menu list frame equals the element frame every open frame (layers-sync)
+    this.inner.style.transformOrigin = '0 0';
+    this.inner.style.transform = `scale(${a.s})`;
     // iOS keeps two copies of the rows at their settled place: A, bare, fading in critically damped (0.4 s), then C,
     // rows plus the panel's own glass, fading out (0.568 s, 0.834). C's glass covers and bends A, so A reads sharp
     // only as C leaves
@@ -404,6 +405,7 @@ export class GlassMenu {
     for (const k in e) this.s[k].set(this._to[k]);
     this.glass.set({ elements: null });
     this.clip.style.cssText = '';
+    this.inner.style.transformOrigin = '';
     return this._applyShape();
   }
 
