@@ -146,8 +146,10 @@ export class Jelly {
     if (ps && scale > 1 && scale >= this.scale.target) {
       // o.press: { response, damping, v0 (step fractions / s at touch-down), snap (opacity jumps) }
       Object.assign(this.scale, springFromResponse(ps.response, ps.damping));
-      this.scale.velocity = ps.v0 * (scale - this.scale.value);
-      this._scAt = now + (ps.delay ?? 0) * 1000;
+      // ps.rekick (s delay): pressed again while still lifted, iOS re-kicks the lens with the full touch-down velocity (t-tg-int: 58.8 -> 64.4 pt)
+      const re = ps.rekick != null && this.scale.target > 1;
+      this.scale.velocity = ps.v0 * (scale - (re ? 1 : this.scale.value));
+      this._scAt = now + ((re ? ps.rekick : ps.delay) ?? 0) * 1000;
       if (ps.snap && opacity != null) this.opacity.set(opacity);
       this._land = ps.land ? 0 : null;
     } else {

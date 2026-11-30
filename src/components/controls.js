@@ -130,7 +130,7 @@ const SLIDER_INERTIA = { k: 0.00412, period: 0.5949, zeta: 0.4672, delay: 0.0899
 const TOGGLE_FOLLOW = { response: 0.454, damping: 0.92, gain: 1.0297 };
 // Knob slide after touch end (t-tg2-tap, from the touch-end frame): resp .28 z 1.12, 16 ms after touch end.
 const TOGGLE_SLIDE = { response: 0.28, damping: 1.12, delay: 0.016 };
-const TOGGLE_PRESS = { response: 0.2577, damping: 0.572, delay: 0.0117, v0: 10.76, snap: true };
+const TOGGLE_PRESS = { response: 0.2577, damping: 0.572, delay: 0.0117, v0: 10.76, snap: true, rekick: 0.04 };
 // Lens shrink at touch end (t-tg2-s3..s70, w 58 -> 37 from the touch-end frame): resp .495 z .72, no delay (rms .30 pt).
 const TOGGLE_RELEASE = { response: 0.4954, damping: 0.72, delay: 0, v0: 0 };
 const SEG_PRESS = { response: 0.2877, damping: 0.9437, v0: 9.1 };
@@ -464,7 +464,7 @@ export class GlassToggle {
     let x0 = 0, moved = false, start = false;
     drag(node, {
       down: (e) => {
-        this._downT = performance.now(); x0 = e.clientX; moved = false; this._xd = false; start = this.checked; this.knob.on(true); this.knob.j.track(e.clientX, e.clientY); },
+        clearTimeout(this._uh); this._downT = performance.now(); x0 = e.clientX; moved = false; this._xd = false; start = this.checked; this.knob.on(true); this.knob.j.track(e.clientX, e.clientY); },
       move: (e) => {
         this.knob.j.track(e.clientX, e.clientY);
         const dx = e.clientX - x0;
@@ -482,7 +482,8 @@ export class GlassToggle {
         const p = moved && this._xd ? parseFloat(node.dataset.p) > 0.5 : !this.checked;
         this.setChecked(p, true);
         // t-tg2-tap: a 52 ms tap keeps the lens lifted until ~.26 s after touch-down; t-tg2-r6: a long drag drops it at touch end
-        setTimeout(() => this._dead || this.knob.on(false), Math.max(0, 262 - (performance.now() - this._downT)));
+        // t-tg-int1/2: a second tap inside that window keeps the lens lifted (re-pressed) and restarts it
+        this._uh = setTimeout(() => this._dead || this.knob.on(false), Math.max(0, 262 - (performance.now() - this._downT)));
       },
     }, this._ac.signal);
     node.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); this.setChecked(!this.checked, true); } }, { signal: this._ac.signal });
