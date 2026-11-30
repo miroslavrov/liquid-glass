@@ -225,7 +225,7 @@ Reference scene `SCREEN=menu` (SwiftUI `Menu` with `.buttonStyle(.glass)`, `.con
 
 | Quantity | Value | Provenance |
 |---|---|---|
-| Rest button | 23.3..152.3 × 161.7..213 pt | measured |
+| Rest button | 24, 162, 127.67 × 50.33 pt (SwiftUI.SDFLayer frame; the old 23.3..152.3 × 161.7..213 was a screenshot estimate including the anti-aliased edge) | measured |
 | Open panel | 250 × 209 pt; settled top-left = the pressed button's top-left at release, so it moves with press duration: tap (40 ms) at the rest button's 23.3, 161.7; 120–300 ms hold ≈ 13, 157 (`menu-open-tap-d*.png`, layer dumps). `menu-open-d*.png` were taken after holds of different length (20.7, 160.3 light) | measured |
 | Corner | ~34 pt | measured |
 | Rows | 42 pt from a 10.7 pt top inset; icon centre +40.8, label +65.8; divider block 21.5 pt, line inset 24.6 | measured |
