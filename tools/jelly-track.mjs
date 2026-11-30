@@ -1,4 +1,4 @@
-// usage: node tools/jelly-track.mjs <url> <knob-owner-expr> x0off "[at dx dy] dx dy ms|hold ms|up ms|at dx dy|down ..." [release=1]
+// usage: [RAW=1: one move per segment, as the logged touches] node tools/jelly-track.mjs <url> <knob-owner-expr> x0off "[at dx dy] dx dy ms|hold ms|up ms|at dx dy|down ..." [release=1]
 // Replays a native jcap gesture (device pt == css px) on a glass control and prints the knob lens per frame
 // in the format of research tools/jelly.py: t cx cy w h b (w,h = lens size incl. lift, strain and jelly).
 const [url, owner, gesture, rel = '1'] = process.argv.slice(2);
@@ -31,7 +31,7 @@ for (let i = 0; i < g.length;) {
   if (g[i] === 'up') { m('mouseReleased', x, y); T += +g[i + 1]; await until(T); i += 2; continue; }
   if (g[i] === 'down') { m('mousePressed', x, y); i += 1; continue; }
   if (g[i] === 'at') { x = x0 + +g[i + 1]; y = y0 + +g[i + 2]; fire('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none', buttons: 0 }); i += 3; continue; }
-  const tx = x0 + +g[i], ty = y0 + +g[i + 1], ms = +g[i + 2], n = Math.max(1, Math.round(ms / 8.33));
+  const tx = x0 + +g[i], ty = y0 + +g[i + 1], ms = +g[i + 2], n = process.env.RAW ? 1 : Math.max(1, Math.round(ms / 8.33));
   const sx = x, sy = y, T0 = T;
   for (let k = 1; k <= n; k++) { await until(T0 + k * ms / n); m('mouseMoved', sx + (tx - sx) * k / n, sy + (ty - sy) * k / n); }
   T = T0 + ms; x = tx; y = ty; i += 3;
