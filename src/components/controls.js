@@ -185,6 +185,11 @@ function lensLayer(kn, rects, kx, ky) {
   });
 }
 
+// Fitted on b/c/p/n-l-hold.txt (Glass, circle, Prominent, nav bar), size step p = (w - w0) / 16: rms .031, 7% overshoot.
+const BTN_PRESS = { response: 0.2787, damping: 0.642, delay: 0.028, v0: 0 };
+// Release on the same captures: rms .041, ~27% undershoot (-4.3 pt whatever the width).
+const BTN_RELEASE = { response: 0.404, damping: 0.3861, delay: 0.0102, v0: 0 };
+
 export class GlassButton {
   constructor(node, o = {}) {
     style();
@@ -198,7 +203,7 @@ export class GlassButton {
     // Layer dumps (jelly/b-*.txt, held 98x60.1): 60 pt away the centre leans ~0.8 pt (160 pt: 2.9) and the glass
     // stretches along the pull, area kept (right 98.8x59.7, up 96.5x61.1, up 160 pt 93.3x63.1). Scales with width
     // as in the Prominent video (btn2.mp4).
-    this.jelly = new Jelly(this.glass, { content: true, pullMax: 1e4, pullShift: 0.016 * bw / 82, pullStretch: 0.0172 * (bw / 82) ** 1.4, pullCross: 0.93, ...o.jelly });
+    this.jelly = new Jelly(this.glass, { content: true, press: BTN_PRESS, release: BTN_RELEASE, pullMax: 1e4, pullShift: 0.016 * bw / 82, pullStretch: 0.0172 * (bw / 82) ** 1.4, pullCross: 0.93, ...o.jelly });
     let sx = 0, sy = 0;
     drag(node, {
       down: (e) => {
