@@ -198,16 +198,18 @@ export class GlassButton {
     node.classList.add('lg-btn');
     if (o.tint) node.classList.add('lg-prominent');
     this.glass = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 24, lift: o.tint ? 0 : 17, wash: o.tint ? 0.15 : 0, ...o });
-    // Stretch at 300 pt: circle +6.7%, Glass +8.1%, Prominent +8.9% (~width^0.4).
     const bw = node.offsetWidth || 82;
     // Layer dumps (jelly/b-*.txt, b-leave-*.txt; held 98x60.1). The glass is a smooth, non-oscillating function of the
     // finger offset d (no velocity stretch, no lag), ~0.2 s behind it; lean and stretch grow as d ** 1.4 and a
     // horizontal pull acts 1.41x a vertical one: 160 pt right -> +4.1 pt, 102.1x57.6; 160 pt up -> -2.9 pt, 93.3x63.1;
-    // 60 pt: ~0.8 pt, right 98.8x59.7, up 96.5x61.1. Scaled with width as in the Prominent video (btn2.mp4).
+    // 60 pt: ~0.8 pt, right 98.8x59.7, up 96.5x61.1. Across sizes (p/c-leave-*.txt) the lean follows the button's own
+    // dimension (right: circle 2.9, Glass 4.1, Prominent 5.5; up ~3 for all) and the stretch is the same fraction
+    // (~4% along x, ~5% along y, area kept), so the gain carries width / height and the rest is size-free.
+    const bh = node.offsetHeight || 50.33;
     this.jelly = new Jelly(this.glass, {
       content: true, press: BTN_PRESS, release: BTN_RELEASE, stretch: 0, lag: 0, damping: 1,
-      pullMax: 1e9, pullExp: 1.4, pullGain: [1.414, 1],
-      pullShift: 0.002165 * bw / 82, pullStretch: 0.00362 * (bw / 82) ** 1.4, pullCross: 0.98, ...o.jelly
+      pullMax: 1e9, pullExp: 1.4, pullGain: [1.414 * bw / 82, bh / 50.33],
+      pullShift: 0.002165, pullStretch: 0.00362, pullCross: 0.99, ...o.jelly
     });
     let sx = 0, sy = 0;
     drag(node, {
