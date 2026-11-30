@@ -242,6 +242,23 @@ export class GlassButton {
     const ap = o.apple === false ? undefined : o.apple ?? appleButton(node.offsetHeight || 50.33, o.scheme === 'dark', o.tint);
     this.glass = new Glass(node, { variant: 'small', radius: 'capsule', overflow: 24, lift: o.tint ? 0 : 17, wash: o.tint ? 0.15 : 0, ...o, ...(ap && { apple: ap, tint: undefined }) });
     const bw = node.offsetWidth || 82;
+    // iOS GlowContainerView sits above the bar items, so LittleGlow (a mix toward white, see the shader) also greys
+    // the glyphs (navbar-held-d0: ellipsis ~ 36 grey). Drawn here as a DOM layer over the content; the shader keeps BigGlow.
+    if (ap && o.glowOver !== false && o.pressGlow !== false) {
+      const ov = el('div', 'lg-glowover', node);
+      Object.assign(ov.style, { position: 'absolute', inset: '0', borderRadius: '999px', pointerEvents: 'none', zIndex: 2 });
+      const peak = o.scheme === 'dark' ? 0.376 : 0.357, k = o.scheme === 'dark' ? 1.77 : 1.535;
+      this.glass.options.glowCore = 0;
+      const set = this.glass.setTouch.bind(this.glass);
+      this.glass.setTouch = (x, y, a, r = 0) => {
+        set(x, y, a, r);
+        if (!(a > 0.002)) { ov.style.background = 'none'; return; }
+        const b = node.getBoundingClientRect(), f = node.offsetWidth / (b.width || 1);
+        const sg = r * k * f, stops = [];
+        for (let i = 0; i <= 10; i++) { const p = i / 4; stops.push(`rgba(255,255,255,${(peak * a * Math.exp(-p * p)).toFixed(4)}) ${(p * sg).toFixed(2)}px`); }
+        ov.style.background = `radial-gradient(circle at ${((x - b.left) * f).toFixed(2)}px ${((y - b.top) * (node.offsetHeight / (b.height || 1))).toFixed(2)}px, ${stops.join(', ')})`;
+      };
+    }
     // Layer dumps (jelly/b-*.txt, b-leave-*.txt; held 98x60.1). The glass is a smooth, non-oscillating function of the
     // finger offset d (no velocity stretch, no lag), ~0.2 s behind it; lean and stretch grow as d ** 1.4 and a
     // horizontal pull acts 1.41x a vertical one: 160 pt right -> +4.1 pt, 102.1x57.6; 160 pt up -> -2.9 pt, 93.3x63.1;
