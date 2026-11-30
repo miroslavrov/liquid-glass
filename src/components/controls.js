@@ -743,10 +743,14 @@ class Selector {
     const T = this.o.tapGlide, w = (this.el.clientWidth - this._pad * 2) / this.buttons.length;
     clearTimeout(this._uh);
     this._uh = setTimeout(() => {
-      const held = this._dropT != null;
-      if (!held) this._press(true);
+      // within ~20 ms of the drop counts as dropping (rv150-2 re-lifts, rv80-1 at 44 ms does not); timers fire late
+      const held = this._dropT != null && this._dropAt - performance.now() > 20;
+      if (!held) { this._keepLift(); this._press(true); }
       this._glide(i, w, { ...T, delay: 0 });
-      if (!held) this._dropT = setTimeout(() => { this._dropT = null; this.jelly.release(); this._press(false); }, T.lift * 1000);
+      if (!held) {
+        this._dropAt = performance.now() + T.lift * 1000;
+        this._dropT = setTimeout(() => { this._dropT = null; this.jelly.release(); this._press(false); }, T.lift * 1000);
+      }
     }, T.delay * 1000);
   }
   _keepLift() { clearTimeout(this._dropT); this._dropT = null; }
