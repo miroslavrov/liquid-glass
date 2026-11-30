@@ -61,6 +61,10 @@ Controlled or uncontrolled (pass the callbacks from a client component):
 | `GlassStepper` | `value` / `defaultValue`, `min`, `max`, `step`, `onChange(value)` |
 | `GlassProgress` | `value` (0–1) |
 | `GlassSegmented`, `GlassTabBar` | `items`, `index` / `defaultIndex`, `onChange(index)` |
+| `GlassMenu` | `items` (`{ label, icon, role }` or `'-'`), `onSelect(index, item)`, `glass`, `button`; children are the button label |
+| `GlassLevel` | Control Center bar: `value` / `defaultValue` (0–1), `onChange(value)`, `icon`, `radius` |
+| `GlassSheet` | `detent` / `defaultDetent` (`'medium'`, `'large'`), `onDismiss()`, `glass`, children |
+| `GlassSearch` | `placeholder`, `width`, `focusWidth`, `inputProps` (passed to the inner `<input>`) |
 
 Hooks: `useGlass(ref, options)` returns the `Glass` instance, `useGlassBackdrop(ref, { content })`.
 A complete Next.js app is in `examples/next`. Every control also has `destroy()` in the core API.
@@ -112,7 +116,8 @@ Globals: `setBackdrop(target, { content })` (`content`: element whose subtree is
 
 ## Components
 
-`GlassButton`, `GlassSlider`, `GlassToggle`, `GlassSegmented`, `GlassTabBar` and the `Jelly`
+`GlassButton`, `GlassSlider`, `GlassToggle`, `GlassSegmented`, `GlassTabBar`, `GlassMenu`,
+`GlassLevel`, `GlassSheet`, `GlassSearch` and the `Jelly`
 helper. `Jelly` tracks pointer velocity: slow drags barely deform the shape, fast flicks stretch it
 along the motion and the under-damped springs wobble back on release (`response`, `damping`,
 `stretch`, `maxStretch`, `lag`).

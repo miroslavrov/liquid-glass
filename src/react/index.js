@@ -138,6 +138,43 @@ export const GlassMenu = forwardRef(function GlassMenu({ items, onSelect, scheme
   return createElement('button', { type, 'aria-haspopup': 'menu', ...rest, ref: useMergedRef(ref, fwd) }, children);
 });
 
+// Control Center level bar (brightness / volume); `icon` is an svg/html string.
+export const GlassLevel = forwardRef(function GlassLevel({ value, defaultValue = 0.5, onChange, icon, radius, scheme, glass, ...rest }, fwd) {
+  const ref = useRef(null);
+  const cb = useLatest(onChange);
+  const ctl = useControl(core.GlassLevel, ref, { value: value ?? defaultValue, ...defined({ icon, radius, scheme, glass }) }, [icon, radius, scheme, keyOf(glass ?? {})]);
+  useIsoLayoutEffect(() => {
+    if (!ctl) return;
+    const on = (e) => cb.current?.(e.detail);
+    ctl.el.addEventListener('input', on);
+    return () => ctl.el.removeEventListener('input', on);
+  }, [ctl]);
+  useIsoLayoutEffect(() => { if (ctl && value !== undefined && ctl._v !== value) ctl.setValue(value); }, [ctl, value]);
+  return createElement('div', { role: 'slider', 'aria-valuemin': 0, 'aria-valuemax': 1, ...rest, ref: useMergedRef(ref, fwd) });
+});
+
+// Bottom sheet with a draggable grabber; `detent` ('medium' | 'large') is controlled, `onDismiss` fires after a swipe down.
+export const GlassSheet = forwardRef(function GlassSheet({ detent, defaultDetent = 'medium', onDismiss, glass, children, ...rest }, fwd) {
+  const ref = useRef(null);
+  const cb = useLatest(onDismiss);
+  const ctl = useControl(core.GlassSheet, ref, { detent: detent ?? defaultDetent, ...defined({ glass }) }, [keyOf(glass ?? {})]);
+  useIsoLayoutEffect(() => {
+    if (!ctl) return;
+    const on = () => cb.current?.();
+    ctl.el.addEventListener('dismiss', on);
+    return () => ctl.el.removeEventListener('dismiss', on);
+  }, [ctl]);
+  useIsoLayoutEffect(() => { if (ctl && detent && ctl.detent !== detent) { ctl.el.style.display = ''; ctl.snap(detent); } }, [ctl, detent]);
+  return createElement('div', { role: 'dialog', ...rest, ref: useMergedRef(ref, fwd) }, children);
+});
+
+// Search field that narrows on focus and shows the round clear button; input props go to the inner <input>.
+export const GlassSearch = forwardRef(function GlassSearch({ placeholder = 'Search', width, focusWidth, scheme, glass, inputProps, ...rest }, fwd) {
+  const ref = useRef(null);
+  useControl(core.GlassSearch, ref, defined({ placeholder, width, focusWidth, scheme, glass }), [width, focusWidth, scheme, keyOf(glass ?? {})]);
+  return createElement('div', { role: 'search', ...rest, ref: useMergedRef(ref, fwd) }, createElement('input', { type: 'search', placeholder, ...inputProps }));
+});
+
 export const GlassSegmented = selector(core.GlassSegmented, 'GlassSegmented');
 export const GlassTabBar = selector(core.GlassTabBar, 'GlassTabBar');
 

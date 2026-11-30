@@ -64,3 +64,18 @@ export interface GlassMenuProps extends Omit<ComponentPropsWithoutRef<'button'>,
   scheme?: Scheme; glass?: GlassOptions; button?: GlassOptions;
 }
 export const GlassMenu: ForwardRefExoticComponent<GlassMenuProps & RefAttributes<HTMLButtonElement>>;
+
+export interface GlassLevelProps extends Div {
+  value?: number; defaultValue?: number; onChange?: (value: number) => void; icon?: string; radius?: number; scheme?: Scheme; glass?: GlassOptions;
+}
+export const GlassLevel: ForwardRefExoticComponent<GlassLevelProps & RefAttributes<HTMLDivElement>>;
+
+export interface GlassSheetProps extends Div {
+  detent?: 'medium' | 'large'; defaultDetent?: 'medium' | 'large'; onDismiss?: () => void; glass?: GlassOptions; children?: ReactNode;
+}
+export const GlassSheet: ForwardRefExoticComponent<GlassSheetProps & RefAttributes<HTMLDivElement>>;
+
+export interface GlassSearchProps extends Div {
+  placeholder?: string; width?: number; focusWidth?: number; scheme?: Scheme; glass?: GlassOptions; inputProps?: ComponentPropsWithoutRef<'input'>;
+}
+export const GlassSearch: ForwardRefExoticComponent<GlassSearchProps & RefAttributes<HTMLDivElement>>;
