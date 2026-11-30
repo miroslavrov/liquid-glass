@@ -157,8 +157,8 @@ const SEG_RELEASE = { response: 0.2768, damping: 0.9411, v0: -5.3 };
 // to the nearest segment: resp .5099 z .7509, ~7 ms after touch end (rms .21 pt over 4 runs; tools/sgrel.py).
 const SEG_SETTLE = { response: 0.5099, damping: 0.7509 };
 // Drag strain (w/138 - 1 while held, t-sg-r-slow/r-fast/l-fast/over, tools/sgstrain.py): rms .0024 (old k .0038 / 1.08 / .6: .018).
-// tools/sgtapfit.py on t-sg-tq1/2/4: centre rms 2.2 pt, bounds lift rms .12 pt (matches SEG_PRESS/SEG_RELEASE), strain rms .006
-const SEG_TAP = { response: 0.4612, damping: 0.8604, delay: 0.018, lift: 0.2146, stretch: 0, tau: 0.1841,
+// centre: browser grid on t-sg-tq1/tq2 (1 seg) + t-sg-int1/int2 (2 seg, mid-glide retarget) -> resp .40 z .86; sgtapfit.py: bounds lift rms .12 pt (matches SEG_PRESS/SEG_RELEASE), strain rms .006
+const SEG_TAP = { response: 0.40, damping: 0.86, delay: 0.018, lift: 0.2146, stretch: 0, tau: 0.1841,
   inertia: { k: 0.00381, period: 0.5918, zeta: 0.4902, delay: 0.0858, smooth: 37.4, max: 0.2, log: true, ky: 1.206 } };
 const SEG_INERTIA = { k: 0.00554, period: 0.6424, zeta: 0.2818, smooth: 4.19, max: 0.08 };
 const SLIDER_PRESS = { response: 0.264, damping: 0.6463, v0: 17.7, snap: true, land: true };
@@ -720,7 +720,7 @@ class Selector {
     const gi = G.inertia ?? this.o.glideInertia;
     if (gi) { this._dragIn ??= this.jelly.o.inertia; this.jelly.o.inertia = gi; this.jelly.shiftDir = Math.sign(i - this.pos) || null; }
     // a new tap mid-glide retargets the running spring (t-tb-int2/int31: velocity kept, same spring)
-    let p = this.pos, v = was ? this._gv ?? 0 : 0, f = 0, last = performance.now();
+    let p = this.pos, v = was ? this._gv ?? 0 : (G.v0 ?? 0) * (i - p), f = 0, last = performance.now();
     const step = (t) => {
       if (tok !== this._tok || this._dead) { if (this._gtok === tok) { this._gl = false; this.jelly.gx = 1; } return; }
       const dt = Math.min((t - last) / 1000, 0.05); last = t;
