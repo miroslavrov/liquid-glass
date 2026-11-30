@@ -24,7 +24,7 @@
     Object.assign(el.style, { left: `${c.x + (c.w - c.gw) / 2}px`, top: `${c.y + (c.h - c.gh) / 2}px`, width: `${c.gw}px`, height: `${c.gh}px` });
     document.body.appendChild(el);
     new Glass(el, { variant: q.get('var') || 'clear', scheme: q.get('dark') === '1' ? 'dark' : 'light', radius: c.shape === 'rect' || !c.shape ? c.r : 'capsule',
-      ...(q.get('apple') === '1' && { apple: Object.assign(appleCapsule(q.get('dark') === '1', Math.min(c.gw, c.gh)), { texel: 1 / 3 }) }) });
+      ...(q.get('apple') === '1' && { apple: Object.assign(appleCapsule(q.get('dark') === '1', Math.min(c.gw, c.gh)), { texel: 1 / 3 }, JSON.parse(q.get('ov') || '{}')) }) });
   }
 </script>
 </body>
