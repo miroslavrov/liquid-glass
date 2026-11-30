@@ -118,8 +118,7 @@ export function iosMenuOpen(T, b, t, radius = IOS_RADIUS, press = 1) {
 // (1 -> half button height / W) and x, the pivot's scale and width (circle -> button) and the row/label
 // cross-fade (rms <= 0.08 pt / 0.004); the panel's unscaled height goes back to W on its own spring (0.471 s, 0.859)
 // and both y positions take a kick (rms 0.4 / 0.8 pt). The panel's corner returning to a circle is inferred.
-// Authored: at 0.3 s (p 0.97) the pivot hands over to the real button (its glass is not the measured capsule
-// material yet); this drops the 1.1 % overshoot. Synced close video, 18 frames: MAE 7.54 (fitted) -> 6.55.
+// Synced close video, 18 frames: MAE 7.54 (fitted edge springs) -> 6.29.
 export function iosMenuClose(T, A, B, b, close = {}) {
   const P = springStep(T - 0.0075, 0.494, 0.8, 1.8), Q = springStep(T, 0.4711, 0.8591, 0);
   const bw = b.right - b.left, bh = b.bottom - b.top, bc = [(b.left + b.right) / 2, (b.top + b.bottom) / 2];
@@ -128,7 +127,7 @@ export function iosMenuClose(T, A, B, b, close = {}) {
   const panel = { cx: A.cx + (bc[0] - A.cx) * P, cy: A.cy + (bc[1] - A.cy) * ky, hw: (s * W) / 2, hh: (s * lh) / 2, radius: s * lr, lw: W, lh, s };
   const qs = B.s + (1 - B.s) * P, qw = B.lw + (bw - B.lw) * P, qy = P + 20.619 * springImpulse(T - 0.062, 0.588, 0.6838);
   const pivot = { cx: B.cx + (bc[0] - B.cx) * P, cy: B.cy + (bc[1] - B.cy) * qy, hw: (qs * qw) / 2, hh: (qs * bh) / 2, radius: (qs * bh) / 2 };
-  return { panel, pivot, p: P, done: T > (close.handoff ?? 0.3) };
+  return { panel, pivot, p: P, done: T > (close.handoff ?? 0.9) };
 }
 
 export class GlassMenu {
@@ -138,7 +137,11 @@ export class GlassMenu {
     this.o = o;
     this.items = o.items || [];
     this._ac = new AbortController();
-    this.button = new GlassButton(node, { scheme: o.scheme, ...o.button });
+    // the button is the measured capsule glass (open9.log, last close frame: inner -25.17, outer 16, blur 12 at 2/3 pt
+    // texels, blurAlpha 0,0,-.5,-.5, shadow .04): the search field's material at half the button height
+    const dark = o.scheme === 'dark' || !!node.closest('.lg-dark');
+    const cap = o.morph === 'fitted' ? undefined : Object.assign(scaleApple(appleSearch(dark), (node.offsetHeight || 50.33) / 48), { texel: 2 / 3 });
+    this.button = new GlassButton(node, { scheme: o.scheme, ...(cap && { apple: cap }), ...o.button });
     this.isOpen = false;
     const sig = { signal: this._ac.signal };
     node.addEventListener('click', () => (this.isOpen ? this.close() : this.open()), sig);
@@ -291,7 +294,7 @@ export class GlassMenu {
     if (e && this._c1) { const k = e[2] + (1 - e[2]) * this._c1; ap.texel = (8 / 3) * k; ap.blurDist = ap.blurDist.map((v) => (v / e[2]) * k); }
     // closing, the material runs from the panel's to the button's with the morph (open9.log: shadow .4 -> .04,
     // outer 52.25 -> 16, blur 3 -> 12 texels of 8/3 -> 2/3 pt); the button end is the capsule glass of the search field
-    if (this._close && this._closeP != null) { const a = this._close.A; Object.assign(ap, mixApple(appleMenu(a.lw, a.lh, !!this.panel.closest('.lg-dark')), appleSearch(!!this.panel.closest('.lg-dark')), Math.min(1, Math.max(0, this._closeP)))); }
+    if (this._close && this._closeP != null) { const a = this._close.A; Object.assign(ap, mixApple(appleMenu(a.lw, a.lh, !!this.panel.closest('.lg-dark')), (this.button.glass.options.apple ?? appleSearch(!!this.panel.closest('.lg-dark'))), Math.min(1, Math.max(0, this._closeP)))); }
     this.glass.set({ apple: { ...ap, ...this.o.appleOverride } });
     return done;
   }
@@ -401,6 +404,8 @@ export class GlassMenu {
     // the label is content above the droplet's glass
     this.el.style.zIndex = k == null ? '' : '11';
     if (k != null && getComputedStyle(this.el).position === 'static') this.el.style.position = 'relative';
+    // the pivot replaces the button's glass while the label rides on it
+    if ((k == null) !== (g.options.opacity !== 0)) g.set({ opacity: k == null ? undefined : 0 });
     for (const c of this.el.children) {
       if (c === g.canvas || c === g.shadow) c.style.visibility = k == null ? '' : 'hidden';
       else { c.style.opacity = k == null ? '' : k; c.style.translate = k == null ? '' : `0 ${dy}px`; }
