@@ -27,6 +27,10 @@ struct Root: View {
   @State var seg = 1
   @State var tab = 0
   @State var step = 3
+  @State var showSheet = screen == "sheet"
+  @State var vol: Double = 0.5
+  @State var lum: Double = 0.7
+  @State var query = ""
   var body: some View {
     ZStack(alignment: .topLeading) {
       BG()
@@ -39,6 +43,10 @@ struct Root: View {
       case "merge": MergeDemo()
       case "text": text
       case "menu": menu
+      case "sheet": sheet
+      case "cc": cc
+      case "search": search
+      case "navbar": navbar
       default: glass
       }
     }
@@ -121,6 +129,57 @@ struct Root: View {
     }.padding(.leading, 24).padding(.top, 100)
   }
 
+  var sheet: some View {
+    Color.clear.sheet(isPresented: $showSheet) {
+      VStack(alignment: .leading, spacing: 12) {
+        Text("Sheet").font(.title2.bold())
+        Text("Drag the grabber between detents.").foregroundStyle(.secondary)
+      }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+    }
+  }
+
+  // Control Center-style module: four round actions and two tall level sliders in one glass container.
+  var cc: some View {
+    GlassEffectContainer(spacing: 16) {
+      VStack(spacing: 16) {
+        HStack(spacing: 16) {
+          ForEach(["airplane", "wifi", "antenna.radiowaves.left.and.right", "flashlight.off.fill"], id: \.self) { n in
+            Button {} label: { Image(systemName: n).font(.title2).frame(width: 64, height: 64) }
+              .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
+          }
+        }
+        HStack(spacing: 16) {
+          LevelBar(value: $lum, icon: "sun.max.fill")
+          LevelBar(value: $vol, icon: "speaker.wave.2.fill")
+        }
+      }
+    }.padding(.leading, 41).padding(.top, 120)
+  }
+
+  var search: some View {
+    NavigationStack {
+      List(["Alpha", "Bravo", "Charlie", "Delta", "Echo"], id: \.self) { Text($0) }
+        .scrollContentBackground(.hidden).background(BG())
+        .navigationTitle("Search")
+    }.searchable(text: $query)
+  }
+
+  // Toolbar buttons in a navigation bar (jelly in bar context): a single leading button, a grouped trailing pair
+  var navbar: some View {
+    NavigationStack {
+      BG().ignoresSafeArea()
+        .navigationTitle("Title").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .topBarLeading) { Button { } label: { Image(systemName: "chevron.left") } }
+          ToolbarItemGroup(placement: .topBarTrailing) {
+            Button { } label: { Image(systemName: "square.and.arrow.up") }
+            Button { } label: { Image(systemName: "ellipsis") }
+          }
+        }
+    }
+  }
+
   var tabbar: some View {
     TabView(selection: $tab) {
       Tab("Home", systemImage: "house.fill", value: 0) { BG() }
@@ -199,11 +258,32 @@ struct MergeDemo: View {
 
 // DUMP=1: every display frame from DUMP_START s after launch for DUMP_DUR s, write the presentation layer tree of
 // every window (geometry, filters and their inputs, running animations) to tmp/layers.txt in the app container.
+// Records the finger (window pt) from UIWindow.sendEvent, before any gesture handling, so dumps carry the input too.
+final class TouchProbe {
+  static var loc: CGPoint?; static var phase = "-"
+  static func install() {
+    guard let m1 = class_getInstanceMethod(UIWindow.self, #selector(UIWindow.sendEvent(_:))),
+          let m2 = class_getInstanceMethod(UIWindow.self, #selector(UIWindow.lg_sendEvent(_:))) else { return }
+    method_exchangeImplementations(m1, m2)
+  }
+}
+extension UIWindow {
+  @objc func lg_sendEvent(_ e: UIEvent) {
+    if let t = e.allTouches?.first {
+      TouchProbe.loc = t.location(in: self)
+      TouchProbe.phase = ["B", "M", "S", "E", "C"][min(Int(t.phase.rawValue), 4)]
+    }
+    lg_sendEvent(e)
+  }
+}
+
 final class LayerDumper: NSObject {
   static let shared = LayerDumper()
   static let inputKeys = "inputAberrationAmount inputAberrationAngle inputAberrationHeight inputAberrationOffset inputAdaptive inputAddColor inputAddWhite inputAmount inputAngle inputAspectRatio inputBias inputBleedAmount inputBleedBlurRadius inputBleedColorMatrixBlack inputBleedColorMatrixFillColor inputBleedColorMatrixSaturation inputBleedColorMatrixWhite inputBleedDarkenBlend inputBleedDistance0 inputBleedDistance1 inputBleedHeight inputBleedOffset inputBleedOpacity inputBleedSaturation inputBlurDistance0 inputBlurDistance1 inputBlurDistance2 inputBlurDistance3 inputBlurDistance4 inputBlurFillBlurRadius inputBlurFillDarkenOpacity inputBlurFillLightenOpacity inputBlurFillNormalOpacity inputBlurOpacity0 inputBlurOpacity1 inputBlurOpacity2 inputBlurOpacity3 inputBlurOpacity4 inputBlurRadius inputBounds inputClamp inputColor inputColorMatrix inputEdgeEnd inputEdgeOpacityEnd inputEdgeOpacityStart inputEdgeStart inputExtendEdges inputFaceColorMatrixBlack inputFaceColorMatrixFillColor inputFaceColorMatrixMaxLuma inputFaceColorMatrixMaxLumaSDR inputFaceColorMatrixSaturation inputFaceColorMatrixWhite inputFaceOpacity inputHardEdges inputInnerRefractionAmount inputInnerRefractionHeight inputKeyFillHighlightAmount inputKeyFillHighlightAngle inputKeyFillHighlightColorBias inputKeyFillHighlightEffectOffset inputKeyFillHighlightHeight inputKeyFillHighlightSpread inputKeyFillHighlightSpreadSDR inputLinear inputNormalizeEdges inputNormalizeEdgesTransparent inputOffset inputOuterRefractionAmount inputOuterRefractionHeight inputOverlayOpacity inputQuality inputRadius inputRefractionAmount inputRefractionAngle inputRefractionDistance0 inputRefractionDistance1 inputRefractionHeight inputRefractionOffset inputRefractionOpacity inputRingShadowBlurRadius inputRingShadowOffset inputRingShadowOpacity inputRingShadowStrokeWidth inputSDRGradientDistance0 inputSDRGradientDistance1 inputSDRShadowOpacity inputScale inputShadowAmount inputShadowBlurRadius inputShadowColor inputShadowColorMatrixBlack inputShadowColorMatrixFillColor inputShadowColorMatrixSaturation inputShadowColorMatrixWhite inputShadowDistanceOffset inputShadowHeight inputShadowOffset inputShadowOpacity inputShadowRadius inputShadowVibrancyContribution inputSourceSublayerName inputValues".split(separator: " ").map(String.init)
   static let layerKeys = ["smoothness", "effect", "effectOffset", "gaussianRadius", "mergeElements", "mode", "operation", "gradientOvalization", "contentsOneValueDistance", "contentsZeroValueDistance", "cornerRadii", "mesh", "zoom", "scale", "marginWidth", "groupName"]
   var link: CADisplayLink?
+  var bits: [UIView] = []
+  var frame = 0
   var t0 = CACurrentMediaTime()
   var out = ""
   var seen = Set<String>()
@@ -237,7 +317,7 @@ final class LayerDumper: NSObject {
     }
     try? acc.write(to: FileManager.default.temporaryDirectory.appendingPathComponent("settings.txt"), atomically: true, encoding: .utf8)
   }
-  func begin() { dumpSettings(); t0 = CACurrentMediaTime(); link = CADisplayLink(target: self, selector: #selector(tick)); link?.add(to: .main, forMode: .common) }
+  func begin() { TouchProbe.install(); dumpSettings(); t0 = CACurrentMediaTime(); link = CADisplayLink(target: self, selector: #selector(tick)); link?.add(to: .main, forMode: .common) }
   @objc func tick() {
     let t = CACurrentMediaTime() - t0
     if t < start { return }
@@ -246,13 +326,26 @@ final class LayerDumper: NSObject {
       let url = FileManager.default.temporaryDirectory.appendingPathComponent("layers.txt")
       try? out.write(to: url, atomically: true, encoding: .utf8); print("DUMPED \(url.path)"); return
     }
-    out += "=== t=\(String(format: "%.4f", CACurrentMediaTime()))\n"
+    // binary frame index in a 12-cell strip at the top-left corner, so every video frame names its dump frame
+    if bits.isEmpty, let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first }).first {
+      for i in 0..<12 { let v = UIView(frame: CGRect(x: CGFloat(i) * 4, y: 0, width: 4, height: 4)); v.isUserInteractionEnabled = false; w.addSubview(v); bits.append(v) }
+    }
+    for (i, v) in bits.enumerated() { v.backgroundColor = (frame >> i) & 1 == 1 ? .white : .black; v.superview?.bringSubviewToFront(v) }
+    out += "=== t=\(String(format: "%.4f", CACurrentMediaTime())) i=\(frame)\n"
+    if let p = TouchProbe.loc { out += "TOUCH \(String(format: "%.2f %.2f", p.x, p.y)) \(TouchProbe.phase)\n" }
+    frame += 1
     for sc in UIApplication.shared.connectedScenes {
       guard let ws = sc as? UIWindowScene else { continue }
       for w in ws.windows { out += "WINDOW \(type(of: w)) level=\(w.windowLevel.rawValue) hidden=\(w.isHidden)\n"; dump(w.layer, 0, w.layer) }
     }
   }
-  func desc(_ o: Any?) -> String { guard let o = o else { return "nil" }; return String(describing: o).replacingOccurrences(of: "\n", with: " ") }
+  func desc(_ o: Any?) -> String { guard let o = o else { return "nil" }; if let d = o as? NSData { return "hex:" + (d as Data).map { String(format: "%02x", $0) }.joined() }
+    if let v = o as? NSValue, !(o is NSNumber) { var n = 0; NSGetSizeAndAlignment(v.objCType, &n, nil); if n >= 64 { var buf = [UInt8](repeating: 0, count: n); v.getValue(&buf, size: n); return "hex:" + buf.map { String(format: "%02x", $0) }.joined() } }
+    if let e = o as? NSObject, NSStringFromClass(type(of: e)).contains("Effect") {
+      let ks = ["curvature", "global", "keyAmount", "keyAngle", "keyColor", "keyHeight", "keyHeightOffset", "keyHeightScale", "keySpread", "keySpreadOffset", "keySpreadScale", "fillAmount", "fillAngle", "fillColor", "fillHeight", "fillHeightOffset", "fillHeightScale", "fillSpread", "fillSpreadOffset", "fillSpreadScale", "diffuseAmountScale", "diffuseHeightScale", "diffuseSpreadScale"]
+      let kv = ks.filter { e.responds(to: NSSelectorFromString($0)) }.map { "\($0)=" + String(describing: e.value(forKey: $0) ?? "nil").replacingOccurrences(of: "\n", with: " ") }
+      return "<" + NSStringFromClass(type(of: e)) + " " + kv.joined(separator: " ") + ">" }
+    return String(describing: o).replacingOccurrences(of: "\n", with: " ") }
   func methods(_ o: AnyObject) -> String {
     var r: [String] = []
     var c: AnyClass? = object_getClass(o)
@@ -273,23 +366,46 @@ final class LayerDumper: NSObject {
     return s
   }
   static let liteKeys = ["inputOuterRefractionAmount", "inputOuterRefractionHeight", "inputInnerRefractionAmount", "inputInnerRefractionHeight", "inputBlurRadius", "inputBlurDistance0", "inputBlurOpacity0", "inputBlurOpacity1", "inputBleedAmount", "inputBleedOpacity", "inputShadowOpacity", "inputShadowRadius", "inputRadius", "inputAmount", "inputFaceOpacity", "inputRefractionOpacity"]
-  func lite(_ l: CALayer, _ root: CALayer) {
+  func lite(_ l: CALayer, _ root: CALayer, _ d: Int = 0) {
     let cls = NSStringFromClass(type(of: l))
-    if cls.contains("SDF") || cls.contains("Morph") || cls.contains("Backdrop") || (l.filters?.isEmpty == false) {
+    if cls.contains("SDF") || cls.contains("Morph") || cls.contains("Backdrop") || (l.filters?.isEmpty == false) || (l.presentation() ?? l).opacity < 0.999 || l.mask != nil {
       let p = l.presentation() ?? l
       let f = p.convert(p.bounds, to: root.presentation() ?? root)
       let t = p.transform
-      out += "\(cls.suffix(24)) \(l.name ?? "") f=\(fmt(f)) s=\(String(format: "%.4f,%.4f", t.m11, t.m22)) op=\(p.opacity)"
+      out += "\(cls.suffix(24)) \(l.name ?? "") f=\(fmt(f)) s=\(String(format: "%.4f,%.4f", t.m11, t.m22)) op=\(p.opacity) d=\(d)\(l.mask != nil ? " mask" : "")"
       if cls.contains("SDF") { for k in ["cornerRadius", "gradientOvalization", "smoothness"] where p.responds(to: NSSelectorFromString(k)) { if let v = p.value(forKey: k) { out += " \(k)=\(desc(v))" } } }
+      if cls.contains("SDFElement") {
+        out += String(format: " b=%.3f,%.3f cc=%@", p.bounds.width, p.bounds.height, p.cornerCurve.rawValue)
+        if p.responds(to: NSSelectorFromString("cornerRadii")), let v = p.value(forKey: "cornerRadii") as? NSValue {
+          var raw = [Double](repeating: 0, count: 8); v.getValue(&raw, size: 64); out += " radii=" + raw.map { String(format: "%.3f", $0) }.joined(separator: ",")
+        }
+        for k in l.animationKeys() ?? [] { if let a = l.animation(forKey: k) { let d = "\(Unmanaged.passUnretained(l).toOpaque()) \(k) " + anim(a); if !seen.contains(d) { seen.insert(d); out += "\n  A " + d } } }
+      }
       out += "\n"
       for x in (l.filters ?? []) + (l.backgroundFilters ?? []) {
         guard let o = x as? NSObject, NSStringFromClass(type(of: o)).contains("Filter") else { continue }
         out += "  F \(o.value(forKey: "name") ?? "")"
         for k in LayerDumper.liteKeys { if let v = o.value(forKey: k) as? NSNumber { out += " \(k.dropFirst(5))=\(v)" } }
         out += "\n"
+        if "\(o.value(forKey: "name") ?? "")" == "opacityPair" {
+          let t = p.transform, st = p.sublayerTransform
+          out += String(format: "  OP bounds=%.2f,%.2f,%.2f,%.2f pos=%.2f,%.2f anchor=%.3f,%.3f T=%.4f,%.4f,%.4f,%.4f,%.2f,%.2f ST=%.4f,%.4f,%.2f,%.2f", p.bounds.minX, p.bounds.minY, p.bounds.width, p.bounds.height, p.position.x, p.position.y, p.anchorPoint.x, p.anchorPoint.y, t.m11, t.m12, t.m21, t.m22, t.m41, t.m42, st.m11, st.m22, st.m41, st.m42)
+          out += " super=\(NSStringFromClass(type(of: l.superlayer ?? l))) \(l.superlayer?.name ?? "") subs=" + (l.sublayers ?? []).map { NSStringFromClass(type(of: $0)) + "/" + ($0.name ?? "") }.joined(separator: ",")
+          out += " desc=\(o.description.replacingOccurrences(of: "\n", with: " ")) clip=\(p.masksToBounds)"
+          for sub in l.sublayers ?? [] {
+            let sp = sub.presentation() ?? sub
+            out += String(format: " PORTAL f=%@ clip=%d", fmt(sp.frame), sp.masksToBounds ? 1 : 0)
+            for k in ["sourceLayer", "hidesSourceLayer", "matchesOpacity", "matchesPosition", "matchesTransform", "sourceContextId", "sourceLayerRenderId", "crossDisplay"] where sub.responds(to: NSSelectorFromString(k)) {
+              if let v = sub.value(forKey: k) { if let sl = v as? CALayer { let q = sl.presentation() ?? sl; out += " \(k)=\(NSStringFromClass(type(of: sl)))/\(sl.name ?? "")@\(fmt(q.convert(q.bounds, to: root.presentation() ?? root)))" } else { out += " \(k)=\(v)" } }
+            }
+          }
+          for k in l.animationKeys() ?? [] { if let an = l.animation(forKey: k) { out += " A[\(k)]=" + anim(an) } }
+          out += "\n"
+        }
       }
     }
-    for s in l.sublayers ?? [] { lite(s, root) }
+    for s in l.sublayers ?? [] { lite(s, root, d + 1) }
+    if let m = l.mask { out += "MASK of d=\(d): "; lite(m, root, d + 1) }
   }
   func fmt(_ r: CGRect) -> String { String(format: "%.2f,%.2f,%.2f,%.2f", r.minX, r.minY, r.width, r.height) }
   func anim(_ a: CAAnimation) -> String {
@@ -328,4 +444,21 @@ func dumpAtoms() {
   var o = ""
   for i in UInt32(0)..<UInt32(700) { if let s = g(i) { o += "ATOM \(i) \(s.takeUnretainedValue())\n" } }
   try? o.write(toFile: NSTemporaryDirectory() + "atoms.txt", atomically: true, encoding: .utf8)
+}
+
+struct LevelBar: View {
+  @Binding var value: Double
+  let icon: String
+  var body: some View {
+    GeometryReader { g in
+      ZStack(alignment: .bottom) {
+        Rectangle().fill(.white).frame(height: g.size.height * value).frame(maxHeight: .infinity, alignment: .bottom)
+        Image(systemName: icon).font(.title2).foregroundStyle(.gray).padding(.bottom, 18)
+      }
+    }
+    .frame(width: 144, height: 176)
+    .clipShape(RoundedRectangle(cornerRadius: 40, style: .continuous))
+    .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 40, style: .continuous))
+    .gesture(DragGesture(minimumDistance: 0).onChanged { d in value = min(1, max(0, value - d.translation.height / 176 / 8)) })
+  }
 }

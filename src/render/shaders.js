@@ -18,6 +18,7 @@ uniform vec4 uFill;     // colour behind the image (premultiplied)
 uniform sampler2D uCont; // page content drawn over the image (DomLayer)
 uniform vec4 uContRect;
 uniform float uHasCont;
+uniform vec4 uScrim;    // dimming layer over everything (premultiplied), e.g. the sheet scrim
 void main() {
   vec2 s = uRegion.xy + vPos * uRegion.zw;
   vec2 uv = (s - uImgRect.xy) / uImgRect.zw;
@@ -30,6 +31,7 @@ void main() {
       o = k + o * (1.0 - k.a);
     }
   }
+  o = uScrim + o * (1.0 - uScrim.a);
 }`;
 
 // Places one finished glass (atlas sub-rect) at its screen rect inside a region texture,
@@ -43,11 +45,12 @@ uniform vec4 uRegion;    // region rect, screen css px
 uniform vec4 uJob;       // finished glass canvas rect, screen css px
 uniform vec4 uAtlas;     // its sub-rect in the atlas, px (top-left origin)
 uniform vec2 uAtlasSize;
+uniform float uFade;     // 1 - opacity, so an unset uniform draws fully
 void main() {
   vec2 q = (uRegion.xy + vPos * uRegion.zw - uJob.xy) / uJob.zw;
   if (any(lessThan(q, vec2(0.0))) || any(greaterThan(q, vec2(1.0)))) { o = vec4(0.0); return; }
   vec2 px = vec2(uAtlas.x + q.x * uAtlas.z, uAtlasSize.y - uAtlas.y - q.y * uAtlas.w);
-  o = texture(uTex, px / uAtlasSize);
+  o = texture(uTex, px / uAtlasSize) * (1.0 - uFade);
 }`;
 
 // Separable gaussian blur.
@@ -120,6 +123,8 @@ uniform vec2 uHalf;
 uniform float uExtent;
 uniform float uN;
 uniform vec4 uSC;          // w > 0: Apple continuous-corner SDF, x = corner radius, yz = circular-corner flags per axis
+uniform vec4 uEl2a;        // second SDF element (iOS morph pivot): offset from uCenter xy, half size zw
+uniform vec4 uEl2b;        // its corner radius, flags yz, w > 0 enables; joined by a plain min like iOS
 uniform float uSE;          // > 0: the whole outline is the superellipse |x/a|^n + |y/b|^n = 1 (menu droplet)
 uniform float uDpr;
 uniform float uScale;      // css px -> screen px
@@ -155,10 +160,12 @@ uniform vec3 uLensZ;       // measured lens interior: zoom - 1, shift x, shift y
 uniform vec2 uRimBlur;     // measured lens: footprint along the normal at the edge (px), falloff exponent
 uniform vec3 uFade;        // opaque fade-in from a brightness (x) / contrast (y) tone of the backdrop; z=1 on
 uniform vec4 uTouch;       // interactive glow: local xy, radius, strength
+uniform vec4 uGlow;        // iOS press glow (apple path): local xy, LittleGlow radius, opacity
+uniform vec2 uGlowK;       // unused, LittleGlow peak mix toward white
 uniform vec4 uNb[3];       // grouped neighbours: offset from uCenter xy, half size
 uniform vec4 uNbC[3];      // neighbour corner extent, n, active, smooth-union radius
 uniform float uNbK;
-uniform vec4 uAp[19];      // iOS 27 glass_background pipeline (see apGlass); uAp[18].w > 0 enables it
+uniform vec4 uAp[21];      // iOS 27 glass_background pipeline (see apGlass); uAp[18].w > 0 enables it
 uniform float uApLod;      // log2(backdrop texels per source texel)        // smooth-union radius (GlassEffectContainer spacing)
 
 float lenN(vec2 v, float n) {
@@ -198,7 +205,10 @@ float scSdf(vec2 p, vec2 h, float r, vec2 f) {
   float off = mix(E, r, max(f.x, f.y));
   return min(max(a.x - h.x + off, a.y - h.y + off), 0.0) + E * (prof - 1.0);
 }
-float sdfSelf(vec2 p) { return uSC.w > 0.0 ? scSdf(p, uHalf, uSC.x, uSC.yz) : uSE > 0.0 ? seSdf(p, uHalf, uSE) : shapeSdf(p, uHalf, uExtent, uN); }
+float sdfSelf(vec2 p) {
+  float d = uSC.w > 0.0 ? scSdf(p, uHalf, uSC.x, uSC.yz) : uSE > 0.0 ? seSdf(p, uHalf, uSE) : shapeSdf(p, uHalf, uExtent, uN);
+  return uEl2b.w > 0.0 ? min(d, scSdf(p - uEl2a.xy, uEl2a.zw, uEl2b.x, uEl2b.yz)) : d;
+}
 float sdfNb(vec2 p, int i) { return shapeSdf(p - uNb[i].xy, uNb[i].zw, uNbC[i].x, uNbC[i].y); }
 // Grouped glass blends into one liquid body: polynomial smooth union with each neighbour.
 float sdf(vec2 p) {
@@ -322,6 +332,13 @@ vec3 apFace(vec3 c) {
   return apM(cl, 6);
 }
 // key-fill highlight: two-sided band just outside the outline, strongest where the normal faces dir
+// CASDFKeyFillHighlightEffect (UberShader::sdf_diffuse_kf_highlight): one light term, depth s inside the outline
+float apKf(float s, float h, float sc, float b, float curv, float k, float fw) {
+  float t = clamp(s / h, 0.0, 1.0);
+  float w = mix(t < 1.0 ? 1.0 : 0.0, 1.0 - t, curv) * clamp(s / fw + 0.5, 0.0, 1.0) * clamp((h - s) / fw + 0.5, 0.0, 1.0)
+    * clamp((k - sc) / max(1.0 - sc, 1e-6), 0.0, 1.0);
+  return w / max(1.0 + (1.0 - w) * b, 1e-6);
+}
 float apRim(float d, float cov, vec2 n) {
   if (uAp[15].z <= 0.0 || cov >= 1.0) return 0.0;
   float fw = 1.0 / uDpr;
@@ -342,14 +359,16 @@ vec3 apGlass(vec2 p, vec2 screen, float d) {
   float R = (uAp[2].x - uAp[2].y * apRamp(x, uAp[3].x, uAp[3].y) - uAp[2].z * apRamp(x, uAp[3].y, uAp[3].z) - uAp[2].w * apRamp(x, uAp[3].z, uAp[3].w)) * uAp[1].z;
   vec3 c = apUn(apTex(s1, R));
   if (uAp[17].w + uAp[17].y + uAp[17].z > 0.0) {
-    vec3 F = apUn(apTex(s1, uAp[17].x));
+    vec3 F = apUn(apTex(screen, uAp[17].x));  // blur fill reads the undisplaced backdrop (glass_background IR %0)
     c = mix(uAp[17].y * max(c, F) + uAp[17].z * min(c, F) + (1.0 - uAp[17].y - uAp[17].z) * c, F, uAp[17].w);
   }
   // outer refraction only in the rim band refraction_threshold0..1
   float w2 = uAp[1].w * apRamp(d, uAp[1].x, uAp[1].y);
   if (w2 > 0.0) {
     float r2 = uAp[0].z * apCirc(clamp(-d * uAp[0].w, 0.0, 1.0));
-    c = mix(c, apUn(apTex(screen + r2 * n, R)), w2);
+    float x2 = r2 + d;  // the outer sample gets its own blur_alpha/blur_dist radius (IR %525), not the inner one
+    float R2 = (uAp[2].x - uAp[2].y * apRamp(x2, uAp[3].x, uAp[3].y) - uAp[2].z * apRamp(x2, uAp[3].y, uAp[3].z) - uAp[2].w * apRamp(x2, uAp[3].z, uAp[3].w)) * uAp[1].z;
+    c = mix(c, apUn(apTex(screen + r2 * n, R2)), w2);
   }
   c = mix(c, apFace(c), uAp[16].w);
   // edge bleed: a far-displaced, heavily blurred sample, weighted by luma^4
@@ -397,6 +416,7 @@ void main() {
   outside.a *= uOpacity;
   if (uAp[18].w > 0.5) {
     vec4 g = vec4(0.0);
+    float kfw = max(fwidth(d), 1e-4);
     if (a > 0.0) {
       vec3 ca = apGlass(p, screen, d);
       // ring shadow: a blurred band inside the outline shifted by ring_shadow_offset, masked to the glass
@@ -423,6 +443,26 @@ void main() {
         sub = base;
       }
       g.rgb = (1.0 + uAp[12].x * rim * (3.0 - 2.0 * g.rgb)) * g.rgb - (1.0 - g.a) * sub;
+    }
+    // key light from above + fill light from below, each with a wide diffuse twin; the CASDFKeyFillHighlightEffect layer
+    // carries vibrantColorMatrix M (vib/buttons-d*.txt), so its weight blends the glass toward M c + .147 rather than adding white
+    if (uAp[20].w > 0.0 && g.a > 0.0 && d < 5.0) {
+      float k = apN(p).y, s = -d;
+      float w = apKf(s, uAp[19].x, uAp[19].y, uAp[19].z, uAp[19].w, k, kfw) + apKf(s, uAp[19].x, uAp[19].y, uAp[19].z, uAp[19].w, -k, kfw)
+        + apKf(s, uAp[20].x, uAp[20].y, uAp[20].z, 1.0, k, kfw) + apKf(s, uAp[20].x, uAp[20].y, uAp[20].z, 1.0, -k, kfw);
+      vec3 c0 = g.rgb / g.a;
+      vec3 v = mat3(1.12, -0.056, -0.056, -0.189, 0.987, -0.189, -0.019, -0.019, 1.157) * c0 + 0.147;
+      g.rgb = mix(c0, clamp(v, 0.0, 1.0), clamp(uAp[20].w * w, 0.0, 1.0)) * g.a;
+    }
+    // Press glow (_UIFlexInteraction, jelly/n-s-hold.txt, navh-full-d*.txt): over the glass, under the content.
+    // BigGlow: saturation 1.2 + 0.05 on the whole shape (layer-dump matrix). LittleGlow: a mix toward white,
+    // uGlowK.y * exp(-(r / sigma)^2) around the finger (sigma = uGlow.z); fitted on navbar-held-d0/d1 (rms 0.015 / 0.021).
+    if (uGlow.w > 0.001 && g.a > 0.0) {
+      vec3 c = g.rgb;
+      float Y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(c, clamp(Y + 1.2 * (c - Y) + 0.05 * g.a, 0.0, g.a), uGlow.w);
+      float q = length(local - uGlow.xy) / max(uGlow.z, 1.0);
+      g.rgb = mix(c, vec3(g.a), uGlow.w * uGlowK.y * exp(-q * q));
     }
     o = g;
     return;

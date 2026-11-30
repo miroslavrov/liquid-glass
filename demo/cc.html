@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=402">
+<title>Liquid Glass — Control Center module (matches reference/ios-app SCREEN=cc)</title>
+<style>
+  html, body { margin: 0; width: 402px; height: 874px; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
+  #bg { position: fixed; inset: 0; width: 402px; height: 874px; background-size: 402px 874px; image-rendering: pixelated; }
+  body .cc-b { position: absolute; top: 182px; width: 64px; height: 64px; padding: 0; margin: 0; color: #000; }
+  .lg-dark .cc-b svg { color: rgb(242,242,242); mix-blend-mode: plus-lighter; }
+  body .cc-l { position: absolute; top: 262px; width: 144px; height: 176px; border-radius: 40px; overflow: hidden; }
+</style>
+<div id="bg"></div>
+<div id="cc" style="position:absolute;inset:0">
+<button class="cc-b" style="left:41px" aria-label="Airplane mode"><svg width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg></button>
+<button class="cc-b" style="left:121px" aria-label="Wi-Fi"><svg width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M12 18.5a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5zM12 13c-2 0-3.8.8-5.1 2.1l1.6 1.6a5 5 0 0 1 7 0l1.6-1.6A7.2 7.2 0 0 0 12 13zm0-5c-3.4 0-6.4 1.4-8.6 3.6l1.6 1.6a9.9 9.9 0 0 1 14 0l1.6-1.6A12.1 12.1 0 0 0 12 8z"/></svg></button>
+<button class="cc-b" style="left:201px" aria-label="Cellular"><svg width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M11 10h2v12h-2zM7.1 5.6l1.4 1.4a5 5 0 0 0 0 7l-1.4 1.4a7 7 0 0 1 0-9.8zm9.8 0a7 7 0 0 1 0 9.8L15.5 14a5 5 0 0 0 0-7z"/></svg></button>
+<button class="cc-b" style="left:281px" aria-label="Flashlight"><svg width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M7 2h10v4l-3 4v12h-4V10L7 6z"/></svg></button>
+<div class="cc-l" id="lum" style="left:41px"></div>
+<div class="cc-l" id="vol" style="left:201px"></div>
+</div>
+<script type="module">
+import { GlassButton, GlassLevel, GlassGroup, appleControlCenter, setBackdrop, refreshBackdrop } from '../src/index.js';
+const q = new URLSearchParams(location.search);
+const bg = document.getElementById('bg');
+bg.style.backgroundImage = `url("../reference/backgrounds/${q.get('bg') || 'pattern'}.png")`;
+setBackdrop(bg);
+setTimeout(() => refreshBackdrop(bg), 200);
+if (![null, '0', 'false'].includes(q.get('dark'))) document.body.classList.add('lg-dark');
+const apple = q.get('regular') ? undefined : appleControlCenter(![null, '0', 'false'].includes(q.get('dark')));
+// t-cc-btn: 64 -> 80 pt circle, press 0.256 s / 0.64, release 0.389 s / 0.388
+const CC_BTN = { press: { response: 0.2556, damping: 0.6404, v0: -1.12, delay: 0.0301 }, release: { response: 0.3888, damping: 0.3884, v0: 4.43, delay: 0.08 } };
+window.ccButtons = [...document.querySelectorAll('.cc-b')].map((b) => new GlassButton(b, { variant: 'regular', pressScale: 80 / 64, jelly: CC_BTN, apple }));
+const sun = '<svg width="28" height="28" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>';
+const spk = '<svg width="28" height="28" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+window.lum = new GlassLevel(document.getElementById('lum'), { value: 0.7, icon: sun, glass: { apple } });
+window.vol = new GlassLevel(document.getElementById('vol'), { value: 0.5, icon: spk, glass: { apple } });
+// GlassEffectContainer(spacing: 16): a held 80 pt button (gap 8) necks into the next button like iOS. iOS shows no bulge
+// toward the level bars at the same 8 pt gap although all six share one CASDFLayer (smoothness 16), so the bars stay out
+if (!q.has('nogroup')) window.ccGroup = new GlassGroup({ spacing: 16 }).add(...ccButtons.map((b) => b.glass), ...(q.get('group') === 'all' ? [lum.glass, vol.glass] : []));
+</script>

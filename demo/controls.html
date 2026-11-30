@@ -8,22 +8,29 @@
   #s { position: absolute; left: 24px; width: 354px; top: 157.4px; }
   #t1, #t2 { position: absolute; top: 221.3px; left: 24px; }
   #t2 { left: 124.7px; }
+  #st { position: absolute; left: 24.67px; top: 336px; }
+  #pv { position: absolute; left: 24px; width: 354px; top: 396px; }
   #seg { position: absolute; left: 24px; width: 354px; top: 278px; font-size: 13px; }
 </style>
 <div id="bg"></div>
 <div id="s"></div>
 <div id="t1"></div><div id="t2"></div>
 <div id="seg"></div>
+<div id="st"></div>
+<div id="pv"></div>
 <script type="module">
-import { GlassSlider, GlassToggle, GlassSegmented, setBackdrop, refreshBackdrop } from '../src/index.js';
+import { GlassSlider, GlassToggle, GlassSegmented, GlassStepper, GlassProgress, setBackdrop, refreshBackdrop } from '../src/index.js';
 const q = new URLSearchParams(location.search);
 const bg = document.getElementById('bg');
 bg.style.backgroundImage = `url("../reference/${q.get('bg')?.startsWith('probe') ? 'probe/bg' : 'backgrounds'}/${q.get('bg') || 'pattern'}.png")`;
 setBackdrop(bg);
 setTimeout(() => refreshBackdrop(bg), 200);
-if (q.get('dark')) document.body.classList.add('lg-dark');
+if (![null, '0', 'false'].includes(q.get('dark'))) document.body.classList.add('lg-dark');
 new GlassToggle(document.getElementById('t1'), { checked: true });
-new GlassToggle(document.getElementById('t2'), { ...(q.has('to') ? JSON.parse(q.get('to')) : {}), glass: q.has('tg') ? JSON.parse(q.get('tg')) : {} });
-new GlassSegmented(document.getElementById('seg'), { items: ['One', 'Two', 'Three'], index: 1, glass: q.has('sg') ? JSON.parse(q.get('sg')) : {} });
+window.toggle = new GlassToggle(document.getElementById('t2'), { ...(q.has('to') ? JSON.parse(q.get('to')) : {}), glass: q.has('tg') ? JSON.parse(q.get('tg')) : {} });
+window.seg = new GlassSegmented(document.getElementById('seg'), { items: ['One', 'Two', 'Three'], index: 1, ...(q.has('so') ? JSON.parse(q.get('so')) : {}), glass: q.has('sg') ? JSON.parse(q.get('sg')) : {} });
 window.slider = new GlassSlider(document.getElementById('s'), { value: +(q.get('v') ?? 0.4), glass: q.has('kg') ? JSON.parse(q.get('kg')) : {} });
+window.stepper = new GlassStepper(document.getElementById('st'));
+if (q.has('stp')) stepper.press(+q.get('stp'), true);
+window.progress = new GlassProgress(document.getElementById('pv'), { value: 0.6 });
 </script>

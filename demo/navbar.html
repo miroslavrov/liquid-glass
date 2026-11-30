@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=402">
+<title>Liquid Glass — nav bar buttons (matches reference/ios-app SCREEN=navbar)</title>
+<style>
+  html, body { margin: 0; width: 402px; height: 874px; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
+  #bg { position: fixed; inset: 0; width: 402px; height: 874px; background-size: 402px 874px; }
+  /* iOS 27 layer dump jelly/n-static.txt (pt): leading 44x44 at (16,62), trailing group capsule 101x44 at (285,62) */
+  #lead, #trail { position: absolute; box-sizing: border-box; gap: 0; top: 62px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: space-around; color: #000; }
+  #lead { left: 16px; width: 44px; }
+  #trail { left: 285px; width: 101px; }
+  /* glyph frames from jelly/nav-full-d0.txt (pt); colour is vibrantColorMatrix glass - 1 (light) / + 0.95 (dark) */
+  .nb svg { position: absolute; }
+  #title { position: absolute; top: 62px; left: 0; width: 402px; line-height: 44px; text-align: center; font-weight: 600; font-size: 17px; pointer-events: none; }
+  .lg-dark #lead, .lg-dark #trail, .lg-dark #title { color: #fff; }
+</style>
+<div id="bg"></div>
+<div id="title">Title</div>
+<button class="nb" id="lead"><svg style="left:15.33px;top:12.67px" width="10.67" height="18.67" viewBox="0 0 10.67 18.67" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 1.25 1.35 9.33l8.05 8.08"/></svg></button>
+<div class="nb" id="trail">
+  <svg style="left:13.67px;top:9px" width="19.33" height="26" viewBox="0 0 19.33 26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.67 16.2V1.4M5.1 5.9l4.57-4.5 4.57 4.5M6.6 9.3H4.4a3.3 3.3 0 0 0-3.3 3.3v9.1a3.3 3.3 0 0 0 3.3 3.3h10.53a3.3 3.3 0 0 0 3.3-3.3v-9.1a3.3 3.3 0 0 0-3.3-3.3h-2.2"/></svg>
+  <svg style="left:68px;top:20px" width="20" height="4.33" viewBox="0 0 20 4.33" fill="currentColor"><circle cx="2.17" cy="2.17" r="2.17"/><circle cx="10" cy="2.17" r="2.17"/><circle cx="17.83" cy="2.17" r="2.17"/></svg>
+</div>
+<script type="module">
+import { GlassButton, setBackdrop, refreshBackdrop } from '../src/index.js';
+const q = new URLSearchParams(location.search);
+const bg = document.getElementById('bg');
+bg.style.backgroundImage = `url("../reference/backgrounds/${q.get('bg') || 'pattern'}.png")`;
+setBackdrop(bg);
+setTimeout(() => refreshBackdrop(bg), 200);
+const dark = q.get('dark') === '1';
+if (dark) document.body.classList.add('lg-dark');
+const scheme = dark ? 'dark' : 'light';
+// A ToolbarItemGroup is one glass capsule: pressing either button scales the whole group, (w + 16) / w (n-s-hold.txt).
+window.buttons = [document.getElementById('lead'), document.getElementById('trail')].map((n) => new GlassButton(n, { scheme, navBar: true, itemFade: 0.2, ...(q.has('gc') && { glowCore: +q.get('gc') }), ...(q.has('ng') && { pressGlow: false }) }));
+// ?hold=i : press button i at the native touch point and keep holding (static held-state comparison).
+if (q.has('hold')) setTimeout(() => {
+  const n = window.buttons[+q.get('hold')].el, r = n.getBoundingClientRect();
+  const x = r.left + (+q.get("hx") || 25), y = r.top + (+q.get("hy") || 13); // navrel-d0 TOUCH 310,75
+  n.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, pointerId: 1, isPrimary: true, bubbles: true, button: 0, buttons: 1 }));
+}, 500);
+// Headless virtual time runs few frames: snap the held springs to their targets before the screenshot.
+if (q.has('hold')) setTimeout(() => {
+  const j = window.buttons[+q.get('hold')].jelly;
+  for (const k of ['scale', 'sx', 'sy', 'x', 'y', 'glow']) j[k]?.set?.(j[k].target);
+  j.kick();
+}, 1500);
+</script>

@@ -25,7 +25,7 @@ setTimeout(() => refreshBackdrop(bg), 200);
 const rows = ['r1', 'r2', 'r3'].map((id) => {
   const r = document.getElementById(id);
   const grp = new GlassGroup({ spacing: 40 });
-  r.querySelectorAll('.g').forEach((n) => grp.add(new Glass(n, { variant: n.dataset.v, radius: 'capsule', scheme: q.get('dark') ? 'dark' : 'light' })));
+  r.querySelectorAll('.g').forEach((n) => grp.add(new Glass(n, { variant: n.dataset.v, radius: 'capsule', scheme: ![null, '0', 'false'].includes(q.get('dark')) ? 'dark' : 'light' })));
   return [r, grp];
 });
 const fixed = q.has('gap') ? +q.get('gap') : null;

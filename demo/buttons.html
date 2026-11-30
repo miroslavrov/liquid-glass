@@ -5,25 +5,26 @@
 <style>
   html, body { margin: 0; width: 402px; height: 874px; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
   #bg { position: fixed; inset: 0; width: 402px; height: 874px; background-size: 402px 874px; }
-  /* iOS 27 layout measured from reference/shots/buttons-*-d0.png (pt) */
+  /* iOS 27 layout (pt): layer dump jelly/p-hold.txt (Glass 82x50.33, Prominent 118x50.33, circle 58) */
   #b1, #b2, #b3 { position: absolute; left: 24px; padding: 0; font-weight: 400; }
   #b1 { top: 162px; width: 82px; height: 50.33px; }
-  #b2 { top: 236.67px; width: 114px; height: 50.33px; }
-  #b3 { top: 311px; width: 57.33px; height: 57.33px; }
-  .ic { position: absolute; top: 392.33px; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; color: #1c1c1e; }
+  #b2 { top: 236.33px; width: 118px; height: 50.33px; }
+  #b3 { top: 310.67px; width: 58px; height: 58px; }
+  .ic { position: absolute; top: 392.67px; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; color: #000; }
   #p1 { left: 24px; } #p2 { left: 88px; }
   .lg-dark .ic { color: #fff; }
 </style>
 <div id="bg"></div>
 <button id="b1">Glass</button>
 <button id="b2">Prominent</button>
-<button id="b3"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 1v20M1 11h20"/></svg></button>
+<button id="b3"><svg width="17.67" height="17.67" viewBox="0 0 17.67 17.67" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8.835 0.9v15.87M0.9 8.835h15.87"/></svg></button>
 <div style="position:absolute;left:0;top:0;z-index:0">
-<div class="ic" id="p1"><svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 15l1-4 9-9 3 3-9 9z"/></svg></div>
-<div class="ic" id="p2"><svg width="19" height="17" viewBox="0 0 19 17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M7 16h11M2 11l8-9 6 6-8 8H6z M6 7l6 6"/></svg></div>
+<!-- SF pencil / eraser traced from the iOS 27 frame (buttons-pattern-d1.png): 13x12.67 and 16.33 pt boxes -->
+<div class="ic" id="p1"><svg width="13" height="12.67" viewBox="0 0 13 12.67" fill="currentColor" overflow="visible"><path d="M-0.35 13.06L0.47 10.79L9.60 1.70L11.05 3.16L1.92 12.25Z"/><circle cx="11.75" cy="1" r="1.14"/></svg></div>
+<div class="ic" id="p2"><svg width="16.33" height="16.33" viewBox="0 0 16.33 16.33" fill="none" stroke="currentColor" stroke-width="1.31"><g transform="translate(8.14 8.19) rotate(-45)"><rect x="-7.19" y="-4.39" width="14.38" height="8.78" rx="1.43"/><path d="M-3.45 -4.39V4.39"/></g></svg></div>
 </div>
 <script type="module">
-import { Glass, GlassButton, GlassGroup, setBackdrop, refreshBackdrop } from '../src/index.js';
+import { Glass, GlassButton, GlassGroup, appleCapsule, setBackdrop, refreshBackdrop } from '../src/index.js';
 const q = new URLSearchParams(location.search);
 const bg = document.getElementById('bg');
 bg.style.backgroundImage = `url("../reference/backgrounds/${q.get('bg') || 'pattern'}.png")`;
@@ -38,7 +39,19 @@ window.buttons = [
   new GlassButton(document.getElementById('b2'), { scheme, tint: '#0088ff', ...over.btn }),
   new GlassButton(document.getElementById('b3'), { scheme, ...over.btn }),
 ];
-const a = new Glass(document.getElementById('p1'), { variant: 'regular', radius: 'capsule', scheme, ...over.ic });
-const b = new Glass(document.getElementById('p2'), { variant: 'regular', radius: 'capsule', scheme, ...over.ic });
+// ?hold=i&hx=&hy=: press button i at (hx, hy) pt from its top-left (native TOUCH: Glass 65,178, Prominent 83,253, circle 53,331)
+if (q.has('hold')) setTimeout(() => {
+  const n = window.buttons[+q.get('hold')].el, r = n.getBoundingClientRect();
+  const x = r.left + (+q.get('hx') || r.width / 2), y = r.top + (+q.get('hy') || r.height / 2);
+  n.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, pointerId: 1, isPrimary: true, bubbles: true, button: 0, buttons: 1 }));
+}, 500);
+if (q.has('hold')) setTimeout(() => {
+  const j = window.buttons[+q.get('hold')].jelly;
+  for (const k of ['scale', 'sx', 'sy', 'x', 'y', 'glow']) j[k]?.set?.(j[k].target);
+  j.kick();
+}, 1500);
+// plain .glassEffect() pair: GPU log inject/bt0|1.log = the capsule family at h 56
+const a = new Glass(document.getElementById('p1'), { variant: 'regular', radius: 'capsule', scheme, apple: Object.assign(appleCapsule(scheme === 'dark', 56), { texel: 1 / 3 }), ...over.ic });
+const b = new Glass(document.getElementById('p2'), { variant: 'regular', radius: 'capsule', scheme, apple: Object.assign(appleCapsule(scheme === 'dark', 56), { texel: 1 / 3 }), ...over.ic });
 new GlassGroup({ spacing: 20 }).add(a, b);
 </script>

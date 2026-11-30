@@ -97,9 +97,21 @@ export class GlassTabBar {
   destroy(): void;
 }
 
+export class GlassStepper {
+  constructor(el: HTMLElement, options?: { value?: number; min?: number; max?: number; step?: number; onChange?: (value: number) => void });
+  value: number; set(value: number): void; destroy(): void;
+}
+
+export class GlassProgress {
+  constructor(el: HTMLElement, options?: { value?: number });
+  value: number; set(value: number): void; destroy(): void;
+}
+
 export class Spring { constructor(value: number, params?: object); value: number; target: number }
 export function springFromResponse(response: number, damping: number): { stiffness: number; damping: number };
 export function squirclePath(w: number, h: number, r: number, smoothing?: number): string;
+/** iOS 27 `.glassEffect()` inputs for a shape whose shorter side is `height` pt (GPU-read size law; pass as `apple` in Glass options, add `texel: 1 / 3`). */
+export function appleCapsule(dark: boolean, height: number): Record<string, unknown>;
 export const MATERIALS: Record<string, unknown>;
 export const ENGINE: Record<string, number>;
 export function resolveMaterial(variant: Variant, scheme: 'light' | 'dark', overrides?: GlassOptions): unknown;
@@ -112,5 +124,32 @@ export class GlassMenu {
   readonly isOpen: boolean;
   open(options?: { immediate?: boolean }): void;
   close(): void;
+  destroy(): void;
+}
+
+export class GlassLevel {
+  constructor(node: HTMLElement, options?: ControlBase & { value?: number; icon?: string; radius?: number });
+  readonly el: HTMLElement;
+  setValue(value: number, emit?: boolean): void;
+  destroy(): void;
+}
+export function appleControlCenter(dark: boolean): Record<string, unknown>;
+
+export interface GlassSheetOptions { detent?: 'medium' | 'large'; medium?: number; largeTop?: number; toLarge?: number; dismiss?: number; reach?: number; handle?: number; container?: HTMLElement; glass?: GlassOptions }
+export class GlassSheet {
+  constructor(node: HTMLElement, options?: GlassSheetOptions);
+  readonly el: HTMLElement;
+  detent: 'medium' | 'large' | null;
+  snap(detent: 'medium' | 'large', velocity?: number): void;
+  dismiss(): void;
+  destroy(): void;
+}
+
+export interface GlassSearchOptions { width?: number; focusWidth?: number; gap?: number; placeholder?: string; scheme?: Scheme; glass?: GlassOptions; jelly?: Record<string, unknown> }
+export class GlassSearch {
+  constructor(node: HTMLElement, options?: GlassSearchOptions);
+  readonly el: HTMLElement;
+  readonly input: HTMLInputElement;
+  settle(): void;
   destroy(): void;
 }

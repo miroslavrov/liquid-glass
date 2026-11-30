@@ -121,7 +121,16 @@ function listen() {
   matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', invalidateAll);
 }
 
-const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => invalidateAll()) : null;
+// fractional layout box: offsetWidth rounds (127.67 -> 128), and the canvas maps css px by rect / layout size
+const layoutSize = new WeakMap();
+const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver((es) => {
+  for (const e of es) { const b = e.borderBoxSize?.[0]; if (b) layoutSize.set(e.target, [b.inlineSize, b.blockSize]); }
+  invalidateAll();
+}) : null;
+function boxSize(el) {
+  const w = el.offsetWidth, h = el.offsetHeight, s = layoutSize.get(el);
+  return s && Math.abs(s[0] - w) < 1 && Math.abs(s[1] - h) < 1 ? s : [w, h];
+}
 
 export class Glass {
   constructor(el, options = {}) {
@@ -171,8 +180,8 @@ export class Glass {
   }
 
   // Interactive glow at a client-space point; a = 0..1.
-  setTouch(x, y, a) {
-    Object.assign(this.touch, { x, y, a });
+  setTouch(x, y, a, r = 0) {
+    Object.assign(this.touch, { x, y, a, r });
     this.invalidate();
   }
 
@@ -195,8 +204,7 @@ export class Glass {
 
   // Current deformed shape in screen css px.
   _shape(rect = this.el.getBoundingClientRect()) {
-    const lw = this.el.offsetWidth;
-    const lh = this.el.offsetHeight;
+    const [lw, lh] = boxSize(this.el);
     const d = this.deform;
     const k = rect.width / lw;
     const ky = rect.height / lh;
@@ -241,8 +249,7 @@ export class Glass {
     const el = this.el;
     if (!el.isConnected) return;
     const p = this.params;
-    const lw = el.offsetWidth;
-    const lh = el.offsetHeight;
+    const [lw, lh] = boxSize(el);
     if (!lw || !lh) return;
     const rect = el.getBoundingClientRect();
     if (rect.bottom < -200 || rect.top > innerHeight + 200 || rect.right < -200 || rect.left > innerWidth + 200) return;
@@ -310,16 +317,21 @@ export class Glass {
     const blur = (p.measured ? p.measured.blur ?? measuredBlur(p, Math.min(lw, lh)) : p.frost * p.frost * ENGINE.frostToSigma) * k;
     const a = ((p.light.angle - 90) * Math.PI) / 180;
 
+    // iOS morph: the shape is a min of SDF elements given relative to the element centre (css px); the first one drives the optics
+    const [el1, el2] = this.options.elements || [];
+    if (el1) { center[0] += el1.dx * k; center[1] += el1.dy * ky; }
     const U = {
       uCanvasOrigin: origin,
       uCanvasSize: csize,
       uCenter: center,
-      uHalf: [sw / 2, shh / 2],
+      uHalf: el1 ? [el1.hw * k, el1.hh * ky] : [sw / 2, shh / 2],
       uExtent: corner.extent,
       uN: corner.n,
       uSE: this.options.superellipse || 0,
-      uAp: this.options.apple ? appleUniforms(this.options.apple) : new Array(76).fill(0),
+      uAp: this.options.apple ? appleUniforms(this.options.apple, Math.min(lw, lh) / 2) : new Array(84).fill(0),
       uSC: this.options.continuousCorner ? [this.options.continuousCorner.radius * k, ...(this.options.continuousCorner.flags || [0, 0]), 1] : [0, 0, 0, 0],
+      uEl2a: el2 ? [(el2.dx - el1.dx) * k, (el2.dy - el1.dy) * k, el2.hw * k, el2.hh * k] : [0, 0, 0, 0],
+      uEl2b: el2 ? [el2.radius * k, ...(el2.flags || [0, 0]), 1] : [0, 0, 0, 0],
       uDpr: dpr,
       uScale: k,
       uBezel: bezel,
@@ -343,6 +355,9 @@ export class Glass {
       uFade: this.options.fade ? [...this.options.fade, 1] : [0, 0, 0],
       uLift: ((this.options.lift ?? 0) / 255) * this.touch.a,
       uWash: (this.options.wash ?? 0) * this.touch.a,
+      // Press glow: LittleGlow sigma / radius and peak fitted on navbar-held-d0/d1 (research NOTES, calibrated).
+      uGlow: this.options.apple && this.options.pressGlow !== false ? [this.touch.x - origin[0], this.touch.y - origin[1], (this.touch.r ?? 0) * (this.options.scheme === 'dark' ? 1.77 : 1.535), this.touch.a] : [0, 0, 0, 0],
+      uGlowK: [0, this.options.glowCore ?? (this.options.scheme === 'dark' ? 0.376 : 0.357)],
       uTouch: [this.touch.x - origin[0], this.touch.y - origin[1], Math.max(Math.min(sw, shh) * 0.9, 36 * k), this.touch.a * (this.options.glow ?? 1)],
     };
     U.uNbK = mergeK;
@@ -394,13 +409,12 @@ export class Glass {
     }
 
     this._scr = [origin[0], origin[1], csize[0], csize[1]];
-    gl.render({ backdrop: bd, blur: this.options.apple ? (this.options.apple.preBlur ?? 0) * k : blur, mips: !!this.options.apple, sharp: shp ? shp[2] * k : 0, isolate: !!this.options.isolate, group: this.group, overlay: this.options.overlay, out: { w: pxW, h: pxH }, ctx: this.ctx, uniforms: U, el: this.el });
+    gl.render({ backdrop: bd, blur: this.options.apple ? (this.options.apple.preBlur ?? 0) * k : blur, mips: !!this.options.apple, sharp: shp ? shp[2] * k : 0, isolate: !!this.options.isolate, scrim: this.options.scrim, group: this.group, overlay: this.options.overlay, out: { w: pxW, h: pxH }, ctx: this.ctx, uniforms: U, el: this.el });
   }
 
   // SVG path for the current shape, handy for clip-path on content layers.
   path() {
-    const lw = this.el.offsetWidth;
-    const lh = this.el.offsetHeight;
+    const [lw, lh] = boxSize(this.el);
     return squirclePath(lw, lh, resolveRadius(this.options.radius, lw, lh), this.options.smoothing);
   }
 }
@@ -480,7 +494,15 @@ export function autoInit(root = document) {
 Glass.all = instances;
 
 // iOS 27 glass_background inputs (values read from the GPU in the simulator; see docs/RESEARCH.md)
-function appleUniforms(a) {
+// CASDFKeyFillHighlightEffect inputs (Tdkf buffer, vib/probe-k128-d*.txt): every glassEffect shape carries this layer
+const KEY_FILL = [1, 0.1736, 0, 0.75, 8, 0.6157, 11.333, 1];
+function appleUniforms(a, hh) {
+  // key spread widens past 48 pt half-size: cos = cos 80deg * (2 - hh/48); diffuse twin at 0.65 x the angle (inject/tdkf0.log)
+  const kf = (a.keyFill ?? KEY_FILL).slice();
+  if (hh > 0 && !a.keyFill?.fixed) {
+    kf[1] = 0.1736 * Math.min(Math.max(2 - hh / 48, 0), 1);
+    kf[5] = Math.cos(0.65 * Math.acos(kf[1]));
+  }
   const f = (v, n) => (v ?? []).concat(new Array(n).fill(0)).slice(0, n);
   return [
     a.innerAmount, 1 / a.innerHeight, a.outerAmount, 1 / a.outerHeight,
@@ -496,5 +518,6 @@ function appleUniforms(a) {
     (a.shadowOpacity ?? 0) * (a.shadowFaceOpacity ?? 0), 1 / (a.shadowRadius ?? 24), f(a.shadowOffset, 2)[1], a.faceOpacity ?? 1,
     ...f(a.blurFill, 4),
     a.texel ?? 8 / 3, a.ovalization ?? 0.5, a.clamp ?? 1, 1,
+    ...f(kf, 8),
   ];
 }

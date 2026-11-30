@@ -20,6 +20,9 @@ test('every component renders on the server as a plain element', () => {
       h(LG.GlassToggle, { defaultChecked: true }),
       h(LG.GlassSegmented, { items: ['Day', 'Week'] }),
       h(LG.GlassTabBar, { items: ['Home', 'Radio'] }),
-      h(LG.GlassMenu, { items: [{ label: 'Copy' }, '-', { label: 'Delete', role: 'destructive' }] }, 'Options')));
-  for (const s of ['class="bg"', 'class="card"', '>Card<', '>Prominent<', 'role="tablist"']) assert.ok(html.includes(s), s);
+      h(LG.GlassMenu, { items: [{ label: 'Copy' }, '-', { label: 'Delete', role: 'destructive' }] }, 'Options'),
+      h(LG.GlassLevel, { defaultValue: 0.3 }),
+      h(LG.GlassSearch, { placeholder: 'Find' }),
+      h(LG.GlassSheet, { className: 'sheet' }, 'Sheet body')));
+  for (const s of ['class="bg"', 'class="card"', '>Card<', '>Prominent<', 'role="tablist"', 'role="search"', 'placeholder="Find"', '>Sheet body<', 'role="slider"']) assert.ok(html.includes(s), s);
 });

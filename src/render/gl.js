@@ -191,7 +191,7 @@ export class GLRenderer {
   }
 
   // backdrop image (+ page content layer) for a screen region, unblurred
-  _copy(bd, target, rw, rh, region, img = bd.imageRect(), withContent = true) {
+  _copy(bd, target, rw, rh, region, img = bd.imageRect(), withContent = true, scrim = null) {
     const gl = this.gl;
     const c = withContent && bd.content?.ready ? bd.content : null;
     const cr = c ? c.rect() : { x: 0, y: 0, w: 1, h: 1 };
@@ -209,6 +209,7 @@ export class GLRenderer {
       gl.uniform4fv(u.uFill, bd.fill);
       gl.uniform4f(u.uContRect, cr.x, cr.y, cr.w, cr.h);
       gl.uniform1f(u.uHasCont, c ? 1 : 0);
+      gl.uniform4fv(u.uScrim, scrim || [0, 0, 0, 0]);
     });
   }
 
@@ -235,8 +236,8 @@ export class GLRenderer {
 
   // iOS 27 glass source: a pyramid with 8/3 pt texels. Level 0 is a 4x4 px box per texel followed by
   // the 13-tap kernel; each mip applies the same kernel to the level above it.
-  _apPyramid(e, region) {
-    const gl = this.gl, T = 8 / 3, N = 6;
+  _apPyramid(e, region, texel = 8 / 3) {
+    const gl = this.gl, N = 8, T = Math.max(texel, region.w / 2048, region.h / 2048);
     const w0 = Math.max(1, Math.round(region.w / T)), h0 = Math.max(1, Math.round(region.h / T));
     const P = (this.apP ||= { tex: gl.createTexture(), fbo: gl.createFramebuffer(), b: new Target(gl), w: 0, h: 0 });
     const lw = (k) => Math.max(1, w0 >> k), lh = (k) => Math.max(1, h0 >> k);
@@ -293,8 +294,10 @@ export class GLRenderer {
     const blur = j.blur;
     // overlays (the tab lens row) are shown magnified, so keep them at full device resolution
     const dpr = j.mips ? devicePixelRatio || 1 : j.overlay ? (devicePixelRatio || 1) * 1.5 : Math.min(devicePixelRatio || 1, 2);
-    const scale = dpr * Math.max(0.2, Math.min(1, 2.5 / Math.max(blur, 1e-3)));
-    const m = j.mips ? 128 : 64 + blur * 3;
+    // the iOS source pyramid starts from a 4x4 box of device pixels per texel: capture at full resolution
+    const scale = j.mips ? dpr : dpr * Math.max(0.2, Math.min(1, 2.5 / Math.max(blur, 1e-3)));
+    const apT = j.mips ? j.uniforms.uAp?.[72] || 8 / 3 : 0;
+    const m = j.mips ? Math.max(16, 48 * apT) : 64 + blur * 3;
     const [ox, oy] = j.uniforms.uCanvasOrigin, [cw, ch] = j.uniforms.uCanvasSize;
     const region = { x: ox - m, y: oy - m, w: cw + m * 2, h: ch + m * 2 };
     const e = (this.comp ||= { t: new Target(gl), tmp: new Target(gl) });
@@ -306,7 +309,7 @@ export class GLRenderer {
     e.fx = rw / e.t.w;
     e.fy = rh / e.t.h;
     gl.disable(gl.BLEND);
-    this._copy(j.backdrop, e.t, rw, rh, region);
+    this._copy(j.backdrop, e.t, rw, rh, region, undefined, true, j.scrim);
     gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -318,6 +321,7 @@ export class GLRenderer {
         gl.uniform4f(u.uJob, ...i.uniforms.uCanvasOrigin, ...i.uniforms.uCanvasSize);
         gl.uniform4f(u.uAtlas, i.x, i.y, i.out.w, i.out.h);
         gl.uniform2f(u.uAtlasSize, this.atlas.w, this.atlas.h);
+        gl.uniform1f(u.uFade, 0);
       });
     }
     // content that sits between the glass below and this glass (e.g. the selected-style tab row under the tab lens)
@@ -332,12 +336,13 @@ export class GLRenderer {
         gl.uniform4f(u.uJob, r.x, r.y, r.w, r.h);
         gl.uniform4f(u.uAtlas, 0, 1, 1, -1);
         gl.uniform2f(u.uAtlasSize, 1, 1);
+        gl.uniform1f(u.uFade, 1 - (ov.opacity ?? 1));
       });
       ov.layer.used = true;
     };
     if (ov?.layer.ready && !ov.afterBlur && !ov.post) drawOverlay();
     gl.disable(gl.BLEND);
-    e.ap = j.mips ? this._apPyramid(e, region) : null;
+    e.ap = j.mips ? this._apPyramid(e, region, apT) : null;
     if (!j.mips) this._blur(e, rw, rh, blur * (rw / region.w));
     if (ov?.layer.ready && ov.afterBlur && !ov.post) { gl.enable(gl.BLEND); drawOverlay(); gl.disable(gl.BLEND); }
     return e;
@@ -378,9 +383,11 @@ export class GLRenderer {
       const [bx, by] = b.uniforms.uCanvasOrigin, [bw, bh] = b.uniforms.uCanvasSize;
       return ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
     };
+    // glass whose element is hidden (the menu's source button while its droplet is out) is not part of the backdrop
+    const shown = (el) => !el?.checkVisibility || el.checkVisibility({ visibilityProperty: true });
     const done = [];
     for (const j of jobs) {
-      const below = j.isolate ? [] : done.filter((i) => i.backdrop === j.backdrop && !(j.group && i.group === j.group) && over(i, j));
+      const below = j.isolate ? [] : done.filter((i) => i.backdrop === j.backdrop && !(j.group && i.group === j.group) && over(i, j) && shown(i.el));
       const e = below.length || j.mips || (j.overlay?.layer.ready && !j.overlay.post) ? this.compose(j, below) : this.layer(j.backdrop, j.blur);
       const ct = !below.length && j.backdrop.content?.ready ? j.backdrop.content : null;
       const ce = ct && this.contentLayer(ct, j.blur);

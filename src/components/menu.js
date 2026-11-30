@@ -3,6 +3,7 @@ import { Spring } from '../core/spring.js';
 import { GlassButton } from './controls.js';
 import { DomLayer } from '../render/domlayer.js';
 import { MEASURED } from '../core/presets.js';
+import { appleSearch, appleCapsule, scaleApple } from './search.js';
 
 // SCREEN=menu (out/menu/open.mp4, close.mp4; iOS 27 Menu from a .glass button, pt):
 // rest button 23.3..152.3 x 161.7..213; open panel 20.7..271.7 x 160.3..370.7, corner ~34.
@@ -78,6 +79,58 @@ const lensAt = (k) => { const c = MEASURED.clear.lens, r = MEASURED.regular.lens
 const roundness = (t) => (t < 0.095 ? Infinity : 34 + 57 * Math.exp(-(t - 0.095) / 0.045));
 const RADIUS = 34;
 
+// iOS 27 menu open, read per frame from the SDF element layers in the simulator (CASDFElementLayer bounds, scale,
+// corner radii): the glass is the plain min of two continuous-corner elements, the panel and a pivot at the button.
+// One spring (response 0.353 s, damping 0.75) drives both; every series fits it within 0.07 pt RMS.
+const springStep = (t, resp, z, v0) => {
+  if (t <= 0) return 0;
+  const w = (2 * Math.PI) / resp;
+  if (Math.abs(z - 1) < 1e-6) return 1 - Math.exp(-w * t) * (1 + (w - v0) * t);
+  if (z < 1) { const wd = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + ((z * w - v0) / wd) * Math.sin(wd * t)); }
+  const wd = w * Math.sqrt(z * z - 1);
+  return 1 - Math.exp(-z * w * t) * (Math.cosh(wd * t) + ((z * w - v0) / wd) * Math.sinh(wd * t));
+};
+const springImpulse = (t, resp, z) => { if (t <= 0) return 0; const w = (2 * Math.PI) / resp, wd = w * Math.sqrt(1 - z * z); return (Math.exp(-z * w * t) * Math.sin(wd * t)) / wd; };
+const IOS_RADIUS = 32;
+const MORPH_LEAD = 0.03;
+const CLOSE_REAL = 0.042;
+// the row cross-fades start this far into the shape spring's time (same capture: shape rms 1.3 pt at this offset)
+const ROWS_AT = 0.034;
+// QuartzCore SDF bounds: a continuous corner turns circular along an axis as its half side drops below 1.528665 r
+export const cornerFlags = (hw, hh, r) => { const E = 1.528665 * Math.max(r, 0.01), f = (h) => Math.min(1, Math.max(0, (1 - h / E) / 0.345834)); return [f(hw), f(hh)]; };
+export function iosMenuOpen(T, b, t, radius = IOS_RADIUS, press = 1) {
+  const W = t.right - t.left, H = t.bottom - t.top, bw = b.right - b.left, bh = b.bottom - b.top;
+  const bc = [(b.left + b.right) / 2, (b.top + b.bottom) / 2], pc = [(t.left + t.right) / 2, (t.top + t.bottom) / 2];
+  const S = springStep(T - 0.0273, 0.3532, 0.7495, -2.22);
+  // the panel starts as a W x W square at the button's half height and grows to W x H
+  const s0 = bh / 2 / W, s = s0 + (1 - s0) * S, lh = W + (H - W) * S;
+  const lr = Math.min(W / 2 + (radius - W / 2) * springStep(T - 0.0704, 0.35, 0.7496, -29.39), W / 2, lh / 2);
+  // the vertical position also takes a kick (fit rms 1.1 pt)
+  const ky = S + 17.44 * springImpulse(T - 0.0683, 0.39, 0.6326);
+  const panel = { cx: bc[0] + (pc[0] - bc[0]) * S, cy: bc[1] + (pc[1] - bc[1]) * ky, hw: (s * W) / 2, hh: (s * lh) / 2, radius: s * lr, lw: W, lh, s };
+  // `b` is the pressed button; the pivot leaves it as a capsule, becomes a circle and shrinks to 0.25
+  const ps = 1 + (0.248 / press - 1) * S, plw = bw + (bh - bw) * springStep(T - 0.0268, 0.2117, 1.2664, -7.03);
+  const pivot = { cx: bc[0] + 0.243 * (pc[0] - bc[0]) * S, cy: bc[1] + 0.243 * (pc[1] - bc[1]) * S, hw: (ps * plw) / 2, hh: (ps * bh) / 2, radius: (ps * bh) / 2 };
+  return { panel, pivot, done: T > 1.2 };
+}
+
+// iOS 27 menu close (lite2-timeline.txt CLOSE, per-frame CASDFElementLayer frames and scales): the same two
+// elements run back. One spring (response 0.494 s, damping 0.80, v0 1.8, 7.5 ms delay) drives the panel's scale
+// (1 -> half button height / W) and x, the pivot's scale and width (circle -> button) and the row/label
+// cross-fade (rms <= 0.08 pt / 0.004); the panel's unscaled height goes back to W on its own spring (0.471 s, 0.859)
+// and both y positions take a kick (rms 0.4 / 0.8 pt). The panel's corner returning to a circle is inferred.
+// Synced close video, 18 frames: MAE 7.54 (fitted edge springs) -> 6.29.
+export function iosMenuClose(T, A, B, b, close = {}) {
+  const P = springStep(T - 0.0075, 0.494, 0.8, 1.8), Q = springStep(T, 0.4711, 0.8591, 0);
+  const bw = b.right - b.left, bh = b.bottom - b.top, bc = [(b.left + b.right) / 2, (b.top + b.bottom) / 2];
+  const W = A.lw, s = A.s + (bh / 2 / W - A.s) * P, lh = A.lh + (W - A.lh) * Q, lr = Math.min(A.lr + (W / 2 - A.lr) * Q, lh / 2);
+  const ky = P - 29.763 * springImpulse(T - 0.0114, 0.3396, 0.8538);
+  const panel = { cx: A.cx + (bc[0] - A.cx) * P, cy: A.cy + (bc[1] - A.cy) * ky, hw: (s * W) / 2, hh: (s * lh) / 2, radius: s * lr, lw: W, lh, s };
+  const qs = B.s + (1 - B.s) * P, qw = B.lw + (bw - B.lw) * P, qy = P + 20.619 * springImpulse(T - 0.062, 0.588, 0.6838);
+  const pivot = { cx: B.cx + (bc[0] - B.cx) * P, cy: B.cy + (bc[1] - B.cy) * qy, hw: (qs * qw) / 2, hh: (qs * bh) / 2, radius: (qs * bh) / 2 };
+  return { panel, pivot, p: P, done: T > (close.handoff ?? 0.9) };
+}
+
 export class GlassMenu {
   constructor(node, o = {}) {
     style();
@@ -85,7 +138,11 @@ export class GlassMenu {
     this.o = o;
     this.items = o.items || [];
     this._ac = new AbortController();
-    this.button = new GlassButton(node, { scheme: o.scheme, ...o.button });
+    // the button is the measured capsule glass (open9.log, last close frame: inner -25.17, outer 16, blur 12 at 2/3 pt
+    // texels, blurAlpha 0,0,-.5,-.5, shadow .04): the search field's material at half the button height
+    const dark = o.scheme === 'dark' || !!node.closest('.lg-dark');
+    const cap = o.morph === 'fitted' ? undefined : Object.assign(appleCapsule(dark, node.offsetHeight || 50.33), { texel: 1 / 3 });
+    this.button = new GlassButton(node, { scheme: o.scheme, ...(cap && { apple: cap }), ...o.button });
     this.isOpen = false;
     const sig = { signal: this._ac.signal };
     node.addEventListener('click', () => (this.isOpen ? this.close() : this.open()), sig);
@@ -127,7 +184,9 @@ export class GlassMenu {
 
   _rects() {
     const n = this.el;
-    const b = { left: n.offsetLeft, top: n.offsetTop, right: n.offsetLeft + n.offsetWidth, bottom: n.offsetTop + n.offsetHeight };
+    // fractional layout box (offsetLeft/Top round 23.3 -> 23), relative to the offset parent like offsetLeft
+    const r = n.getBoundingClientRect(), o = n.offsetParent?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    const b = { left: r.left - o.left, top: r.top - o.top, right: r.right - o.left, bottom: r.bottom - o.top };
     const w = this.inner.offsetWidth, h = this.inner.offsetHeight;
     const x = b.left + (this.o.dx ?? -1.6), y = b.top + (this.o.dy ?? -1.4);
     return { b, t: { left: x, top: y, right: x + w, bottom: y + h } };
@@ -136,6 +195,7 @@ export class GlassMenu {
   open({ immediate = false } = {}) {
     if (this.isOpen) return;
     this.isOpen = true;
+    this._close = null;
     if (!this.panel) this._build();
     const { b, t } = this._rects();
     this._b = b;
@@ -146,7 +206,22 @@ export class GlassMenu {
       this.s[k] = new Spring(immediate ? t[k] : from[k], OPEN[k]);
       this.s[k].target = t[k];
     }
-    this._from = from; this._to = t; this._track = !immediate;
+    this._from = from; this._to = t; this._track = !immediate; this._ios = !immediate && this.o.morph !== 'fitted';
+    if (this._ios) {
+      // iOS lays the panel's top-left at the pressed button's top-left; the held button grows about its bottom-right
+      // corner (layer capture: x1.036 after a 60 ms tap, x1.09 after 300 ms)
+      const ps = this.o.pressScale ?? this.button?.jelly?.scale?.value ?? 1, bw = b.right - b.left, bh = b.bottom - b.top;
+      this._pb = { left: b.right - ps * bw, top: b.bottom - ps * bh, right: b.right, bottom: b.bottom, ps };
+      const w = t.right - t.left, h = t.bottom - t.top;
+      Object.assign(t, { left: this._pb.left, top: this._pb.top, right: this._pb.left + w, bottom: this._pb.top + h });
+      for (const k of ['left', 'top', 'right', 'bottom']) this.s[k].target = t[k];
+    }
+    else if (immediate && this.o.morph !== 'fitted') {
+      // no press: the same rule with the button at rest (iOS tap capture menu-open-tap-d*.png, panel TL within 0.4 pt)
+      const w = t.right - t.left, h = t.bottom - t.top;
+      Object.assign(t, { left: b.left, top: b.top, right: b.left + w, bottom: b.top + h });
+      for (const k of ['left', 'top', 'right', 'bottom']) this.s[k] = new Spring(t[k], OPEN[k]);
+    }
     this._t = immediate ? 1 : -OPEN_DELAY;
     this._kick = OPEN;
     this._run();
@@ -156,6 +231,18 @@ export class GlassMenu {
     if (!this.isOpen) return;
     this.isOpen = false;
     this._track = false;
+    if (this.o.morph !== 'fitted' && this._t >= 0 && this._to) {
+      this._pb ??= { ...this._b, ps: 1 };
+      // start from the shape on screen (settled, or mid-open)
+      const m = this._ios && this._lastM ? this._lastM : iosMenuOpen(5, this._pb, this._to, IOS_RADIUS, this._pb.ps);
+      const a = m.panel, q = m.pivot, bh = this._b.bottom - this._b.top, qs = (2 * q.hh) / bh;
+      this._close = { A: { cx: a.cx, cy: a.cy, lw: a.lw, lh: a.lh, s: a.s, lr: a.radius / a.s }, B: { cx: q.cx, cy: q.cy, s: qs, lw: (2 * q.hw) / qs } };
+      this._ios = false; this._t = 0;
+      return this._run();
+    }
+    this._ios = false;
+    this.glass.set({ elements: null });
+    this.clip.style.cssText = '';
     const b = this._b, cx = (b.left + b.right) / 2;
     const to = { left: cx, right: cx, top: b.bottom, bottom: b.bottom };
     for (const k of ['left', 'top', 'right', 'bottom']) {
@@ -192,7 +279,7 @@ export class GlassMenu {
           for (let h = this._t - Math.max(before, d); h > 0; h -= 0.05) x.step(Math.min(h, 0.05));
         }
         if (this._kick && this._t > Math.max(...Object.values(this._kick).map((c) => c.delay))) this._kick = null;
-        if (this._track) {
+        if (this._track && !this._ios) {
           const T = this._t + OPEN_DELAY;
           for (const k of ['left', 'top', 'right', 'bottom']) {
             const x = this.s[k], a = this._from[k], b = this._to[k];
@@ -208,12 +295,22 @@ export class GlassMenu {
   }
 
   _apply() {
-    this._applyShape();
-    const p = this.panel, w = p.offsetWidth, h = p.offsetHeight;
-    this.glass.set({ apple: appleMenu(w, h, !!this.panel.closest('.lg-dark')) });
+    const done = this._applyShape();
+    // iOS sizes the depth-dependent inputs by the element's unscaled bounds while the field stays in screen points
+    const p = this.panel, e = this._ios && this._local, w = e ? e[0] : p.offsetWidth, h = e ? e[1] : p.offsetHeight;
+    const ap = appleMenu(w, h, !!this.panel.closest('.lg-dark'), e ? e[2] : 1);
+    // the settled panel's own glass (copy C) shows through the droplet with its screen-space frost
+    if (e && this._c1) { const k = e[2] + (1 - e[2]) * this._c1; ap.texel = (8 / 3) * k; ap.blurDist = ap.blurDist.map((v) => (v / e[2]) * k); }
+    // closing, the material runs from the panel's to the button's with the morph (open9.log: shadow .4 -> .04,
+    // outer 52.25 -> 16, blur 3 -> 12 texels of 8/3 -> 2/3 pt); the button end is the capsule glass of the search field
+    if (this._close && this._closeP != null) { const a = this._close.A; Object.assign(ap, mixApple(appleMenu(a.lw, a.lh, !!this.panel.closest('.lg-dark')), (this.button.glass.options.apple ?? appleSearch(!!this.panel.closest('.lg-dark'))), Math.min(1, Math.max(0, this._closeP)))); }
+    this.glass.set({ apple: { ...ap, ...this.o.appleOverride } });
+    return done;
   }
 
   _applyShape() {
+    if (this._ios) return this._applyIos();
+    if (this._close) return this._applyIosClose();
     const s = this.s, p = this.panel;
     const l = s.left.value, t = s.top.value, w = Math.max(1, s.right.value - l), h = Math.max(1, s.bottom.value - t);
     const started = this._t >= 0;
@@ -234,7 +331,7 @@ export class GlassMenu {
       this.glass.set({ superellipse: 0, radius: Math.min(r, Math.min(w, h) / 2), smoothing: r >= Math.min(w, h) / 2 ? 0 : 0.6 });
       this.clip.style.borderRadius = Math.min(r, Math.min(w, h) / 2) + 'px';
     }
-    const target = this._rects().t;
+    const target = this._to ?? this._rects().t;
     // open.mp4 0.328-0.45 s: the rows come in magnified 1.10 -> 1.0 about a point above the button's right end
     const zoom = this.isOpen ? 1 + Math.min(0.15, 0.1 * Math.exp(-(tt - 0.198) / 0.05)) : 1;
     this.inner.style.transformOrigin = `${ZOOM_AT[0] - (target.left - this._b.left)}px ${ZOOM_AT[1] - (target.top - this._b.top)}px`;
@@ -262,6 +359,116 @@ export class GlassMenu {
     return settled;
   }
 
+  _applyIos() {
+    const p = this.panel, tt = Math.max(0, this._t), started = this._t >= 0;
+    p.style.visibility = started ? '' : 'hidden';
+    this.el.style.visibility = started ? 'hidden' : '';
+    const m = iosMenuOpen(tt + MORPH_LEAD, this._pb, this._to, IOS_RADIUS, this._pb.ps), a = m.panel, q = m.pivot;
+    this._lastM = m;
+    this._local = [a.lw, a.lh, a.s];
+    // the DOM box covers both elements; the glass draws their union
+    const l = Math.min(a.cx - a.hw, q.cx - q.hw), t = Math.min(a.cy - a.hh, q.cy - q.hh);
+    const r = Math.max(a.cx + a.hw, q.cx + q.hw), btm = Math.max(a.cy + a.hh, q.cy + q.hh);
+    Object.assign(p.style, { left: l + 'px', top: t + 'px', width: r - l + 'px', height: btm - t + 'px' });
+    const ox = (l + r) / 2, oy = (t + btm) / 2;
+    this.glass.set({
+      superellipse: 0,
+      continuousCorner: { radius: a.radius, flags: cornerFlags(a.hw, a.hh, a.radius) },
+      elements: [
+        { dx: a.cx - ox, dy: a.cy - oy, hw: a.hw, hh: a.hh },
+        { dx: q.cx - ox, dy: q.cy - oy, hw: q.hw, hh: q.hh, radius: q.radius, flags: cornerFlags(q.hw, q.hh, q.radius) },
+      ],
+    });
+    // keep the edge springs on the panel element so a close mid-open starts from here
+    const e = { left: a.cx - a.hw, right: a.cx + a.hw, top: a.cy - a.hh, bottom: a.cy + a.hh };
+    for (const k in e) { const x = this.s[k]; x.velocity = this._lastT != null && tt > this._lastT ? (e[k] - x.value) / (tt - this._lastT) : 0; x.value = e[k]; }
+    this._lastT = tt;
+    // content: clipped to the panel element, laid out at its settled place
+    Object.assign(this.clip.style, { inset: 'auto', left: e.left - l + 'px', top: e.top - t + 'px', width: 2 * a.hw + 'px', height: 2 * a.hh + 'px', borderRadius: a.radius + 'px' });
+    // rows ride on the panel element: the context-menu list frame equals the element frame every open frame (layers-sync)
+    this.inner.style.transformOrigin = '0 0';
+    this.inner.style.transform = `scale(${a.s})`;
+    // iOS keeps two copies of the rows at their settled place: A, bare, fading in critically damped (0.4 s), then C,
+    // rows plus the panel's own glass, fading out (0.568 s, 0.834). C's glass covers and bends A, so A reads sharp
+    // only as C leaves
+    const sr = tt + MORPH_LEAD - ROWS_AT;
+    const a1 = Math.min(1, Math.max(0, springStep(sr, 0.4, 1, 0)));
+    const c1 = Math.min(1, Math.max(0, 1 - springStep(sr - 0.0073, 0.5679, 0.834, 0)));
+    this.glass.options.overlay = a1 * c1 > 0.002 ? { layer: this.layer, rect: this._overlay.rect, opacity: a1 * c1 } : null;
+    this.glass.set({ blur: undefined, lens: undefined });
+    this.inner.style.opacity = a1 * (1 - c1);
+    this._c1 = c1;
+    this.inner.style.filter = '';
+    if (!m.done) return false;
+    this._ios = false;
+    this._c1 = 0;
+    for (const k in e) this.s[k].set(this._to[k]);
+    this.glass.set({ elements: null });
+    this.clip.style.cssText = '';
+    this.inner.style.transformOrigin = '';
+    return this._applyShape();
+  }
+
+  _label(k, dy = 0) {
+    const g = this.button.glass;
+    this.el.style.visibility = k == null ? '' : 'visible';
+    // the label is content above the droplet's glass
+    this.el.style.zIndex = k == null ? '' : '11';
+    if (k != null && getComputedStyle(this.el).position === 'static') this.el.style.position = 'relative';
+    // the pivot replaces the button's glass while the label rides on it
+    if ((k == null) !== (g.options.opacity !== 0)) g.set({ opacity: k == null ? undefined : 0 });
+    if (k != null) for (const n of [...this.el.childNodes]) if (n.nodeType === 3 && n.data.trim()) n.replaceWith(Object.assign(document.createElement('span'), { textContent: n.data }));
+    for (const c of this.el.children) {
+      if (c === g.canvas || c === g.shadow) c.style.visibility = k == null ? '' : 'hidden';
+      else { c.style.opacity = k == null ? '' : k; c.style.translate = k == null ? '' : `0 ${dy}px`; }
+    }
+  }
+
+  _applyIosClose() {
+    const p = this.panel, T = Math.max(0, this._t);
+    const m = iosMenuClose(T, this._close.A, this._close.B, this._b, { handoff: this.o.closeHandoff }), a = m.panel, q = m.pivot;
+    // close-sync.txt: the rows stay sharp on top for the morph's first two frames (gone at +33 ms, when the
+    // LensingLayer blur switches), then only the copy under the frosted glass is left
+    const real = T < CLOSE_REAL;
+    this._closeP = real ? 0 : m.p;
+    const l = Math.min(a.cx - a.hw, q.cx - q.hw), t = Math.min(a.cy - a.hh, q.cy - q.hh);
+    const r = Math.max(a.cx + a.hw, q.cx + q.hw), btm = Math.max(a.cy + a.hh, q.cy + q.hh);
+    Object.assign(p.style, { visibility: '', left: l + 'px', top: t + 'px', width: r - l + 'px', height: btm - t + 'px' });
+    const ox = (l + r) / 2, oy = (t + btm) / 2;
+    this.glass.set({
+      superellipse: 0,
+      continuousCorner: { radius: a.radius, flags: cornerFlags(a.hw, a.hh, a.radius) },
+      elements: [
+        { dx: a.cx - ox, dy: a.cy - oy, hw: a.hw, hh: a.hh },
+        { dx: q.cx - ox, dy: q.cy - oy, hw: q.hw, hh: q.hh, radius: q.radius, flags: cornerFlags(q.hw, q.hh, q.radius) },
+      ],
+    });
+    // the rows stay at their settled place, clipped to the panel element, and fade as 1 - p (the morph's opacity pair)
+    const e = { left: a.cx - a.hw, top: a.cy - a.hh };
+    Object.assign(this.clip.style, { inset: 'auto', left: e.left - l + 'px', top: e.top - t + 'px', width: 2 * a.hw + 'px', height: 2 * a.hh + 'px', borderRadius: a.radius + 'px' });
+    // close-sync.txt: the list view's transform layer has the panel element's frame, so the rows ride on it (scale s)
+    Object.assign(this.inner.style, { transformOrigin: '0 0', transform: `scale(${a.s})` });
+    // close: only the morph layer's copy of the rows is left, under the glass, so they read frosted, then fade (1 - p)
+    const ro = real ? 0 : Math.max(0, 1 - m.p);
+    this.glass.options.overlay = ro > 0.002 ? { layer: this.layer, rect: this._overlay.rect, opacity: ro } : null;
+    this.inner.style.opacity = real ? 1 : 0;
+    this.inner.style.filter = '';
+    // the pivot is the button's glass; its label comes back on the same pair (p)
+    // synced close video: the label starts at the button's top edge and comes down to its place with p
+    this._label(real ? 0 : Math.min(1, Math.max(0, m.p)), -(1 - m.p) * (this._b.bottom - this._b.top) / 2);
+    if (!m.done) return false;
+    this._close = null;
+    for (const k in this.s) this.s[k].set(this.s[k].target);
+    this.glass.set({ elements: null });
+    this.clip.style.cssText = '';
+    p.style.visibility = 'hidden';
+    this._label(null);
+    this.el.style.visibility = '';
+    Object.assign(this.inner.style, { opacity: '', transform: '', transformOrigin: '' });
+    this.glass.options.overlay = null;
+    return true;
+  }
+
   destroy() {
     this._dead = true;
     this._ac.abort();
@@ -275,9 +482,11 @@ export class GlassMenu {
 
 // glass_background inputs of the light-mode menu, read from the GPU in the iOS 27 simulator.
 // The refraction, bleed and blur depths scale with the shorter side of the shape every frame.
-function appleMenu(w, h, dark) {
+// iOS renders the glass in the element's unscaled space and scales the result with the layer: every length
+// below (and the 8/3 pt source texel) shrinks by k, blur radii stay in texels
+function appleMenu(w, h, dark, k = 1) {
   const m = Math.min(w, h), outer = 0.25 * m, bleed = 0.35 * m;
-  return {
+  return scaleApple({
     preBlur: 0, innerAmount: -60, innerHeight: 20, outerAmount: outer, outerHeight: 0.8 * outer,
     refractionBand: [-1, 0], refractionOpacity: 0.6, blurRadius: 3,
     blurAlpha: [0.8, 0.4, -0.1, -0.5], blurDist: [-0.5 * m, -1, 0, 0],
@@ -288,5 +497,20 @@ function appleMenu(w, h, dark) {
     shadowOpacity: dark ? 0.6 : 0.4, shadowFaceOpacity: 0.3, shadowRadius: 24, shadowOffset: [0, -8],
     ringOffset: [0, -8], ringWidth: 4, ringRadius: 5, ringOpacity: 0.06, clamp: dark ? 1.1287 : 1.03078,
     rimDir: [1, 0], rimHeight: 0.5333, rimSpread: dark ? 0.2588 : -0.2756, rimAmount: 0.5, rimOffset: -0.5333, rimBias: -0.3, rimExtension: 1, rimBiasCorrection: 1,
-  };
+  }, k);
 }
+
+function mixApple(a, b, k) {
+  const o = { ...a, texel: a.texel ?? 8 / 3 }, bt = { ...b, texel: b.texel ?? 8 / 3 };
+  // the measured close runs 8/3 -> 2/3 pt texels; a finer button source joins it with the same physical blur
+  if (bt.texel < 2 / 3) {
+    const f = (3 * bt.texel) / 2;
+    Object.assign(bt, { texel: 2 / 3, blurRadius: bt.blurRadius * f, bleedBlur: bt.bleedBlur * f, blurFill: [bt.blurFill[0] * f, ...bt.blurFill.slice(1)] });
+  }
+  for (const n in o) {
+    if (typeof o[n] === 'number' && typeof bt[n] === 'number') o[n] = lerp(o[n], bt[n], k);
+    else if (Array.isArray(o[n]) && Array.isArray(bt[n]) && o[n].length === bt[n].length) o[n] = o[n].map((v, i) => lerp(v, bt[n][i], k));
+  }
+  return o;
+}
+

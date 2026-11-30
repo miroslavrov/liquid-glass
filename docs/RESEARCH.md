@@ -201,6 +201,8 @@ Kept here so they are not retried:
 - Prominent: thinner label; brighter for the first ~0.65 s of a hold.
 - Dark Regular on busy backdrops: the exact blur and detail law is not identified.
 - Merging: neck and lower edge differ locally, mostly in dark mode.
+- Tab bar selected glyph and label: iOS draws them through a vibrant colour matrix, so their colour follows the backdrop
+  (light (0,124,239) on the pattern, (0,97,205) on blobs); the browser applies a matrix fitted to those captures through a masked `backdrop-filter` (Chromium only; Safari keeps a flat colour). Glyph cores are still up to 25 levels darker in blue.
 - Everything here is Simulator. Physical-device captures and macOS 27 have not been compared yet.
 
 ## 9. Reproduce
@@ -223,8 +225,8 @@ Reference scene `SCREEN=menu` (SwiftUI `Menu` with `.buttonStyle(.glass)`, `.con
 
 | Quantity | Value | Provenance |
 |---|---|---|
-| Rest button | 23.3..152.3 × 161.7..213 pt | measured |
-| Open panel | 20.7..271.7 × 160.3..370.7 pt, independent of the touch point | measured |
+| Rest button | 24, 162, 127.67 × 50.33 pt (SwiftUI.SDFLayer frame; the old 23.3..152.3 × 161.7..213 was a screenshot estimate including the anti-aliased edge) | measured |
+| Open panel | 250 × 209 pt; settled top-left = the pressed button's top-left at release, so it moves with press duration: tap (40 ms) at the rest button's 23.3, 161.7; 120–300 ms hold ≈ 13, 157 (`menu-open-tap-d*.png`, layer dumps). `menu-open-d*.png` were taken after holds of different length (20.7, 160.3 light) | measured |
 | Corner | ~34 pt | measured |
 | Rows | 42 pt from a 10.7 pt top inset; icon centre +40.8, label +65.8; divider block 21.5 pt, line inset 24.6 | measured |
 | Ink | label rgb(5,8,10) / rgb(246,250,252); destructive rgb(243,40,52) / rgb(255,156,171) | measured |
@@ -266,10 +268,25 @@ The numbers above were fitted to captures. This section replaces fitting with th
 | Edge bleed | a second sample displaced by 0.35 × short side, blurred 0.3 × that, colour-matrixed, weighted by (luma term)² ramp, opacity 0.5 light / 0.8 dark | captured uniforms |
 | Face tone | a 3×4 colour matrix with a luma limit (light offset 0.52, dark offset 0.125 with saturation boost) | captured uniforms |
 | Shadow | black, 0.3 × 0.4 (light) / 0.3 × 0.6 (dark), field offset 8 pt down, erfc-shaped over ±2 × 24 pt | captured uniforms; decoded falloff polynomial |
-| Key-fill rim | a 0.53 pt band just outside the outline, 30 % contrast change, light from +x | captured uniforms |
+| Key-fill highlight | a separate `CASDFKeyFillHighlightEffect` layer on every glass shape (see below) | layer dump, captured uniforms, decoded shader |
 
 ![Open menu with the iOS 27 pipeline: iOS | browser | difference ×4, light above, dark below](img/research/menu-settled-pipeline.jpg)
 
 Panel-region MAE, open menu: light 8.43 → 5.37, dark 10.90 → 4.22 (re-rendering the iOS inputs without the menu rows gives 5.72 / 4.23). The label column was 1 pt right and 0.3–1 pt low (per-row cross-correlation against iOS); the panel is now 250 × 209 pt like the iOS field. The dark reference screenshot has the menu 2.6 / 1.3 pt right/down of the light one (the anchor depends on how long the button was held), so dark is scored with the panel moved there.
 
 Not matched yet: the opening and closing frames still use the fitted droplet; the per-frame shape and optics captured during the morph are the next step.
+
+### Key-fill highlight and size law (all `.glassEffect()` shapes)
+
+| Quantity | iOS 27 | Provenance |
+|---|---|---|
+| Layer | `CASDFLayer` with `CASDFKeyFillHighlightEffect`, smoothness 8 (16 on Control Center), sibling `vibrantColorMatrix` | layer dump |
+| Lights | key from above (angle 0), fill from below (angle π), amount 0.5 each, height 1 pt, curvature 0.75 | effect KVC, Tdkf buffer |
+| Diffuse twins | height × 8, amount × 0.15, spread × 0.65, bias 11.333 | effect KVC, Tdkf buffer |
+| Spread | cos 80° = 0.1736 up to a 48 pt half short side, then narrower: 0.1305 at 60, 0.0763 at 75, 0.0503 at 82.17 | Tdkf buffer, 13 shapes |
+| Spread rule | cos = 0.1736 · clamp(2 − h/48, 0, 1); diffuse cos = cos(0.65 · acos(key cos)) | inferred from the 13 points |
+| Composite | the band weight blends the glass toward M·c + 0.147 (M = the measured vibrant matrix), not toward white | layer dump; equal for all shapes and themes |
+
+The equations of `sdf_key_fill_highlight` / `sdf_diffuse_kf_highlight` were ported from the decoded shader, not copied. Glass size law (inferred from 8 captured shapes, reproduces each exactly): inner refraction −min(h/2, 60) over min(h/4, 20), outer max(16, h/4) over max(16, 0.2h), bleed 0.35h, blur 12 / max(1, (h − 60)/30); above a 64 pt short side the large-glass terms (ovalization 0.5, bleed opacity, deeper shadow) ramp in.
+
+Menu anchor: the settled panel's top-left is the pressed button's top-left at release, so it depends on press duration and not on the touch point (tap: the rest button, 23.3, 161.7; 120–300 ms hold: ≈ 13, 157). `menu-open-tap-d*.png` are taps in both themes.

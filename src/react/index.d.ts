@@ -44,6 +44,14 @@ export interface GlassToggleProps extends Div {
 }
 export const GlassToggle: ForwardRefExoticComponent<GlassToggleProps & RefAttributes<HTMLDivElement>>;
 
+export interface GlassStepperProps extends Div {
+  value?: number; defaultValue?: number; min?: number; max?: number; step?: number; onChange?: (value: number) => void;
+}
+export const GlassStepper: ForwardRefExoticComponent<GlassStepperProps & RefAttributes<HTMLDivElement>>;
+
+export interface GlassProgressProps extends Div { value?: number }
+export const GlassProgress: ForwardRefExoticComponent<GlassProgressProps & RefAttributes<HTMLDivElement>>;
+
 export interface GlassSelectorProps extends Div {
   items: SelectorItem[]; index?: number; defaultIndex?: number; onChange?: (index: number) => void; scheme?: Scheme; glass?: GlassOptions;
 }
@@ -56,3 +64,18 @@ export interface GlassMenuProps extends Omit<ComponentPropsWithoutRef<'button'>,
   scheme?: Scheme; glass?: GlassOptions; button?: GlassOptions;
 }
 export const GlassMenu: ForwardRefExoticComponent<GlassMenuProps & RefAttributes<HTMLButtonElement>>;
+
+export interface GlassLevelProps extends Div {
+  value?: number; defaultValue?: number; onChange?: (value: number) => void; icon?: string; radius?: number; scheme?: Scheme; glass?: GlassOptions;
+}
+export const GlassLevel: ForwardRefExoticComponent<GlassLevelProps & RefAttributes<HTMLDivElement>>;
+
+export interface GlassSheetProps extends Div {
+  detent?: 'medium' | 'large'; defaultDetent?: 'medium' | 'large'; onDismiss?: () => void; glass?: GlassOptions; children?: ReactNode;
+}
+export const GlassSheet: ForwardRefExoticComponent<GlassSheetProps & RefAttributes<HTMLDivElement>>;
+
+export interface GlassSearchProps extends Div {
+  placeholder?: string; width?: number; focusWidth?: number; scheme?: Scheme; glass?: GlassOptions; inputProps?: ComponentPropsWithoutRef<'input'>;
+}
+export const GlassSearch: ForwardRefExoticComponent<GlassSearchProps & RefAttributes<HTMLDivElement>>;
