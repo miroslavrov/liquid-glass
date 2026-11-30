@@ -32,7 +32,7 @@ const dark = q.get('dark') === '1';
 if (dark) document.body.classList.add('lg-dark');
 const scheme = dark ? 'dark' : 'light';
 // A ToolbarItemGroup is one glass capsule: pressing either button scales the whole group, (w + 16) / w (n-s-hold.txt).
-window.buttons = [document.getElementById('lead'), document.getElementById('trail')].map((n) => new GlassButton(n, { scheme, itemFade: 0.2, ...(q.has('gc') && { glowCore: +q.get('gc') }), ...(q.has('ng') && { pressGlow: false }) }));
+window.buttons = [document.getElementById('lead'), document.getElementById('trail')].map((n) => new GlassButton(n, { scheme, navBar: true, itemFade: 0.2, ...(q.has('gc') && { glowCore: +q.get('gc') }), ...(q.has('ng') && { pressGlow: false }) }));
 // ?hold=i : press button i at the native touch point and keep holding (static held-state comparison).
 if (q.has('hold')) setTimeout(() => {
   const n = window.buttons[+q.get('hold')].el, r = n.getBoundingClientRect();

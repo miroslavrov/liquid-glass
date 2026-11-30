@@ -217,6 +217,10 @@ const BTN_PRESS = { response: 0.2787, damping: 0.642, delay: 0.028, v0: 0 };
 const BTN_RELEASE = { response: 0.404, damping: 0.3861, delay: 0.0102, v0: 0 };
 // iOS 27 short taps (t-b-rep0/rep15, t-b-tq70/tq140): the press keeps growing until 80 ms after touch-down
 const BTN_MIN_HOLD = 80;
+// iOS 27 bar items (t-n-tq40/tqw60..90/hold400w): the press starts ~45 ms after touch-down and taps released
+// before 50 ms never lift
+const BAR_PRESS = { ...BTN_PRESS, delay: 0.045 };
+const BAR_TAP_CANCEL = 50;
 
 // Buttons read from the GPU (inject/pb0.log, pb1.log): the glass_background inputs of Glass, Prominent and circle
 // buttons are the search field's, lengths scaled by height / 48. Prominent adds a vibrantColorMatrix layer over the
@@ -297,7 +301,7 @@ export class GlassButton {
     // (~4% along x, ~5% along y, area kept), so the gain carries width / height and the rest is size-free.
     const bh = node.offsetHeight || 50.33;
     this.jelly = new Jelly(this.glass, {
-      content: true, press: BTN_PRESS, release: BTN_RELEASE, stretch: 0, lag: 0, damping: 1,
+      content: true, press: o.navBar ? BAR_PRESS : BTN_PRESS, release: BTN_RELEASE, stretch: 0, lag: 0, damping: 1,
       pullMax: 1e9, pullExp: 1.4, pullGain: [1.414 * bw / 82, bh / 50.33],
       pullShift: 0.002165, pullStretch: 0.00362, pullCross: 0.99, ...o.jelly
     });
@@ -330,8 +334,8 @@ export class GlassButton {
       up: () => {
         node.classList.remove('lg-held');
         const drop = () => { this.jelly.release(); this.jelly.press(1); };
-        const w = BTN_MIN_HOLD - (performance.now() - t0);
-        if (w > 0) lift = setTimeout(drop, w); else drop();
+        const dt = performance.now() - t0, w = BTN_MIN_HOLD - dt;
+        if (o.navBar && dt < BAR_TAP_CANCEL) { drop(); this.jelly.scale.set(1); } else if (w > 0) lift = setTimeout(drop, w); else drop();
         if (item) fadeBack(item, fade);
         item = null;
       },
