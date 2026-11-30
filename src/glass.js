@@ -321,7 +321,7 @@ export class Glass {
       uExtent: corner.extent,
       uN: corner.n,
       uSE: this.options.superellipse || 0,
-      uAp: this.options.apple ? appleUniforms(this.options.apple) : new Array(76).fill(0),
+      uAp: this.options.apple ? appleUniforms(this.options.apple) : new Array(84).fill(0),
       uSC: this.options.continuousCorner ? [this.options.continuousCorner.radius * k, ...(this.options.continuousCorner.flags || [0, 0]), 1] : [0, 0, 0, 0],
       uEl2a: el2 ? [(el2.dx - el1.dx) * k, (el2.dy - el1.dy) * k, el2.hw * k, el2.hh * k] : [0, 0, 0, 0],
       uEl2b: el2 ? [el2.radius * k, ...(el2.flags || [0, 0]), 1] : [0, 0, 0, 0],
@@ -504,5 +504,6 @@ function appleUniforms(a) {
     (a.shadowOpacity ?? 0) * (a.shadowFaceOpacity ?? 0), 1 / (a.shadowRadius ?? 24), f(a.shadowOffset, 2)[1], a.faceOpacity ?? 1,
     ...f(a.blurFill, 4),
     a.texel ?? 8 / 3, a.ovalization ?? 0.5, a.clamp ?? 1, 1,
+    ...f(a.keyFill, 8),
   ];
 }

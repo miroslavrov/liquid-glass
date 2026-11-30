@@ -165,7 +165,7 @@ uniform vec2 uGlowK;       // unused, LittleGlow peak mix toward white
 uniform vec4 uNb[3];       // grouped neighbours: offset from uCenter xy, half size
 uniform vec4 uNbC[3];      // neighbour corner extent, n, active, smooth-union radius
 uniform float uNbK;
-uniform vec4 uAp[19];      // iOS 27 glass_background pipeline (see apGlass); uAp[18].w > 0 enables it
+uniform vec4 uAp[21];      // iOS 27 glass_background pipeline (see apGlass); uAp[18].w > 0 enables it
 uniform float uApLod;      // log2(backdrop texels per source texel)        // smooth-union radius (GlassEffectContainer spacing)
 
 float lenN(vec2 v, float n) {
@@ -332,6 +332,13 @@ vec3 apFace(vec3 c) {
   return apM(cl, 6);
 }
 // key-fill highlight: two-sided band just outside the outline, strongest where the normal faces dir
+// CASDFKeyFillHighlightEffect (UberShader::sdf_diffuse_kf_highlight): one light term, depth s inside the outline
+float apKf(float s, float h, float sc, float b, float curv, float k, float fw) {
+  float t = clamp(s / h, 0.0, 1.0);
+  float w = mix(t < 1.0 ? 1.0 : 0.0, 1.0 - t, curv) * clamp(s / fw + 0.5, 0.0, 1.0) * clamp((h - s) / fw + 0.5, 0.0, 1.0)
+    * clamp((k - sc) / max(1.0 - sc, 1e-6), 0.0, 1.0);
+  return w / max(1.0 + (1.0 - w) * b, 1e-6);
+}
 float apRim(float d, float cov, vec2 n) {
   if (uAp[15].z <= 0.0 || cov >= 1.0) return 0.0;
   float fw = 1.0 / uDpr;
@@ -409,6 +416,7 @@ void main() {
   outside.a *= uOpacity;
   if (uAp[18].w > 0.5) {
     vec4 g = vec4(0.0);
+    float kfw = max(fwidth(d), 1e-4);
     if (a > 0.0) {
       vec3 ca = apGlass(p, screen, d);
       // ring shadow: a blurred band inside the outline shifted by ring_shadow_offset, masked to the glass
@@ -435,6 +443,14 @@ void main() {
         sub = base;
       }
       g.rgb = (1.0 + uAp[12].x * rim * (3.0 - 2.0 * g.rgb)) * g.rgb - (1.0 - g.a) * sub;
+    }
+    // key light from above + fill light from below (both white, same height/spread), each with a wide diffuse twin
+    if (uAp[20].w > 0.0 && g.a > 0.0 && d < 5.0) {
+      float k = apN(p).y, s = -d;
+      float w = apKf(s, uAp[19].x, uAp[19].y, uAp[19].z, uAp[19].w, k, kfw) + apKf(s, uAp[19].x, uAp[19].y, uAp[19].z, uAp[19].w, -k, kfw)
+        + apKf(s, uAp[20].x, uAp[20].y, uAp[20].z, 1.0, k, kfw) + apKf(s, uAp[20].x, uAp[20].y, uAp[20].z, 1.0, -k, kfw);
+      vec3 lc = pow(clamp(g.rgb / g.a, 0.0, 1.0), vec3(2.2)) + uAp[20].w * w;
+      g.rgb = pow(min(lc, vec3(1.0)), vec3(1.0 / 2.2)) * g.a;
     }
     // Press glow (_UIFlexInteraction, jelly/n-s-hold.txt, navh-full-d*.txt): over the glass, under the content.
     // BigGlow: saturation 1.2 + 0.05 on the whole shape (layer-dump matrix). LittleGlow: a mix toward white,
