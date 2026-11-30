@@ -157,6 +157,9 @@ const SEG_RELEASE = { response: 0.2768, damping: 0.9411, v0: -5.3 };
 // to the nearest segment: resp .5099 z .7509, ~7 ms after touch end (rms .21 pt over 4 runs; tools/sgrel.py).
 const SEG_SETTLE = { response: 0.5099, damping: 0.7509 };
 // Drag strain (w/138 - 1 while held, t-sg-r-slow/r-fast/l-fast/over, tools/sgstrain.py): rms .0024 (old k .0038 / 1.08 / .6: .018).
+// tools/sgtapfit.py on t-sg-tq1/2/4: centre rms 2.2 pt, bounds lift rms .12 pt (matches SEG_PRESS/SEG_RELEASE), strain rms .006
+const SEG_TAP = { response: 0.4612, damping: 0.8604, delay: 0.018, lift: 0.2146, stretch: 0, tau: 0.1841,
+  inertia: { k: 0.00381, period: 0.5918, zeta: 0.4902, delay: 0.0858, smooth: 37.4, max: 0.2, log: true, ky: 1.206 } };
 const SEG_INERTIA = { k: 0.00554, period: 0.6424, zeta: 0.2818, smooth: 4.19, max: 0.08 };
 const SLIDER_PRESS = { response: 0.264, damping: 0.6463, v0: 17.7, snap: true, land: true };
 // Release (60 ms tap): shrink starts no earlier than 0.219 s after touch-down, then spring 0.488 s / 0.70, 4.8% undershoot.
@@ -611,6 +614,8 @@ class Selector {
         const i = this._at(e.clientX);
         clearTimeout(this._uh); t0 = performance.now();
         dragging = true; moved = false; x0 = e.clientX; hit = i;
+        this._tapTo = null;
+        if (o.tapGlide && i !== Math.round(this.pos)) { this._tapTo = i; return; }
         // iOS: the lens reaches a pressed item ~70 ms after touch-down (out/fx/n-press.mp4)
         this.jelly.kyScale = 1;
         if (i !== Math.round(this.pos)) this._go(i, 75);
@@ -625,6 +630,7 @@ class Selector {
         if (!dragging) return;
         if (!moved && Math.abs(e.clientX - x0) < 4) return;
         moved = true;
+        if (this._tapTo != null) { const j = this._tapTo; this._tapTo = null; this._press(true); this._go(j, 75); }
         this._tok++;
         if (this._dragIn) { this.jelly.o.inertia = this._dragIn; this.jelly.shiftDir = null; }
         const n = this.buttons.length - 1, F = o.follow;
@@ -634,6 +640,7 @@ class Selector {
         this.jelly.pull((f < 0 ? f : f > n ? f - n : 0) * w, 0);
       },
       up: (e) => {
+        if (!moved && this._tapTo != null) { const j = this._tapTo; this._tapTo = null; this.index = j; o.onChange?.(j); return this._tapGlide(j); }
         this.jelly.release();
         // select() -> _go() stops the follow (and with o.settle carries its motion into the release)
         if (!moved) this._fl = false;
@@ -703,14 +710,14 @@ class Selector {
   }
   // o.glide (iOS 27 t-tb-tap): a tapped selection glides on a spring that starts ~60 ms after touch-down, and the
   // lens widens with its smoothed speed, w x exp(stretch |v|) (h unchanged), on top of the inertial strain.
-  _glide(i, w) {
-    const G = this.o.glide;
+  _glide(i, w, G = this.o.glide) {
     if (this._gl && this._gto === i) return;
     const tok = ++this._tok, om = 2 * Math.PI / G.response, t0 = performance.now() + (G.delay ?? 0) * 1000;
     const was = this._gl; this._gl = true; this._gto = i; this._gtok = tok;
     // iOS keeps the squashed lens shifted forward (+4-6 pt past the tab) until the strain recovers; the shift must not flip
     // with the overshoot's small return velocity (that jumped the lens 7.6 pt)
-    if (this.o.glideInertia) { this._dragIn ??= this.jelly.o.inertia; this.jelly.o.inertia = this.o.glideInertia; this.jelly.shiftDir = Math.sign(i - this.pos) || null; }
+    const gi = G.inertia ?? this.o.glideInertia;
+    if (gi) { this._dragIn ??= this.jelly.o.inertia; this.jelly.o.inertia = gi; this.jelly.shiftDir = Math.sign(i - this.pos) || null; }
     // a new tap mid-glide retargets the running spring (t-tb-int2/int31: velocity kept, same spring)
     let p = this.pos, v = was ? this._gv ?? 0 : 0, f = 0, last = performance.now();
     const step = (t) => {
@@ -725,6 +732,17 @@ class Selector {
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
+  }
+  // o.tapGlide (iOS 27 t-sg-tq1..4, deterministic for any hold): a tap on another segment does nothing until touch-up, then
+  // the pill lifts on its press spring, glides there and drops again tapGlide.lift s later, strained by its own motion
+  _tapGlide(i) {
+    const T = this.o.tapGlide, w = (this.el.clientWidth - this._pad * 2) / this.buttons.length;
+    clearTimeout(this._uh);
+    this._uh = setTimeout(() => {
+      this._press(true);
+      this._glide(i, w, { ...T, delay: 0 });
+      this._uh = setTimeout(() => { this.jelly.release(); this._press(false); }, T.lift * 1000);
+    }, T.delay * 1000);
   }
   // o.settle: released mid-follow, the lens keeps the follow spring's position and velocity and springs to segment i
   _settle(i) {
@@ -768,7 +786,7 @@ export class GlassSegmented extends Selector {
     // x1.23 wide and x1.56 tall, with the labels under it at their normal size.
     // Its rim samples outward (a narrow ~8 pt band folding in what lies up to ~10 pt beyond the edge, darkened) and the
     // label rides ~2 pt up while held; the background inside shows ~3% wider and ~2 pt lower.
-    super(node, { magnify: 1, lift: 0, refractRow: true, follow: SEG_FOLLOW, settle: SEG_SETTLE, ...o }, 'lg-seg', 'lg-pill', {
+    super(node, { magnify: 1, lift: 0, refractRow: true, follow: SEG_FOLLOW, settle: SEG_SETTLE, tapGlide: SEG_TAP, ...o }, 'lg-seg', 'lg-pill', {
       variant: 'knob', opacity: 0, refraction: -70, lens: { aMax: -3, aK: 1, b0: 6, bK: 0, zoom: 0.03, dy: -2 },
       inner: [{ mode: 'multiply', color: [0.7, 0.7, 0.7], offset: [0, 0], blur: 10, spread: 0 }], lensDispersion: 0.6, ...o.glass
     });
