@@ -118,7 +118,7 @@ export class GlassSheet {
         if (id == null) return;
         const now = performance.now(), vs = (this._vs || []).filter((q) => now - q[0] < 50);
         const v = vs.length > 1 ? Math.abs((vs.at(-1)[1] - vs[0][1]) / (vs.at(-1)[0] - vs[0][0])) * 1000 : 0;
-        if (v > 60) fast = Math.max(fast, v);
+        if (v > 60) fast = v;
         else if (fast && v < 20) { this._ps = { t: now / 1000, w: 0.0034 * fast, b: 0.0043 * fast }; fast = 0; }
         this._layout(this.top.value);
         requestAnimationFrame(hold);
