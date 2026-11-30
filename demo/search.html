@@ -18,5 +18,5 @@ setBackdrop(bg);
 setTimeout(() => refreshBackdrop(bg), 200);
 if (q.get('dark')) document.body.classList.add('lg-dark');
 window.search = new GlassSearch(document.getElementById('search'));
-if (q.get('focus')) search.input.focus();
+if (q.get('focus')) { search.input.focus(); search.settle(); }
 </script>
