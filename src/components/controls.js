@@ -131,6 +131,8 @@ const TOGGLE_FOLLOW = { response: 0.454, damping: 0.92, gain: 1.0297 };
 // Knob slide after touch end (t-tg2-tap, from the touch-end frame): resp .28 z 1.12, 16 ms after touch end.
 const TOGGLE_SLIDE = { response: 0.28, damping: 1.12, delay: 0.016 };
 const TOGGLE_PRESS = { response: 0.2703, damping: 0.6284, v0: 17.39, snap: true };
+// Lens shrink at touch end (t-tg2-s3..s70, w 58 -> 37 from the touch-end frame): resp .495 z .72, no delay (rms .30 pt).
+const TOGGLE_RELEASE = { response: 0.4954, damping: 0.72, delay: 0, v0: 0 };
 const SEG_PRESS = { response: 0.2877, damping: 0.9437, v0: 9.1 };
 // Release (t-sg-*, size as sqrt(w h)): resp .277, z .941, v0 -5.3, ~20 ms late; rms .005 over 4 runs.
 const TAB_PRESS = { response: 0.3278, damping: 0.7291, v0: 1.37, h: { response: 0.2222, damping: 1.12, v0: 0, delay: 0.015 } };
@@ -435,7 +437,7 @@ export class GlassToggle {
       // end without stretching (slider lenses stay pinned instead)
       knobScale: 58 / 37, knobAspect: (38.33 / 24) / (58 / 37), ...knobLook(o), ...o,
       glass: { ...KNOB_GLASS, ...o.glass },
-      jelly: { press: TOGGLE_PRESS, pullMax: 10, pullShift: 1, pullStretch: 0, ...o.jelly }
+      jelly: { press: TOGGLE_PRESS, release: TOGGLE_RELEASE, pullMax: 10, pullShift: 1, pullStretch: 0, ...o.jelly }
     });
     this.layer = new RectLayer();
     this.knob.g.options.overlay = { layer: this.layer, rect: () => { const r = node.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; } };
