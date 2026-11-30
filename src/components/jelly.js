@@ -9,6 +9,10 @@ import { schedule } from '../core/scheduler.js';
 // inertia (slider/toggle knob, out/stop/slider.mp4): when the knob itself speeds up or stops (finger
 // stop or end of track), the lens stretches/squashes along the motion with the leading edge kept in
 // place, peaking ~0.2 s later: e.g. a 200 pt/s stop gives -5.2% width / +5.3% height, rebound +0.7%.
+// Press glow opacity (n-s-hold.txt, b-hold.txt): critically damped in ~0.11 s, out in 0.556 s (LittleGlow growth on the same curve).
+const GLOW_IN = springFromResponse(0.108, 1);
+const GLOW_OUT = springFromResponse(0.556, 1);
+
 export class Jelly {
   constructor(glass, o = {}) {
     this.glass = glass;
@@ -66,6 +70,8 @@ export class Jelly {
   }
 
   release() {
+    if (this.glass.options.apple) Object.assign(this.glow, GLOW_OUT);
+    this._glowHeld = false;
     this._last = null;
     this._pop = null;
     this._held = false;
@@ -111,6 +117,8 @@ export class Jelly {
   // Light the glass under a client-space point while pressed.
   touch(px, py, on = true) {
     this._touch = { x: px, y: py };
+    if (on && !this._glowHeld && this.glass.options.apple) Object.assign(this.glow, GLOW_IN);
+    this._glowHeld = on;
     this.glow.target = on ? 1 : 0;
     this.kick();
   }
@@ -232,7 +240,11 @@ export class Jelly {
       else if (tau > 0) py = 1 + this._pop.amp * (tau < P.rise ? sm(tau / P.rise) : 1 - sm((tau - P.rise) / P.fall));
     }
     this.popY = py;
-    if (this._touch) this.glass.setTouch(this._touch.x, this._touch.y, Math.max(0, this.glow.value));
+    if (this._touch) {
+      // LittleGlow diameter 1.5 h x press scale while held; on release it grows to 4x (6 h) as it fades (n-s-hold, b-hold).
+      const g = Math.max(0, this.glow.value), s = this.scale.value, h = this.glass.el?.offsetHeight || 0;
+      this.glass.setTouch(this._touch.x, this._touch.y, g, 0.75 * h * (this._glowHeld ? s : s * g + 4 * (1 - g)));
+    }
     this.glass.options.opacity = Math.max(0, Math.min(1, this.opacity.value));
     if (o.content) {
       const sc = this.scale.value;

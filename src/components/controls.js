@@ -220,6 +220,18 @@ export function appleButton(h, dark, tint) {
   return a;
 }
 
+function fadeBack(n, from, response = 0.473, z = 0.947) {
+  const w = (2 * Math.PI) / response, wd = w * Math.sqrt(1 - z * z), t0 = performance.now();
+  const step = () => {
+    const t = (performance.now() - t0) / 1000;
+    const x = Math.exp(-z * w * t) * (Math.cos(wd * t) + ((z * w) / wd) * Math.sin(wd * t));
+    if (t > 1.2) { n.style.opacity = ''; return; }
+    n.style.opacity = 1 - (1 - from) * x;
+    n._lgFade = requestAnimationFrame(step);
+  };
+  n._lgFade = requestAnimationFrame(step);
+}
+
 export class GlassButton {
   constructor(node, o = {}) {
     style();
@@ -242,10 +254,19 @@ export class GlassButton {
       pullMax: 1e9, pullExp: 1.4, pullGain: [1.414 * bw / 82, bh / 50.33],
       pullShift: 0.002165, pullStretch: 0.00362, pullCross: 0.99, ...o.jelly
     });
-    let sx = 0, sy = 0;
+    let sx = 0, sy = 0, item = null;
+    // Bar items (jelly/n-s-hold.txt, n-l-hold.txt): the glyph under the finger drops to opacity 0.2 at touch-down
+    // and returns on release along a 0.473 s / 0.947 spring (rms 0.008); its neighbour and standalone buttons keep 1.
+    const fade = o.itemFade;
+    const items = () => [...node.children].filter((c) => ![...c.classList].some((k) => k.startsWith('lg-')) && c.tagName !== 'CANVAS');
     drag(node, {
       down: (e) => {
         sx = e.clientX; sy = e.clientY;
+        if (fade != null) {
+          const d = (c) => { const r = c.getBoundingClientRect(); return Math.abs(e.clientX - (r.left + r.width / 2)); };
+          item = items().sort((a, b) => d(a) - d(b))[0] || null;
+          if (item) { cancelAnimationFrame(item._lgFade); item.style.opacity = fade; }
+        }
         if (!o.tint) node.classList.add('lg-held');
         // Layer dumps (jelly/*-hold.txt): held = uniform scale (w + 16) / w for every style
         // (Glass 82x50.3 -> 98x60.1, Prominent 118x50.3 -> 134x57.2, circle 58 -> 74).
@@ -258,7 +279,11 @@ export class GlassButton {
         this.jelly.touch(e.clientX, e.clientY);
         this.jelly.pull(e.clientX - sx, e.clientY - sy);
       },
-      up: () => { node.classList.remove('lg-held'); this.jelly.release(); this.jelly.press(1); },
+      up: () => {
+        node.classList.remove('lg-held'); this.jelly.release(); this.jelly.press(1);
+        if (item) fadeBack(item, fade);
+        item = null;
+      },
     }, this._ac.signal);
   }
   destroy() { teardown(this, { glasses: [this.glass], jellies: [this.jelly], classes: ['lg-btn', 'lg-prominent', 'lg-held'] }); }

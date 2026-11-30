@@ -171,8 +171,8 @@ export class Glass {
   }
 
   // Interactive glow at a client-space point; a = 0..1.
-  setTouch(x, y, a) {
-    Object.assign(this.touch, { x, y, a });
+  setTouch(x, y, a, r = 0) {
+    Object.assign(this.touch, { x, y, a, r });
     this.invalidate();
   }
 
@@ -348,6 +348,9 @@ export class Glass {
       uFade: this.options.fade ? [...this.options.fade, 1] : [0, 0, 0],
       uLift: ((this.options.lift ?? 0) / 255) * this.touch.a,
       uWash: (this.options.wash ?? 0) * this.touch.a,
+      // Press glow: LittleGlow sigma / radius and peak fitted on navbar-held-d0/d1 (research NOTES, calibrated).
+      uGlow: this.options.apple && this.options.pressGlow !== false ? [this.touch.x - origin[0], this.touch.y - origin[1], (this.touch.r ?? 0) * (this.options.scheme === 'dark' ? 1.77 : 1.535), this.touch.a] : [0, 0, 0, 0],
+      uGlowK: [0, this.options.glowCore ?? (this.options.scheme === 'dark' ? 0.376 : 0.357)],
       uTouch: [this.touch.x - origin[0], this.touch.y - origin[1], Math.max(Math.min(sw, shh) * 0.9, 36 * k), this.touch.a * (this.options.glow ?? 1)],
     };
     U.uNbK = mergeK;

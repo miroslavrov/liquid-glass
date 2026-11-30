@@ -32,5 +32,17 @@ const dark = q.get('dark') === '1';
 if (dark) document.body.classList.add('lg-dark');
 const scheme = dark ? 'dark' : 'light';
 // A ToolbarItemGroup is one glass capsule: pressing either button scales the whole group, (w + 16) / w (n-s-hold.txt).
-window.buttons = [document.getElementById('lead'), document.getElementById('trail')].map((n) => new GlassButton(n, { scheme }));
+window.buttons = [document.getElementById('lead'), document.getElementById('trail')].map((n) => new GlassButton(n, { scheme, itemFade: 0.2, ...(q.has('gc') && { glowCore: +q.get('gc') }), ...(q.has('ng') && { pressGlow: false }) }));
+// ?hold=i : press button i at the native touch point and keep holding (static held-state comparison).
+if (q.has('hold')) setTimeout(() => {
+  const n = window.buttons[+q.get('hold')].el, r = n.getBoundingClientRect();
+  const x = +q.get('hx') || r.left + 25, y = r.top + r.height / 2;
+  n.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, pointerId: 1, isPrimary: true, bubbles: true, button: 0, buttons: 1 }));
+}, 500);
+// Headless virtual time runs few frames: snap the held springs to their targets before the screenshot.
+if (q.has('hold')) setTimeout(() => {
+  const j = window.buttons[+q.get('hold')].jelly;
+  for (const k of ['scale', 'sx', 'sy', 'x', 'y', 'glow']) j[k]?.set?.(j[k].target);
+  j.kick();
+}, 1500);
 </script>

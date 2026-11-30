@@ -160,6 +160,8 @@ uniform vec3 uLensZ;       // measured lens interior: zoom - 1, shift x, shift y
 uniform vec2 uRimBlur;     // measured lens: footprint along the normal at the edge (px), falloff exponent
 uniform vec3 uFade;        // opaque fade-in from a brightness (x) / contrast (y) tone of the backdrop; z=1 on
 uniform vec4 uTouch;       // interactive glow: local xy, radius, strength
+uniform vec4 uGlow;        // iOS press glow (apple path): local xy, LittleGlow radius, opacity
+uniform vec2 uGlowK;       // unused, LittleGlow peak mix toward white
 uniform vec4 uNb[3];       // grouped neighbours: offset from uCenter xy, half size
 uniform vec4 uNbC[3];      // neighbour corner extent, n, active, smooth-union radius
 uniform float uNbK;
@@ -431,6 +433,16 @@ void main() {
         sub = base;
       }
       g.rgb = (1.0 + uAp[12].x * rim * (3.0 - 2.0 * g.rgb)) * g.rgb - (1.0 - g.a) * sub;
+    }
+    // Press glow (_UIFlexInteraction, jelly/n-s-hold.txt, navh-full-d*.txt): over the glass, under the content.
+    // BigGlow: saturation 1.2 + 0.05 on the whole shape (layer-dump matrix). LittleGlow: a mix toward white,
+    // uGlowK.y * exp(-(r / sigma)^2) around the finger (sigma = uGlow.z); fitted on navbar-held-d0/d1 (rms 0.015 / 0.021).
+    if (uGlow.w > 0.001 && g.a > 0.0) {
+      vec3 c = g.rgb;
+      float Y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(c, clamp(Y + 1.2 * (c - Y) + 0.05 * g.a, 0.0, g.a), uGlow.w);
+      float q = length(local - uGlow.xy) / max(uGlow.z, 1.0);
+      g.rgb = mix(c, vec3(g.a), uGlow.w * uGlowK.y * exp(-q * q));
     }
     o = g;
     return;
