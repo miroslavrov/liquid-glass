@@ -697,7 +697,10 @@ export class GlassTabBar extends Selector {
       lens: { aMax: -4, aK: 1, b0: 32, bK: 0, zoom: 0.03, dy: -2, bottom: 1.6, edgeBlur: [3, 3] }, ...o.glass,
     });
     // probe-lv: thin lines show through the iOS bar as a sharp dip (~0.5 pt wide, 13% of a 0.5 pt blur) over the wide blur
-    this.bar = new Glass(node, { scheme: o.scheme ?? 'light', variant: 'small', radius: 'capsule', overflow: 20, lens: { aMax: 23, aK: 1, b0: 18.5, bK: 0, bMax: 18.5, bottom: 0 }, sharp: [20, 2, 0.5, 0.13, 0.13], glow: 0, lift: 11, ...(o.scheme === 'dark' ? { toneSat: 1.25 } : {}), ...o.barGlass });
+    // iOS 27 GPU (research inject/tb0.log, tb1.log): the 360 x 62 bar is glass_background_sdf_cr_lpf with the button/search inputs
+    // scaled by h / 48 (inner -31 / 15.5, bleed 21.7, blur_dist -31) except outer refraction, which stays 16 / 16.
+    const barAp = o.apple === false ? undefined : Object.assign(appleButton(node.offsetHeight || 62, o.scheme === 'dark'), { outerAmount: 16, outerHeight: 16 });
+    this.bar = new Glass(node, { scheme: o.scheme ?? 'light', variant: 'small', radius: 'capsule', overflow: 20, lens: { aMax: 23, aK: 1, b0: 18.5, bK: 0, bMax: 18.5, bottom: 0 }, sharp: [20, 2, 0.5, 0.13, 0.13], glow: 0, lift: 11, ...(o.scheme === 'dark' ? { toneSat: 1.25 } : {}), ...(barAp && { apple: barAp }), ...o.barGlass });
     // out/stop/tab2+tab3.mp4: while the lens is held the bar grows x1.042 about its centre with its items
     // (Browse-Search 506.6 -> 527.6 px), follows a finger outside it by ~3 pt and springs back on release.
     this.barJelly = new Jelly(this.bar, { content: true, pullMax: 6, pullShift: 1, pullStretch: 0.5 });
