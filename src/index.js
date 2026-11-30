@@ -7,4 +7,4 @@ export { GlassButton, GlassSlider, GlassToggle, GlassSegmented, GlassTabBar, Gla
   appleControlCenter } from './components/controls.js';
 export { GlassMenu } from './components/menu.js';
 export { GlassSheet } from './components/sheet.js';
-export { GlassSearch } from './components/search.js';
+export { GlassSearch, appleCapsule } from './components/search.js';

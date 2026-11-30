@@ -23,7 +23,7 @@
 <div class="ic" id="p2"><svg width="19" height="17" viewBox="0 0 19 17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M7 16h11M2 11l8-9 6 6-8 8H6z M6 7l6 6"/></svg></div>
 </div>
 <script type="module">
-import { Glass, GlassButton, GlassGroup, setBackdrop, refreshBackdrop } from '../src/index.js';
+import { Glass, GlassButton, GlassGroup, appleCapsule, setBackdrop, refreshBackdrop } from '../src/index.js';
 const q = new URLSearchParams(location.search);
 const bg = document.getElementById('bg');
 bg.style.backgroundImage = `url("../reference/backgrounds/${q.get('bg') || 'pattern'}.png")`;
@@ -49,7 +49,8 @@ if (q.has('hold')) setTimeout(() => {
   for (const k of ['scale', 'sx', 'sy', 'x', 'y', 'glow']) j[k]?.set?.(j[k].target);
   j.kick();
 }, 1500);
-const a = new Glass(document.getElementById('p1'), { variant: 'regular', radius: 'capsule', scheme, ...over.ic });
-const b = new Glass(document.getElementById('p2'), { variant: 'regular', radius: 'capsule', scheme, ...over.ic });
+// plain .glassEffect() pair: GPU log inject/bt0|1.log = the capsule family at h 56
+const a = new Glass(document.getElementById('p1'), { variant: 'regular', radius: 'capsule', scheme, apple: Object.assign(appleCapsule(scheme === 'dark', 56), { texel: 1 / 3 }), ...over.ic });
+const b = new Glass(document.getElementById('p2'), { variant: 'regular', radius: 'capsule', scheme, apple: Object.assign(appleCapsule(scheme === 'dark', 56), { texel: 1 / 3 }), ...over.ic });
 new GlassGroup({ spacing: 20 }).add(a, b);
 </script>
