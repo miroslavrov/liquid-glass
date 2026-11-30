@@ -147,9 +147,10 @@ const TAB_FOLLOW = { response: 0.0764, damping: 3.0817, delay: 0.0105, gain: 1.0
 // centre refit on all four taps (1-3 tabs, tap and hold): resp .3875 z .836, rms 3.7 pt (old .3495/.792: 6.3; tq3 alone wants .446)
 const TAB_GLIDE = { response: 0.3875, damping: 0.8363, delay: 0.008, stretch: 0, tau: 0.1841 };
 // Tap glide strain (t-tb-tap/tq3/tq4/th2, tools/tbtapfit.py, rms ~3.3 pt w+h): no speed stretch; the lens is kicked by its own
-// velocity changes (wide while accelerating, squashed below rest after the stop) and taps stay lifted ~167 ms from touch-down.
-const TAB_GLIDE_INERTIA = { k: 0.00262, period: 0.941, zeta: 0.727, delay: 0.048, max: 0.08, log: true, ky: 1.4 };
-const TAB_TAP_HOLD = 167;
+// velocity changes (wide while accelerating, squashed below rest after the stop) and taps stay lifted ~200 ms from touch-down.
+// refit on 7 B-start taps (1-3 tabs): squash below rest grows with distance (min w 93/89/84.5 pt), so no .08 clamp
+const TAB_GLIDE_INERTIA = { k: 0.00111, period: 0.9232, zeta: 0.3574, delay: 0.002, max: 0.2414, log: true, ky: 1.774 };
+const TAB_TAP_HOLD = 200;
 const SEG_FOLLOW = { response: 0.3129, damping: 0.7913, delay: 0, gain: 0.9941 };
 const SEG_RELEASE = { response: 0.2768, damping: 0.9411, v0: -5.3 };
 // Release after a drag (t-sg-r-fast/l-fast/over/r-slow): the pill centre springs from where it was, with its velocity,
@@ -609,7 +610,7 @@ class Selector {
         // iOS 27 (out/stop/tab3.mp4): pressing any item glides the lens to it, and it can be dragged from there
         const i = this._at(e.clientX);
         clearTimeout(this._uh); t0 = performance.now();
-        if (this._dragIn) { this.jelly.o.inertia = this._dragIn; this.jelly.shiftScale = 1; }
+        if (this._dragIn) { this.jelly.o.inertia = this._dragIn; this.jelly.shiftDir = null; }
         dragging = true; moved = false; x0 = e.clientX; hit = i;
         // iOS: the lens reaches a pressed item ~70 ms after touch-down (out/fx/n-press.mp4)
         this.jelly.kyScale = 1;
@@ -707,8 +708,9 @@ class Selector {
     if (this._gl && this._gto === i) return;
     const tok = ++this._tok, om = 2 * Math.PI / G.response, t0 = performance.now() + (G.delay ?? 0) * 1000;
     this._gl = true; this._gto = i;
-    // the glide spring was fitted to the native lens centre, so its strain must not shift the lens (dir flips at the overshoot)
-    if (this.o.glideInertia) { this._dragIn ??= this.jelly.o.inertia; this.jelly.o.inertia = this.o.glideInertia; this.jelly.shiftScale = 0; }
+    // iOS keeps the squashed lens shifted forward (+4-6 pt past the tab) until the strain recovers; the shift must not flip
+    // with the overshoot's small return velocity (that jumped the lens 7.6 pt)
+    if (this.o.glideInertia) { this._dragIn ??= this.jelly.o.inertia; this.jelly.o.inertia = this.o.glideInertia; this.jelly.shiftDir = Math.sign(i - this.pos) || null; }
     let p = this.pos, v = this._gl2v ?? 0, f = 0, last = performance.now();
     const step = (t) => {
       if (tok !== this._tok || this._dead) { this._gl = false; this.jelly.gx = 1; return; }
