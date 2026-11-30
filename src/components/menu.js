@@ -3,7 +3,7 @@ import { Spring } from '../core/spring.js';
 import { GlassButton } from './controls.js';
 import { DomLayer } from '../render/domlayer.js';
 import { MEASURED } from '../core/presets.js';
-import { appleSearch, scaleApple } from './search.js';
+import { appleSearch, appleCapsule, scaleApple } from './search.js';
 
 // SCREEN=menu (out/menu/open.mp4, close.mp4; iOS 27 Menu from a .glass button, pt):
 // rest button 23.3..152.3 x 161.7..213; open panel 20.7..271.7 x 160.3..370.7, corner ~34.
@@ -141,7 +141,7 @@ export class GlassMenu {
     // the button is the measured capsule glass (open9.log, last close frame: inner -25.17, outer 16, blur 12 at 2/3 pt
     // texels, blurAlpha 0,0,-.5,-.5, shadow .04): the search field's material at half the button height
     const dark = o.scheme === 'dark' || !!node.closest('.lg-dark');
-    const cap = o.morph === 'fitted' ? undefined : Object.assign(scaleApple(appleSearch(dark), (node.offsetHeight || 50.33) / 48), { texel: 1 / 3 });
+    const cap = o.morph === 'fitted' ? undefined : Object.assign(appleCapsule(dark, node.offsetHeight || 50.33), { texel: 1 / 3 });
     this.button = new GlassButton(node, { scheme: o.scheme, ...(cap && { apple: cap }), ...o.button });
     this.isOpen = false;
     const sig = { signal: this._ac.signal };

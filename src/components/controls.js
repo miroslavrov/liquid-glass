@@ -2,7 +2,7 @@ import { Glass } from '../glass.js';
 import { DomLayer } from '../render/domlayer.js';
 import { Jelly } from './jelly.js';
 import { springFromResponse } from '../core/spring.js';
-import { appleSearch, scaleApple } from './search.js';
+import { appleCapsule } from './search.js';
 
 const CSS = `
 .lg-btn{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:48px;padding:0 20px;border:0;background:none;font:600 17px/1 -apple-system,system-ui,sans-serif;color:#000;cursor:pointer;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -227,10 +227,7 @@ function compose(T, F) {
   return o;
 }
 export function appleButton(h, dark, tint) {
-  // GPU logs (inject/pb0, nb0, se1, tb0): only these lengths follow the height (inner -h/2 over h/4, blur_dist -h/2,
-  // edge bleed .35 h); outer 16/16, refraction band, shadow/ring offsets and radii stay at the 48 pt field's values.
-  const k = h / 48, a = appleSearch(dark);
-  Object.assign(a, { innerAmount: a.innerAmount * k, innerHeight: a.innerHeight * k, bleedAmount: a.bleedAmount * k, bleedHeight: a.bleedHeight * k, blurDist: [a.blurDist[0] * k, ...a.blurDist.slice(1)], texel: 1 / 3 });
+  const a = Object.assign(appleCapsule(dark, h), { texel: 1 / 3 });
   const T = tint && tintMatrix(tint, dark);
   if (T) Object.assign(a, { faceMatrix: compose(T, a.faceMatrix), bleedMatrix: compose(T, a.bleedMatrix), clamp: 1.2 });
   return a;

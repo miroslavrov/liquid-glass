@@ -57,6 +57,13 @@ export function appleSearch(dark) {
   };
 }
 
+// GPU logs (inject/pb0, nb0, se1, tb0): for capsule glass of height h only the inner refraction (-h/2 over h/4), blur_dist0
+// (-h/2) and edge bleed (.35 h) follow the height; outer 16/16, refraction band, shadow/ring and rim stay at the 48 pt values.
+export function appleCapsule(dark, h) {
+  const k = h / 48, a = appleSearch(dark);
+  return Object.assign(a, { innerAmount: a.innerAmount * k, innerHeight: a.innerHeight * k, bleedAmount: a.bleedAmount * k, bleedHeight: a.bleedHeight * k, blurDist: [a.blurDist[0] * k, ...a.blurDist.slice(1)] });
+}
+
 const APPLE_LENGTHS = ['innerAmount', 'innerHeight', 'outerAmount', 'outerHeight', 'refractionBand', 'blurDist', 'bleedAmount', 'bleedHeight', 'bleedBand', 'shadowRadius', 'shadowOffset', 'ringOffset', 'ringWidth', 'ringRadius'];
 export function scaleApple(a, k) {
   if (k === 1) return a;
